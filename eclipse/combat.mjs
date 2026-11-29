@@ -1,14 +1,14 @@
 import {comboMove} from './weapon-combos.mjs?v=weapon-audit-1';
 import {linkResonances} from './link-blessings.mjs?v=resonance-1';
-import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=summon-frenzy-1';
-import {awakeningFootprint} from './relic-awakenings.mjs';
+import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=boss-borrow-1';
+import {awakeningFootprint} from './relic-awakenings.mjs?v=boss-borrow-1';
 import {nativeRelicSignature} from './relic-signature-fx.mjs';
 import {companionSpawn} from './relic-companion-skills.mjs';
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const hitMargin=(unit,boss,other=0)=>unit.kind==='boss'?boss*(unit.bodyScale??1):other;
 const active = game => {
-  const foes=game.enemies.filter(foe=>foe.hp>0&&foe.age>=.23&&!(foe.turnedUntil>game.t));
+  const foes=game.enemies.filter(foe=>foe.hp>0&&!foe.possessed&&foe.age>=.23&&!(foe.turnedUntil>game.t));
   const anchors=game.bossArena?.targets;
   return [...(anchors??[]),...foes,...game.breakables()];
 };
@@ -343,6 +343,7 @@ export function invokeArm(game,input,aim=null) {
     return;
   }
   nativeRelicSignature(view,arm,origin,target(),Math.atan2(dz,dx));
+  const strike=(foe,amount,point,force)=>game.hit(foe,amount,point,force,arm.tone,undefined,undefined,'skill');
   switch (arm.id) {
     case 'tiger':
       h.rolling=.35;
@@ -368,7 +369,7 @@ export function invokeArm(game,input,aim=null) {
           view.shock(focus.x,focus.z,arm.tone,range*.31,.84);
           view.sealFx(focus.x,focus.z,arm.tone,range*.28,.56);
           for (const foe of enemies) {
-            if (distance(foe,focus)<range*.31+hitMargin(foe,.25,.25)) game.hit(foe,power,focus,.71);
+            if (distance(foe,focus)<range*.31+hitMargin(foe,.25,.25)) strike(foe,power,focus,.71);
           }
         });
       }
@@ -379,8 +380,7 @@ export function invokeArm(game,input,aim=null) {
         game.schedule(.02+pulse*.19,()=>{
           view.wave(origin.x,origin.z,dx,dz,range,arm.tone,true,'fire');
           for (const foe of lineTargets(active(game),origin,dx,dz,range,1.17)) {
-            game.hit(foe,power,origin,.65);
-            foe.exposed=3.3;
+            if(strike(foe,power,origin,.65))foe.exposed=Math.max(foe.exposed,3.3);
           }
         });
       }
@@ -392,8 +392,7 @@ export function invokeArm(game,input,aim=null) {
       view.sealFx(h.x,h.z,arm.tone,range*.92,.67);
       for (const foe of active(game)) {
         if (distance(h,foe)<range+hitMargin(foe,.22,.22)) {
-          game.hit(foe,power*.72,h,.97);
-          foe.chill=2.6;
+          if(strike(foe,power*.72,h,.97))foe.chill=Math.max(foe.chill,2.6);
         }
       }
       break;
@@ -408,7 +407,7 @@ export function invokeArm(game,input,aim=null) {
           for (const foe of active(game)) {
             const d=distance(foe,center);
             if (d>radius+hitMargin(foe,.23,.23)) continue;
-            game.hit(foe,power,center,-2.25);
+            strike(foe,power,center,-2.25);
             foe.chill=Math.max(foe.chill,.55);
           }
         });
@@ -424,21 +423,21 @@ export function invokeArm(game,input,aim=null) {
         view.motion.bladefall(point.x,point.z,arm.tone,.12+pulse*.24,pulse);
         game.schedule(.12+pulse*.24,()=>{
           view.threatImpact({...point,kind:'circle',radius:2.52,tint:arm.tone,effect:'fire',pattern:'burst'});
-          for (const enemy of active(game)) if (distance(enemy,point)<2.52+hitMargin(enemy,.17,.17)) game.hit(enemy,power,point,.87);
+          for (const enemy of active(game)) if (distance(enemy,point)<2.52+hitMargin(enemy,.17,.17)) strike(enemy,power,point,.87);
         });
       }
       break;
     }
     case 'stormbow':
       view.thrust(origin.x,origin.z,dx,dz,range,arm.tone,true);
-      for (const enemy of lineTargets(active(game),origin,dx,dz,range,1.03)) game.hit(enemy,power*.84,origin,.42);
+      for (const enemy of lineTargets(active(game),origin,dx,dz,range,1.03)) strike(enemy,power*.84,origin,.42);
       for (let pulse=1;pulse<=4;pulse++) {
         const spot={x:origin.x+dx*range*pulse*.22,z:origin.z+dz*range*pulse*.22};
         game.schedule(pulse*.13,()=>{
           view.bolt(point(spot,6.7),point(spot,.22),arm.tone,1.95);
           view.shock(spot.x,spot.z,arm.tone,1.84,.61);
           if (pulse===4) view.sealFx(spot.x,spot.z,arm.tone,2.02,.55);
-          for (const enemy of active(game)) if (distance(spot,enemy)<2.05) game.hit(enemy,power,spot,.43);
+          for (const enemy of active(game)) if (distance(spot,enemy)<2.05) strike(enemy,power,spot,.43);
         });
       }
       break;
@@ -446,7 +445,7 @@ export function invokeArm(game,input,aim=null) {
       for (let pulse=0;pulse<3;pulse++) game.schedule(.07+pulse*.24,()=>{
         view.vortex(h.x,h.z,range,arm.tone);
         for (const enemy of active(game)) {
-          if (distance(h,enemy)<range+hitMargin(enemy,.26,.26)) game.hit(enemy,power,h,pulse===2?2.54:.95);
+          if (distance(h,enemy)<range+hitMargin(enemy,.26,.26)) strike(enemy,power,h,pulse===2?2.54:.95);
         }
       });
       break;
@@ -459,7 +458,7 @@ export function invokeArm(game,input,aim=null) {
         for (const enemy of active(game)) {
           if (distance(center,enemy)>2.95+pulse*.23) continue;
           enemy.chill=Math.max(enemy.chill,3.2);
-          game.hit(enemy,power,center,.44);
+          strike(enemy,power,center,.44);
         }
       });
       break;
@@ -471,18 +470,18 @@ export function invokeArm(game,input,aim=null) {
         view.threatImpact({...origin,kind:'ring',radius,width:radius*.38,tint:arm.tone,effect:'gold',pattern:'ring'});
         for (const enemy of active(game)) {
           const gap=distance(origin,enemy);
-          if (gap<radius+.34 && (pulse===2||gap>radius*.62)) game.hit(enemy,power,origin,-1.05);
+          if (gap<radius+.34 && (pulse===2||gap>radius*.62)) strike(enemy,power,origin,-1.05);
         }
       });
       break;
     default:
-      nightSkill(game,origin,dx,dz,target(),(foe,n,from,force)=>game.hit(foe,power*n,from,force,arm.tone),
+      nightSkill(game,origin,dx,dz,target(),(foe,n,from,force)=>strike(foe,power*n,from,force),
         (fn,delay)=>game.schedule(.05+delay,fn),false);
   }
 }
 
 function resonanceTarget(game,unit) {
-  return unit.kind!=='arenaAnchor'&&unit.kind!=='breakable'&&unit.hp>0&&unit.age>=.23&&unit.phaseGuard<=0
+  return unit.kind!=='arenaAnchor'&&unit.kind!=='breakable'&&unit.hp>0&&!unit.possessed&&unit.age>=.23&&unit.phaseGuard<=0
     && !(game.bossArena?.boss===unit&&game.bossArena.locked);
 }
 

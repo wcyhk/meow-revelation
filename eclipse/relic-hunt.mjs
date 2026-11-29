@@ -9,6 +9,22 @@ const secondary={
   storm:'sweep',minion:'summon',beam:'cross',volley:'barrage',drain:'jaws',wall:'prison',blink:'blink',wave:'lance',chain:'marked',
 };
 
+export function relicHunterSpec(weapon,floor,mode){
+  const mark=weapon.guardian,roll=weapon.sigil;
+  const special=['airavata','hundun','qiongqi','taotie','taowu','nether-box','nether-bow','nether-sword','nether-halberd'].includes(weapon.id);
+  const attacks=[...new Set([...mark.attacks,secondary[weapon.spell.action],roll%2?'toll':'gravefan'])];
+  const frame=frames[weapon.element];
+  return {
+    name:mark.name,frame,model:forestVariant(frame,weapon.id,effigies[weapon.id],weapon.tone),relicWeapon:weapon,
+    hp:Math.round((280+floor*6.3+(special?74:0))*mode.hp),
+    height:2.74+(roll%5)*.13,speed:2.5+(roll%4)*.20,reach:5.9+(roll%3)*.51,
+    radius:1.90+(roll%4)*.16,time:(1.02+(roll%3)*.065)/Math.sqrt(mode.pace),
+    hurt:(13.4+floor*.14+(special?2:0))*mode.damage,mass:3.4,
+    tint:weapon.tone,effect:weapon.effect,attacks,phases:[.52],
+    signature:mark.cry,form:'破契・'+weapon.skill,
+  };
+}
+
 export class RelicHunt {
   constructor(game,weapon){
     this.game=game;
@@ -38,22 +54,7 @@ export class RelicHunt {
   }
 
   specFor(stage=this.game.stage){
-    const {game,weapon}=this;
-    const mark=weapon.guardian;
-    const roll=weapon.sigil;
-    const mode=game.difficulty;
-    const special=['airavata','hundun','qiongqi','taotie','taowu','nether-box','nether-bow','nether-sword','nether-halberd'].includes(weapon.id);
-    const attacks=[...new Set([...mark.attacks,secondary[weapon.spell.action],roll%2?'toll':'gravefan'])];
-    const frame=frames[weapon.element];
-    return {
-      name:mark.name,frame,model:forestVariant(frame,weapon.id,effigies[weapon.id],weapon.tone),relicWeapon:weapon,
-      hp:Math.round((280+stage.floor*6.3+(special?74:0))*mode.hp),
-      height:2.74+(roll%5)*.13,speed:2.5+(roll%4)*.20,reach:5.9+(roll%3)*.51,
-      radius:1.90+(roll%4)*.16,time:(1.02+(roll%3)*.065)/Math.sqrt(mode.pace),
-      hurt:(13.4+stage.floor*.14+(special?2:0))*mode.damage,mass:3.4,
-      tint:weapon.tone,effect:weapon.effect,attacks,phases:[.52],
-      signature:mark.cry,form:'破契・'+weapon.skill,
-    };
+    return relicHunterSpec(this.weapon,stage.floor,this.game.difficulty);
   }
 
   spawn(){
@@ -100,17 +101,22 @@ export class RelicHunt {
     if(this.state==='defeated')return;
     const {game,weapon}=this;
     this.state='defeated';
+    game.defeatedHunters?.add(weapon.id);
     if((game.ranks.get(weapon.blessing.id)??0)<3)game.applyBlessing(weapon.blessing);
     game.audio.danger=game.stage.boss;
-    game.announce('守護者已擊退',weapon.blessing.name,weapon.blessing.detail,2.8);
+    game.announce('守護者已擊退',weapon.blessing.name,'施放呢件神器嘅技能時，有 50% 機率變成守護者。',3.4);
     if(game.enemies.some(unit=>unit.hp>0))game.objective('清除剩餘敵人');
   }
 
   signature(attack,force=false){
     const {game,unit,weapon}=this;
     if(!force&&unit.step%3!==0)return;
+    hunterSignature(game,unit,weapon,attack,game.hero,unit.spec.hurt*.78);
+  }
+}
+
+export function hunterSignature(game,unit,weapon,attack,aim,damage,friendly=null){
     const {radius,hits,interval,action}=weapon.spell;
-    const aim={x:game.hero.x,z:game.hero.z};
     const bearing=Math.atan2(attack.dz,attack.dx);
     const count=Math.min(unit.bossPhase?5:3,hits+1);
     const fan=['return','beam','wave','volley'].includes(action);
@@ -124,10 +130,10 @@ export class RelicHunt {
       const size=kind==='line'?5.25+radius*.74:kind==='ring'?Math.max(2,radius):Math.min(2.9,radius*.74);
       const width=kind==='ring'?.86:kind==='line'?.46+radius*.12:0;
       const delay=attack.windup+.19+index*Math.max(.14,interval);
-      const hazard={...point,kind,radius:size,width,angle,delay,damage:unit.spec.hurt*.78,owner:unit,
-        tint:weapon.tone,pattern:'relic-signature',effect:weapon.effect,windup:attack,relicWeapon:weapon,relicPulse:index};
+      const hazard={...point,kind,radius:size,width,angle,delay,damage,owner:unit,
+        tint:weapon.tone,pattern:'relic-signature',effect:weapon.effect,windup:attack,relicWeapon:weapon,relicPulse:index,friendly};
       game.hazards.push(hazard);
-      game.view.warning(kind,point.x,point.z,size,delay,-angle,width,weapon.tone,()=>unit.hp>0&&!attack.interrupted);
+      game.view.warning(kind,point.x,point.z,size,delay,-angle,width,weapon.tone,()=>unit.hp>0&&!attack.interrupted,
+        undefined,friendly?0x82dfce:undefined);
     }
-  }
 }

@@ -39,6 +39,15 @@ export function schoolProgress(ranks,school) {
 export function buildStats(hero,weapon,floor,relics,training={}) {
   const ranks=new Map();
   for (const relic of relics) ranks.set(relic.id,(ranks.get(relic.id)||0)+1);
+  const relicRanks=new Map(relics.filter(relic=>relic.weaponId).map(relic=>[relic.id,relic]));
+  const augments={};
+  let skillBonus=0;
+  for(const relic of relicRanks.values()){
+    const level=Math.min(3,ranks.get(relic.id));
+    skillBonus+=level*.095;
+    if(!relic.awakened&&relic.augment)augments[relic.augment]=(augments[relic.augment]??0)+level;
+  }
+  hero.relicAugments=augments;
   const rank=id=>ranks.get(id)||0;
   const depth=floor-1;
   hero.maxHp=100+Math.floor(depth*.96)+rank('flower')*6+rank('lantern')*3+(training.vitality??0)*10;
@@ -47,7 +56,7 @@ export function buildStats(hero,weapon,floor,relics,training={}) {
   hero.finisher=1.46+curve(rank('reach')+rank('swiftcut')*.75,.76);
   hero.spellTime=weapon.cooldown*(1-curve(rank('moon')+rank('conductor')*.52,.44))*(1-(training.focus??0)*.05);
   hero.spellRadius=weapon.range+curve(rank('moon'),1.84);
-  hero.spellDamage=weapon.power*(1+depth*.022+curve(rank('star')+rank('lantern')*.4+rank('kindling')*.58,1.55)+curve(rank('bloodoil'),.83));
+  hero.spellDamage=weapon.power*(1+depth*.022+curve(rank('star')+rank('lantern')*.4+rank('kindling')*.58,1.55)+curve(rank('bloodoil'),.83))*(1+skillBonus);
   hero.ember=rank('step') ? 16+depth*.21+curve(rank('step'),19) : 0;
   hero.rollTime=.96*(1-curve(rank('step'),.35))*(hero.technique==='stride'?.90:1);
   hero.leech=curve(rank('star'),8.4);
@@ -58,4 +67,29 @@ export function buildStats(hero,weapon,floor,relics,training={}) {
   hero.resonance=linkLoadout(relics.filter(relic=>!relic.weaponId));
   hero.seals=new Set(seals.filter(seal=>seal.needs.every(id=>rank(id))).map(seal=>seal.id));
   return ranks;
+}
+
+export function relicBlessingHit(hero,unit,amount){
+  const {drain,expose,stun}=hero.relicAugments??{};
+  if(stun&&unit.kind!=='boss')unit.stun=Math.max(unit.stun,.44+.20*stun);
+  if(expose&&unit.hp>0)unit.exposed=Math.max(unit.exposed,1.75+.67*expose);
+  if(drain){
+    const spent=hero.relicDrained??0;
+    const gain=Math.min(Math.max(0,hero.maxHp*(.15+.028*drain)-spent),amount*(.12+.045*drain));
+    hero.relicDrained=spent+gain;
+    hero.hp=Math.min(hero.maxHp,hero.hp+gain);
+  }
+}
+
+export function relicBlessingCast(game,center,weapon){
+  const {hero,view}=game,rank=hero.relicAugments?.burn??0;
+  hero.relicDrained=0;
+  if(!rank)return;
+  const radius=(weapon.spell?.radius??2.3)*.84;
+  const damage=hero.spellDamage*(.48+rank*.075),tint=0xff8d56;
+  for(let i=0;i<2;i++)game.schedule(.76+i*.34,()=>{
+    view.threatImpact({...center,kind:'circle',radius,tint,effect:'fire'});
+    for(const unit of game.enemies)if(Math.hypot(unit.x-center.x,unit.z-center.z)<radius)
+      game.hit(unit,damage,center,.4,tint,undefined,undefined,'blessing');
+  });
 }

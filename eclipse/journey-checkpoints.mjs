@@ -8,8 +8,13 @@ const floorList=value=>value===undefined||(Array.isArray(value)&&value.length<=1
   &&value.every(floor=>Number.isInteger(floor)&&floor>=1&&floor<=100));
 const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const pairs=(value,check)=>record(value)&&Object.values(value).every(check);
+const bossMemory=value=>value===undefined||(record(value)
+  &&Number.isInteger(value.floor)&&numeric(value.floor,1,100)&&Number.isInteger(value.phase)&&numeric(value.phase,0,2)
+  &&['hunter','visitor'].every(key=>value[key]===undefined||typeof value[key]==='string')
+  &&['twin','reinforcement','reprise'].every(key=>value[key]===undefined||typeof value[key]==='boolean'));
 const valid=entry=>record(entry)&&isCheckpoint(entry.floor)&&modes.has(entry.difficulty)
   &&typeof entry.weapon==='string'&&textList(entry.relics)&&textList(entry.hunted)
+  &&(entry.defeatedHunters===undefined||textList(entry.defeatedHunters))&&bossMemory(entry.bossMemory)
   &&['routeSeed','arenaSeed'].every(name=>numeric(entry[name],0,0xffffffff))
   &&['hp','ms','kills','redraws'].every(name=>numeric(entry[name]))
   &&entry.hp>0&&pairs(entry.flags,value=>typeof value==='string')&&pairs(entry.training,value=>numeric(value,0,25))

@@ -1,6 +1,6 @@
 import './page-locale.mjs';
 import {format, language, t as textForLocale} from './locale.mjs';
-import {bossMoveNames,monsterBattle,visitorFor} from './monster-bestiary.mjs?v=boss-foundry-1';
+import {bossMoveNames,monsterBattle,monsterCatalogue,visitorFor} from './monster-bestiary.mjs?v=boss-foundry-1';
 import {bossDossier,bossDossiers,drillEncounter} from './boss-dossiers.mjs?v=boss-foundry-1';
 import {practiceLoadout} from './catalogue.mjs?v=ascendant-1';
 import {WeaponViewer} from './weapon-viewer.mjs?v=clear-sight-1';
@@ -20,9 +20,9 @@ import {Soundtrack} from './soundtrack.mjs?v=bundled-requiem-1';
 import {arms} from './armory.mjs?v=emberlight-1';
 import {ending,storyPrimer} from './campaign.mjs?v=story-repair-1';
 import {enemySpec, patterns, stages} from './expedition.mjs?v=story-repair-1';
-import {blessingRankCap, blessings, buildStats, schoolProgress, schools} from './blessings.mjs?v=ascendant-1';
-import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=world-3d-1';
-import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith} from './combat.mjs?v=relic-awakenings-1';
+import {blessingRankCap, blessings, buildStats, relicBlessingCast, relicBlessingHit, schoolProgress, schools} from './blessings.mjs?v=boss-borrow-1';
+import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=boss-borrow-1';
+import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith} from './combat.mjs?v=boss-borrow-1';
 import {RoomObjective,fieldNotes} from './objectives.mjs?v=story-repair-1';
 import {invokeSchool} from './schools.mjs?v=nightforge-1';
 import {BossArena} from './boss-arena.mjs?v=ledger-1';
@@ -45,16 +45,16 @@ import {BranchCombat} from './branch-combat.mjs?v=story-repair-1';
 import {chapterInterlude,openingPayoff,storyDialogue} from './dialogue-scenes.mjs?v=journey-1';
 import {dialoguePanel} from './dialogue.mjs?v=story-repair-1';
 import {endingFor} from './endings.mjs?v=story-repair-1';
-import {RelicHunt} from './relic-hunt.mjs?v=story-repair-1';
-import {relicCounter,updateRelicCompanions} from './relic-cast.mjs?v=summon-frenzy-1';
-import {blessingIcon,blessingLedger,bonusPercent,paintBlessingHud,weaponCatalogue,weaponPicker} from './relic-interface.mjs?v=codex-1';
+import {RelicHunt,relicHunterSpec} from './relic-hunt.mjs?v=boss-borrow-1';
+import {relicCounter,updateRelicCompanions} from './relic-cast.mjs?v=boss-borrow-1';
+import {blessingIcon,blessingLedger,bonusPercent,paintBlessingHud,weaponCatalogue,weaponPicker} from './relic-interface.mjs?v=boss-borrow-1';
 import {relicPower} from './relic-arsenal.mjs?v=weapon-audit-1';
-import {clearAwakenings,updateAwakenings,updateTurnedEnemy} from './relic-awakenings.mjs';
+import {activeAwakening,castAwakeningMove,clearAwakenings,hunterFormReady,startBossForm,syncAwakening,updateAwakenings,updateTurnedEnemy} from './relic-awakenings.mjs?v=boss-borrow-1';
 import {wardenStrikeLook} from './warden-ground.mjs';
 import {moonSlashDuration,moonSlashPattern,queueMoonSlash} from './warden-moon-slash.mjs';
 import {moonPincerPreview} from './warden-moon-assist.mjs';
 import {RewardedRevive} from './rewarded-revive.mjs';
-import {chapterBreak,chapterStage,isCheckpoint,JourneyCheckpoints} from './journey-checkpoints.mjs';
+import {chapterBreak,chapterStage,isCheckpoint,JourneyCheckpoints} from './journey-checkpoints.mjs?v=boss-borrow-1';
 import {blessingDetails,blessingSummary,briefingLines,colorExplanation,effectDetails,local,
   weaponDetailRows,weaponSummary,weaponTheme,weaponThemeInk} from './journey-copy.mjs';
 import {dismissWardenReinforcements,isWardenSummoner,resolveWardenSummon,rewardWardenReinforcement,
@@ -263,6 +263,7 @@ export class Game {
     this.checkpoints.save({floor:this.stage.floor,difficulty:this.difficulty.id,weapon:this.weapon.id,
       hp:this.hero.hp,ms:this.runClock.milliseconds,kills:this.kills,redraws:this.redraws,
       routeSeed:this.routeSeed,arenaSeed:this.arenaSeed,relics:this.relics.map(relic=>relic.id),hunted:[...this.huntedWeapons],
+      defeatedHunters:[...this.defeatedHunters],bossMemory:this.latestBoss?.reference,
       flags:{...this.storyChoices},journal:this.journal.map(entry=>({...entry})),
       training:{...this.training},technique:this.hero.technique,lantern:this.hero.lanternStyle,
       branch:this.branchCombat.branch?.id??null,skills:[...this.branchCombat.skills],medic:this.branchCombat.reviveReady,
@@ -566,7 +567,9 @@ export class Game {
     if(!this.testRun&&!this.practiceRun&&!this.duelMonster&&!this.storyRun)this.rewardedRevive.prepare();
     this.heroVisual = this.view.createActor(0,2.68,true);
     this.relics=saved?saved.relics.map(id=>blessingById.get(id)):this.testRun?testBlessings():this.practiceRun?[...this.practiceRun.relics]:[];
-    this.huntedWeapons=new Set(saved?.hunted);
+    this.huntedWeapons=new Set(saved?.defeatedHunters===undefined?[]:saved.hunted);
+    this.defeatedHunters=new Set(saved?.defeatedHunters);
+    this.latestBoss=this.restoreBossMemory(saved?.bossMemory,saved?.floor);
     this.fusionPin=saved?.fusionPin??null;
     this.routeSeed=saved?.routeSeed??Math.floor(Math.random()*0x100000000);
     if(saved)this.arenaSeed=saved.arenaSeed;
@@ -901,7 +904,7 @@ export class Game {
       if(omen.id==='hunt'){spec.speed*=1.16;spec.hurt*=1.12;}
     }
     const unit = {
-      kind,spec,bodyScale,x,z,omen,hp:spec.hp,face:x>0?-1:1,phase:random(0,TAU),attack:null,cool:random(.55,1.22),
+      kind,spec,base,bodyScale,x,z,omen,hp:spec.hp,face:x>0?-1:1,phase:random(0,TAU),attack:null,cool:random(.55,1.22),
       kx:0,kz:0,stun:0,flash:0,age:0,step:0,recover:0,move:0,chill:0,exposed:0,bossPhase:0,phaseGuard:0,summons:0,morale:0,
       guardOpen:0,reaction:null,motion:null,frozen:0,
       visual:this.view.createActor(spec.frame,spec.height),
@@ -1025,7 +1028,8 @@ export class Game {
   }
 
   skillAim(drag) {
-    const h=this.hero, range=h.spellRadius;
+    const h=this.hero, form=activeAwakening(this);
+    const range=form?(form.host??form.figure.unit).spec.reach:h.spellRadius;
     let direction,reach=range;
     if(drag){
       direction=this.screenDirection(drag.x,drag.y);
@@ -1033,7 +1037,7 @@ export class Game {
     }else{
       let nearest=Infinity;
       for(const enemy of this.enemies){
-        if(enemy.hp<=0||enemy.age<.23)continue;
+        if(enemy.hp<=0||enemy.possessed||enemy.turnedUntil>this.t||enemy.age<.23)continue;
         const x=enemy.x-h.x,z=enemy.z-h.z,gap=Math.hypot(x,z);
         if(gap<=.03||gap>range+(enemy.kind==='boss'?.65*(enemy.bodyScale??1):.22)||gap>=nearest)continue;
         nearest=gap;
@@ -1061,7 +1065,7 @@ export class Game {
     for (const foe of [...anchors,...this.enemies,...this.breakables()]) {
       const d = distance(h,foe);
       const priority=foe.kind==='arenaAnchor'?.50:foe.kind==='breakable'?1.35:1;
-      if (foe.hp>0&&!(foe.turnedUntil>this.t) && d*priority<shortest && d<range+(foe.kind==='boss'?.65*(foe.bodyScale??1):0)) {
+      if (foe.hp>0&&!foe.possessed&&!(foe.turnedUntil>this.t) && d*priority<shortest && d<range+(foe.kind==='boss'?.65*(foe.bodyScale??1):0)) {
         nearest = foe;
         shortest = d*priority;
       }
@@ -1151,19 +1155,22 @@ export class Game {
       const ready=manual?null:this.readyLink();
       const waitForHit=!manual&&h.link?.pending&&!h.link.contacts.length;
       const queuesFinisher=!manual&&!ready&&h.combo===2&&h.comboLeft>0&&h.atk<=.12&&this.buffered.strike>0;
-      const cast=canFight&&!h.slash&&this.buffered.spell>0&&h.spellCool<=0&&!waitForHit&&!queuesFinisher;
+      const form=activeAwakening(this);
+      const formReady=form&&h.atk<=0&&this.t>=form.deck.next&&!(form.host??form.figure.unit).attack;
+      const cast=canFight&&!h.slash&&this.buffered.spell>0&&(form?formReady:h.spellCool<=0&&!waitForHit&&!queuesFinisher);
       if (cast) {
         this.buffered.spell=0;
         this.buffered.spellAim=null;
         this.cast({...input,spellAim},ready);
       } else if (canFight && !h.slash && this.buffered.strike>0 && h.atk<=0
-          && !(waitForHit&&this.buffered.spell>0&&h.spellCool<=0)) {
+          && (form?formReady:!(waitForHit&&this.buffered.spell>0&&h.spellCool<=0))) {
         this.buffered.strike=0;
         this.attack(input);
       }
     }
     this.bound(h);
     h.move += (Math.min(1,Math.hypot(h.vx,h.vz)/5)-h.move)*blend(14,dt);
+    syncAwakening(this);
     if (this.discovery) {
       const near=this.closeToClue();
       this.ui.inspect.hidden=!near;
@@ -1237,6 +1244,7 @@ export class Game {
 
   attack(input) {
     const h = this.hero;
+    if(castAwakeningMove(this,input))return;
     h.projectileAim=null;
     const [dx,dz] = this.aim(input);
     h.dx = dx; h.dz = dz;
@@ -1321,10 +1329,21 @@ export class Game {
     const h = this.hero;
     const aim=input.spellAim&&!link?this.skillAim(input.spellAim.drag):null;
     this.view.releaseSigil(h);
+    if(castAwakeningMove(this,input,aim))return;
+    const hunter=this.defeatedHunters?.has(this.weapon.id)&&hunterFormReady(this.defeatedHunters,this.weapon,Math.random());
+    if(h.relicAugments?.burn||h.relicAugments?.drain){
+      const landing=aim?.center??link?.contacts.at(-1)?.unit??this.skillAim().center;
+      relicBlessingCast(this,{x:landing.x,z:landing.z},this.weapon);
+    }
     this.view.castElements(h,this.weapon,aim?[aim.dx,aim.dz]:this.aim(input,Math.max(h.reach+.8,h.spellRadius+.55)));
     h.spellCool = h.spellTime;
     h.link=null;
-    if (link) {
+    if(hunter){
+      const spec=relicHunterSpec(this.weapon,this.stage.floor,this.difficulty);
+      startBossForm(this,{spec,phase:1},h.spellDamage,link?'link':'skill');
+      h.atk=Math.max(h.atk,.16);
+      this.audio.arm(this.weapon.id);
+    }else if (link) {
       const profile=skillLinks[this.weapon.id];
       const fusion=this.fusionForLink(link);
       const wind=profile.wind+(fusion?.ultimate?.065:0);
@@ -1358,6 +1377,42 @@ export class Game {
 
   awakeningBossSpec(kind) {
     return enemySpec(modeStage(stages[kind==='goat'?4:69],this.difficulty??difficulties.vigil),'boss');
+  }
+
+  awakeningMinionSpec(index){
+    return enemySpec(this.stage,this.stage.zone.foes[(this.stage.chapter+index)%this.stage.zone.foes.length]);
+  }
+
+  rememberBoss(unit){
+    const spec=unit.base??unit.spec;
+    const reference={floor:spec.sourceFloor??this.stage.floor,phase:unit.bossPhase??0};
+    if(spec.relicWeapon)reference.hunter=spec.relicWeapon.id;
+    if(spec.bestiary)reference.visitor=spec.bestiary.id;
+    if(spec.reinforcement)reference.reinforcement=true;
+    else if(spec.secondary&&!spec.bestiary)reference.twin=true;
+    if(spec.chapterTrial)reference.reprise=true;
+    this.latestBoss={spec,phase:reference.phase,reference};
+  }
+
+  restoreBossMemory(reference,checkpointFloor){
+    if(!reference&&isCheckpoint(checkpointFloor)){
+      const spec=enemySpec(modeStage(stages[checkpointFloor-1],this.difficulty),'boss');
+      const phase=spec.phases.length;
+      return {spec,phase,reference:{floor:checkpointFloor,phase}};
+    }
+    if(!reference)return null;
+    const {floor,phase,hunter,visitor,twin,reinforcement,reprise}=reference;
+    const stage=stages[floor-1],mode=this.difficulty;
+    if(!stage)return null;
+    const weapon=hunter&&arms.find(arm=>arm.id===hunter&&arm.guardian);
+    const entry=visitor&&monsterCatalogue.find(monster=>monster.id===visitor);
+    let spec;
+    if(weapon)spec=relicHunterSpec(weapon,floor,mode);
+    else if(entry)spec=monsterBattle(entry,floor,mode);
+    else if(reinforcement)spec=wardenReinforcementSpecs(mode).find(copy=>copy.sourceFloor===floor);
+    else if(twin)spec=twinSpec(modeStage(stage,mode));
+    else if(!hunter&&!visitor)spec=enemySpec(modeStage(chapterStage(stage,reprise),mode),'boss');
+    return spec?{spec,phase,reference}:null;
   }
 
   releaseEnemyForAwakening(unit) {
@@ -1431,7 +1486,7 @@ export class Game {
       if(!unit.hp){this.view.lanternArt.smash(unit);this.audio.impact('break',unit.style==='urn'?'stone':'hide');}
       return true;
     }
-    if (unit.hp<=0 || unit.age<.23 || unit.phaseGuard>0 || unit.turnedUntil>this.t) return false;
+    if (unit.hp<=0 || unit.possessed || unit.age<.23 || unit.phaseGuard>0 || unit.turnedUntil>this.t) return false;
     const boss=unit.kind==='boss';
     const primary=this.bossArena?.boss===unit;
     if (primary&&this.bossArena.locked) {
@@ -1455,8 +1510,9 @@ export class Game {
     const support=source==='support';
     if (!support||kind==='fall') {
       this.impact(unit,origin,kind,tint);
-      unit.stun=unit.kind==='boss'?.033:kind==='break'?.31:.14;
+      unit.stun=Math.max(unit.stun,unit.kind==='boss'?.033:kind==='break'?.31:.14);
     } else this.view.spark(unit.x,unit.spec.height*.48,unit.z,tint,4,.65,'flare');
+    if(source==='skill'||source==='link')relicBlessingHit(this.hero,unit,before-Math.max(0,unit.hp));
     if (unit.raider && distance(this.hero,unit)<4.8) unit.lured=1.45;
     const len = Math.max(.05,distance(unit,origin));
     unit.kx += (unit.x-origin.x)/len*knock*4.4/unit.spec.mass;
@@ -1475,7 +1531,10 @@ export class Game {
       this.branchCombat.activeMaw?.defeat(this,unit);
       giftKill(this,unit);
       if(unit.spec.deathOmen||unit.omen?.id==='grudge')this.deathOmen(unit);
-      if (boss) this.view.bossCue(unit,'defeat');
+      if (boss) {
+        this.rememberBoss(unit);
+        this.view.bossCue(unit,'defeat');
+      }
       unit.hunt?.defeat();
       if (unit.kind!=='boss' && (this.kills%4===0 || Math.random()<.10)) this.drop(unit);
     }
@@ -1559,7 +1618,7 @@ export class Game {
 
   hurt(amount,x,z,attacker,pattern) {
     const h = this.hero;
-    if (h.invulnerable>0 || this.state!=='play') return false;
+    if (h.invulnerable>0 || activeAwakening(this)?.host || this.state!=='play') return false;
     if(this.testRun){
       h.invulnerable=.20;
       if(attacker){
@@ -1720,7 +1779,7 @@ export class Game {
       if (unit.hp<=0) continue;
       const spec=unit.spec;
       unit.age+=dt;
-      if (unit.motion) unit.motion.age+=dt;
+      if (unit.motion&&!unit.possessed) unit.motion.age+=dt;
       unit.guardOpen-=dt;
       unit.flash=Math.max(0,unit.flash-dt*5);
       unit.stun-=dt;
@@ -1730,7 +1789,7 @@ export class Game {
       unit.exposed-=dt;
       unit.phaseGuard-=dt;
       unit.morale-=dt;
-      if(updateTurnedEnemy(this,unit,dt))continue;
+      if(unit.possessed||updateTurnedEnemy(this,unit,dt))continue;
       if(this.tickBossTransform(unit,dt))continue;
       if(this.roomReversal?.dash?.unit===unit)continue;
       if (unit.lured>0) unit.lured-=dt;
@@ -2078,7 +2137,7 @@ export class Game {
     const wind=unit.attack ? 1-clamp(unit.attack.time/(unit.attack.windup??unit.spec.time),0,1) : 0;
     const gait=actorMotion(unit,dt,t);
     const turned=unit.turnedUntil>t;
-    const target=(turned?unit.turnedTarget:null)??this.enemyTarget(unit);
+    const target=unit.possessed?{x:unit.x+unit.dx,z:unit.z+unit.dz}:(turned?unit.turnedTarget:null)??this.enemyTarget(unit);
     const xToTarget=target.x-unit.x,zToTarget=target.z-unit.z;
     const targetHeading=Math.hypot(xToTarget,zToTarget)>.09?Math.atan2(xToTarget,zToTarget):undefined;
     const stepping=!unit.attack&&!unit.reaction&&!staggered&&!frozen;
@@ -2156,10 +2215,11 @@ export class Game {
     this.buffered.dodge = input.dodge ? .39 : this.buffered.dodge-dt;
     if(input.dodge) this.buffered.dodgeDirection=input.dodgeDirection??null;
     const h=this.hero;
+    const form=activeAwakening(this);
     const finishing=h.link?.pending||(h.combo===2&&h.comboLeft>0&&h.atk<.14&&(input.strike||this.buffered.strike>0));
-    this.buffered.spell = input.spell ? (finishing?.96:.35) : this.buffered.spell-(this.hitstop>0?0:dt);
+    this.buffered.spell = input.spell ? (form?.51:finishing?.96:.35) : this.buffered.spell-(this.hitstop>0?0:dt);
     if(input.spell)this.buffered.spellAim=input.spellAim??null;
-    this.buffered.strike = input.strike ? Math.max(.23,this.hero.atk+.09) : this.buffered.strike-dt;
+    this.buffered.strike = input.strike ? Math.max(form?.51:.23,h.atk+.09) : this.buffered.strike-dt;
     if (this.hitstop>0) {
       this.hitstop-=dt;
       return;
@@ -2206,6 +2266,13 @@ export class Game {
       :this.branchCombat.skills.has('radar')?'◉ 雷達運作中':'';
     const boon=wardenBoon(h,this.t);
     if(boon)support+=(support?' · ':'')+'殘影增傷 +'+boon*15+'% · '+Math.ceil(h.wardenBoonUntil-this.t)+'秒';
+    const form=activeAwakening(this);
+    const nextMove=form?.deck.moves[form.deck.index%form.deck.moves.length];
+    const unit=form&&(form.host??form.figure.unit);
+    const moveName=nextMove&&(unit.spec.moveLabels?.[nextMove]??bossMoveNames[nextMove]??patterns[nextMove]
+      ??(nextMove===moonSlashPattern?'月蝕連斬':nextMove===moonPincerPreview?'月蝕合圍':nextMove===wardenSummonPattern?'斷冠召影':'神器追討'));
+    if(form)support=format('《0》 · 《1》 秒 · 下一招 《2》',textForLocale(unit.spec.name),
+      Math.ceil(form.until-this.t),textForLocale(moveName??''));
     const badge=this.ui['field-support'];
     badge.classList.toggle('maw-stacks',stacks>0);
     if(badge.textContent!==textForLocale(support)) badge.textContent=textForLocale(support);
@@ -2261,7 +2328,7 @@ export class Game {
       weakness.classList.toggle('windup',!!(reversal?.windup||reversal?.dash)||counter?.chargeHint>0);
       if (weakness.textContent!==textForLocale(hint)) weakness.textContent=textForLocale(hint);
     }
-    const cooldowns=[h.rollCool/h.rollTime,h.spellCool/h.spellTime,h.atk/h.atkTotal];
+    const cooldowns=[h.rollCool/h.rollTime,form?Math.max(0,form.deck.next-this.t)/.44:h.spellCool/h.spellTime,h.atk/h.atkTotal];
     const combo=String(h.comboLeft>0?h.combo:0);
     if (this.ui.strike.dataset.combo!==combo) this.ui.strike.dataset.combo=combo;
     const ready=this.readyLink();
@@ -2282,12 +2349,12 @@ export class Game {
       if (linkState) hint.textContent=textForLocale(linkState==='queued'?'等候命中':ready?'接技 · '+name+suffix:name+'！'+suffix);
     }
     if (ready) spell.style.setProperty('--link-left',Math.round((ready.until-this.t)/ready.window*360)+'deg');
-    const seconds=Math.ceil(Math.max(0,h.spellCool));
+    const seconds=form?0:Math.ceil(Math.max(0,h.spellCool));
     const hideSpell=this.state!=='play'||!!this.discovery;
     const disabled=String(hideSpell||seconds>0);
     const countdown=this.ui['spell-cooldown'];
     const count=seconds?String(seconds):'';
-    const spellLabel=ready?'接技：'+name:this.weapon.skill+(seconds?'，冷卻 '+seconds+' 秒':'');
+    const spellLabel=form?moveName:ready?'接技：'+name:this.weapon.skill+(seconds?'，冷卻 '+seconds+' 秒':'');
     if(spell.hidden!==hideSpell) spell.hidden=hideSpell;
     if(spell.getAttribute('aria-disabled')!==disabled) spell.setAttribute('aria-disabled',disabled);
     if(spell.getAttribute('aria-label')!==textForLocale(spellLabel)) spell.setAttribute('aria-label',textForLocale(spellLabel));
@@ -2343,8 +2410,11 @@ export class Game {
     this.backdropDirty=false;
     this.view.previewSkill(this.hero,this.state==='play'?this.input.touch.preview:0,dt);
     const drag=this.input.spellGesture?.drag;
-    const aiming=drag&&this.state==='play'&&!this.discovery&&this.hero.spellCool<=0;
-    this.view.previewAim(aiming?skillFootprint(this,this.skillAim(drag)):null,this.weapon.tone);
+    const form=activeAwakening(this);
+    const aiming=drag&&this.state==='play'&&!this.discovery&&(form||this.hero.spellCool<=0);
+    const aim=aiming?this.skillAim(drag):null;
+    this.view.previewAim(!aim?null:form?{area:{...aim.center,radius:(form.host??form.figure.unit).spec.radius}}
+      :skillFootprint(this,aim),form?(form.host??form.figure.unit).spec.tint:this.weapon.tone);
     this.view.render(dt,this.hero,paused,freezeWarnings&&this.state==='play',this.enemies);
     this.branchCombat.render(this);
     this.updateMissionPins();
@@ -2391,7 +2461,7 @@ export class Game {
 
   blessingPool() {
     const special=this.weapon.blessing;
-    const cap=this.relicHunt?.state==='defeated'?3:2;
+    const cap=this.defeatedHunters?.has(this.weapon.id)?3:2;
     return special&&(this.ranks.get(special.id)??0)<cap?[...blessings,special]:blessings;
   }
 
@@ -3036,7 +3106,8 @@ function makeWeaponPractice(view,weapon,kind) {
   const hero=makeHero();
   Object.assign(hero,{x:-3.2,z:.5,dx:1,dz:0});
   Object.assign(practice,{view,weapon,hero,t:0,state:'preview',rituals:[],relicWalls:[],learned:new Set(),autoReady:new Map(),
-    branchCombat:{},audio:{attack(){},arm(){},ghostRifle(){},link(){}},enemies:[],stage:{props:[]}});
+    branchCombat:{},audio:{attack(){},arm(){},ghostRifle(){},link(){}},enemies:[],
+    stage:{...modeStage(stages[0],difficulties.vigil),props:[]}});
   practice.ranks=buildStats(hero,weapon,1,[]);
   practice.hazards=[];
   practice.heroVisual=view.createActor(0,2.68);
@@ -3044,7 +3115,7 @@ function makeWeaponPractice(view,weapon,kind) {
   const wide=hero.spellRadius>5.8;
   const dummies=(kind==='combo'?[[.1,.5]]:wide?[[1.7,.5],[2.9,-.92],[3.4,1.65]]:[[.15,.5],[1.6,-.73],[1.95,1.49]]);
   for(const [x,z] of dummies){
-    const spec={frame:3,height:2.0,tint:0xddb79b,effect:'stone',hp:15000};
+    const spec={...enemySpec(practice.stage,practice.stage.zone.foes[0]),frame:3,height:2.0,tint:0xddb79b,effect:'stone',hp:15000};
     practice.enemies.push({x,z,kind:'imp',face:-1,age:5,hp:spec.hp,stun:0,chill:0,exposed:0,
       kx:0,kz:0,spec,visual:view.createActor(spec.frame,spec.height)});
   }
@@ -3057,7 +3128,8 @@ function makeWeaponPractice(view,weapon,kind) {
     return true;
   };
   let actionAt=.16,combo=0;
-  const duration=kind==='combo'?2.65:weapon.awakening||weapon.spell?.action==='minion'?5.4
+  const duration=kind==='combo'?2.65:['form','boss'].includes(weapon.awakening?.kind)?8.2
+    :weapon.awakening||weapon.spell?.action==='minion'?5.4
     :Math.max(2.75,(weapon.spell?.hits??1)*(weapon.spell?.interval??0)+1.35);
   const input={x:0,z:0};
   practice.poseHero(0);
@@ -3109,6 +3181,8 @@ function makeWeaponPractice(view,weapon,kind) {
       while(hero.slash&&hero.attackAge>=hero.slash.timing.hits[hero.slash.next].at)practice.landSlash();
       practice.updateRituals(dt);
       updateAwakenings(practice,dt);
+      if(practice.hazards.some(hazard=>hazard.friendly))
+        advanceThreats(practice,dt);
       updateRelicCompanions(practice,dt);
       for(const unit of practice.enemies)updateTurnedEnemy(practice,unit,dt);
       practice.poseHero(dt);

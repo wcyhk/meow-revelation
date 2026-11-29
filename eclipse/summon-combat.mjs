@@ -1,7 +1,7 @@
 export const summonGap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 export function summonEnemy(game,unit){
-  return !!unit&&unit.hp>0&&unit.age>=.23&&!(unit.turnedUntil>game.t)&&!(unit.phaseGuard>0)
+  return !!unit&&unit.hp>0&&!unit.possessed&&unit.age>=.23&&!(unit.turnedUntil>game.t)&&!(unit.phaseGuard>0)
     &&!unit.phaseChange&&!(game.bossArena?.locked&&game.bossArena.boss===unit);
 }
 

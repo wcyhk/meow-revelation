@@ -1,5 +1,4 @@
-import {relicPower} from './relic-arsenal.mjs?v=weapon-audit-1';
-import {castAwakening} from './relic-awakenings.mjs';
+import {castAwakening} from './relic-awakenings.mjs?v=boss-borrow-1';
 import {castCompanion} from './relic-companion-skills.mjs';
 
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -12,7 +11,7 @@ const hitMargin=(unit,boss,other)=>unit.kind==='boss'?boss*(unit.bodyScale??1):o
 function closest(game,point,range,visited=new Set()){
   let target;
   for(const unit of game.enemies){
-    if(!live(unit)||unit.turnedUntil>game.t||visited.has(unit))continue;
+    if(!live(unit)||unit.possessed||unit.turnedUntil>game.t||visited.has(unit))continue;
     const distance=gap(unit,point);
     if(distance<range){target=unit;range=distance;}
   }
@@ -36,16 +35,15 @@ export function updateRelicCompanions(game,dt){
 export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHit){
   const {hero,weapon,view}=game;
   const {action,hits,interval,look}=weapon.spell;
-  const rank=Math.min(3,game.ranks.get(weapon.blessing.id)??0);
-  const boon=rank?weapon.blessing.augment:null;
+  const rank=hero.relicAugments?.[weapon.blessing.augment]??0;
   const bearing=Math.atan2(dz,dx);
   const radius=relicSpellRadius(weapon,rank,linked);
-  const damage=power*relicPower(rank)*(linked?1.23:1);
+  const damage=power*(linked?1.23:1);
   const pulse=weapon.sigil%3;
   const position=(point,angle,dist)=>{const next=offset(point,angle,dist);game.bound(next);return next;};
   const schedule=(time,callback)=>game.schedule(time,callback);
   const aim=(from,to)=>gap(from,to)>.12?Math.atan2(to.z-from.z,to.x-from.x):bearing;
-  let healed=0, chained=false;
+  let healed=0;
 
   const castSource=linked?'link':'skill';
   function strike(target,source,scale,force=.65,react=true,credit=castSource){
@@ -53,37 +51,19 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
     const landed=game.hit(target,damage*scale,source,force,weapon.tone,force>1?'heavy':'light',undefined,credit);
     if(!landed||!react||!target.spec)return landed;
     onHit?.(target,source);
-    if(weapon.element==='ice'||boon==='chill'||look==='thunder-orbs'){
-      target.chill=Math.max(target.chill,1.24+(boon==='chill'?.69*rank:0));
+    if(weapon.element==='ice'||look==='thunder-orbs'){
+      target.chill=Math.max(target.chill,1.24);
     }
-    if(weapon.element==='poison'||boon==='expose'||weapon.id==='western-rifle'||weapon.id==='sniper-crossbow'||weapon.id==='lion-crossbow'){
-      target.exposed=Math.max(target.exposed,1.75+(boon==='expose'?.67*rank:0));
+    if(weapon.element==='poison'||weapon.id==='western-rifle'||weapon.id==='sniper-crossbow'||weapon.id==='lion-crossbow'){
+      target.exposed=Math.max(target.exposed,1.75);
     }
-    if((boon==='stun'||weapon.id==='shiva-trident'||weapon.form==='bell'||weapon.id==='seven-blade'||look==='hand')&&target.kind!=='boss'){
-      target.stun=Math.max(target.stun,.44+(boon==='stun'?.20*rank:0));
+    if((weapon.id==='shiva-trident'||weapon.form==='bell'||weapon.id==='seven-blade'||look==='hand')&&target.kind!=='boss'){
+      target.stun=Math.max(target.stun,.44);
     }
-    if(boon==='pull'&&target.hp>0){
-      const len=Math.max(.25,gap(source,target));
-      target.kx+=(source.x-target.x)*3.1/len;
-      target.kz+=(source.z-target.z)*3.1/len;
-    }
-    if(action==='drain'||boon==='drain'){
-      const gain=Math.min(Math.max(0,hero.maxHp*(.15+rank*.028)-healed),damage*scale*(.12+(boon==='drain'?rank*.045:0)));
+    if(action==='drain'){
+      const gain=Math.min(Math.max(0,hero.maxHp*.15-healed),damage*scale*.12);
       hero.hp=Math.min(hero.maxHp,hero.hp+gain);
       healed+=gain;
-    }
-    if(boon==='chain'&&!chained){
-      chained=true;
-      const visited=new Set([target]);
-      let last=target;
-      for(let i=0;i<(weapon.id==='nether-bow'?2:Math.min(rank,2));i++){
-        const next=closest(game,last,3.6,visited);
-        if(!next)break;
-        view.bolt(height(last),height(next),weapon.tone,1.15);
-        strike(next,last,.38,.27,false,'blessing');
-        visited.add(next);
-        last=next;
-      }
     }
     return landed;
   }
@@ -152,8 +132,8 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
       break;
     case 'morph':
     case 'buff':
-      hero.relicHaste={until:game.t+3.8+(boon==='haste'?rank*.68:0),speed:action==='buff'?1.32:1.18};
-      hero.surge=Math.max(hero.surge,2.6+(boon==='haste'?rank*.36:0));
+      hero.relicHaste={until:game.t+3.8,speed:action==='buff'?1.32:1.18};
+      hero.surge=Math.max(hero.surge,2.6);
       view.relicAura(weapon,hero,action==='morph'?4.0:3.2,action==='morph');
       for(let i=0;i<hits;i++)schedule(i*interval,()=>{
         const point=position(hero,bearing+i*TAU/hits,radius*.61);
@@ -162,8 +142,8 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
       });
       break;
     case 'guard':
-      hero.ward=Math.max(hero.ward,2.2+(boon==='guard'?rank*.60:0));
-      hero.relicCounter={weapon,power:damage*(boon==='riposte'?1+rank*.28:.74),rank,linked};
+      hero.ward=Math.max(hero.ward,2.2);
+      hero.relicCounter={weapon,power:damage*.74,linked};
       view.relicAura(weapon,hero,2.25);
       for(let i=0;i<hits;i++)schedule(i*interval,()=>burst({x:hero.x,z:hero.z},radius,.71,i));
       break;
@@ -242,7 +222,7 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
     case 'wall':
       for(let i=0;i<hits;i++){
         const point=position(center,bearing+Math.PI/2,(i-(hits-1)/2)*.92);
-        const duration=3.6+(boon==='guard'?rank*.56:0);
+        const duration=3.6;
         game.relicWalls.push({...point,radius:.59,until:game.t+duration});
         view.relicWall(weapon,point,bearing,duration);
         schedule(i*interval,()=>burst(point,radius,.83,i));
@@ -276,11 +256,6 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
       break;
     }
   }
-  if(boon==='echo'||boon==='burn'){
-    const count=boon==='burn'?2:1;
-    for(let i=0;i<count;i++)schedule(hits*interval+.31+i*.34,
-      ()=>burst(action==='blink'?origin:center,radius*.84,.48+rank*.075,hits+i,true,.40,'blessing'));
-  }
 }
 
 export function relicCounter(game,attacker){
@@ -288,10 +263,10 @@ export function relicCounter(game,attacker){
   if(!counter)return;
   game.hero.relicCounter=null;
   if(counter.fire){counter.fire(attacker);return;}
-  const {weapon,power,rank}=counter;
+  const {weapon,power}=counter;
   const point=attacker??game.hero;
   game.view.relicPulse(weapon,point,1.8,1);
   for(const unit of game.enemies)if(live(unit)&&gap(unit,point)<1.88){
-    if(game.hit(unit,power,game.hero,1.24,weapon.tone,'heavy',undefined,counter.linked?'link':'skill')&&weapon.element==='ice')unit.chill=Math.max(unit.chill,1.3+rank*.4);
+    if(game.hit(unit,power,game.hero,1.24,weapon.tone,'heavy',undefined,counter.linked?'link':'skill')&&weapon.element==='ice')unit.chill=Math.max(unit.chill,1.3);
   }
 }

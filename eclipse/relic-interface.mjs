@@ -111,11 +111,10 @@ export function blessingLedger(relics,weapon,hero,training,floor){
     const value=Number((now-before).toFixed(digits));
     return (value>=0?'+':'')+value;
   };
-  const specialRank=relics.filter(relic=>relic.weaponId===weapon.id).length;
   const totals=el('div','','blessing-totals');
   const metrics=[
     ['最大生命',format(hero.maxHp,base.maxHp)],['普攻傷害',percent(hero.damage/base.damage-1)],
-    ['技能傷害',percent(hero.spellDamage*relicPower(specialRank)/base.spellDamage-1)],
+    ['技能傷害',percent(hero.spellDamage/base.spellDamage-1)],
     ['技能冷卻',format(hero.spellTime,base.spellTime,2)+' 秒'],['承傷減免',percent(hero.armor)],
     ['移速',percent(hero.moveSpeed/base.moveSpeed-1)],['普攻速度',percent(base.attackPeriod/hero.attackPeriod-1)],
     ['普攻距離',format(hero.reach,base.reach,2)+' 格'],['技能距離',format(hero.spellRadius,base.spellRadius,2)+' 格'],
@@ -133,7 +132,7 @@ export function blessingLedger(relics,weapon,hero,training,floor){
   for(const {relic,rank} of [...inventory.values()].reverse()){
     const item=el('article');
     const text=el('div');
-    const weaponStatus=relic.weaponId?(relic.weaponId===weapon.id?' · 已生效':' · 裝備對應神器時生效'):'';
+    const weaponStatus=relic.weaponId?' · 已生效':'';
     const buff=relic.weaponId?textForLocale('技能傷害')+' '+bonusPercent(relicPower(rank)-1)+' · ':'';
     const effect=el('p');
     effect.textContent=buff+blessingSummary(relic);

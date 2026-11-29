@@ -1,13 +1,19 @@
 import {awakeningFx} from './relic-awakening-fx.mjs';
-import {chaseSummon,clearSummonShot,focusSummon} from './summon-combat.mjs';
+import {chaseSummon,clearSummonShot,focusSummon} from './summon-combat.mjs?v=boss-borrow-1';
 import {castMiracle,miracleFootprint} from './relic-miracles.mjs';
+import {blendPose,enemyPose} from './combat-motion.mjs?v=weapon-audit-1';
+import {telegraph} from './threats.mjs?v=boss-borrow-1';
+import {hunterSignature} from './relic-hunt.mjs?v=boss-borrow-1';
+import {moonSlashPattern} from './warden-moon-slash.mjs';
+import {moonPincerPreview} from './warden-moon-assist.mjs';
+import {wardenReinforcementSpecs,wardenSummonPattern} from './warden-reinforcements.mjs';
 
 const TAU=Math.PI*2;
 const point=(o,a,d)=>({x:o.x+Math.cos(a)*d,z:o.z+Math.sin(a)*d});
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const angle=(a,b)=>Math.atan2(b.z-a.z,b.x-a.x);
 const height=(p,y=.65)=>({x:p.x,y,z:p.z});
-const eligible=(u,t)=>u.hp>0&&u.age>=.23&&!(u.turnedUntil>t);
+const eligible=(u,t)=>u.hp>0&&!u.possessed&&u.age>=.23&&!(u.turnedUntil>t);
 
 function nearest(game,from,radius,exclude=new Set(),regular=false){
   let result;
@@ -34,13 +40,14 @@ function withinTriangle(p,[a,b,c]){
   return !oppositeSide(a,b,c,p)&&!oppositeSide(b,c,a,p)&&!oppositeSide(c,a,b,p);
 }
 
-function figure(game,at,life,{spec,scale=1,fade=.95,weapon}={}){
+function figure(game,at,life,{spec,scale=1,fade=.95,weapon,boss=false,phase=0}={}){
   const {view}=game;
-  const unit={...at,dx:1,dz:0,face:1,kind:spec?.bestiary?'boss':'imp',spec,
-    age:1,hp:100,bodyScale:scale,bossPhase:0};
+  const unit={x:at.x,z:at.z,dx:1,dz:0,face:1,kind:boss?'boss':'imp',spec,
+    age:1,hp:100,bodyScale:scale,bossPhase:phase};
   const visual=view.createActor(spec?.frame??0,(spec?.height??2.68)*scale);
   if(spec?.model||spec?.bestiary)view.prepareBoss(visual,{...spec,height:spec.height*scale});
   else if(weapon)view.equip(visual,weapon);
+  unit.visual=visual;
   const entry={unit,visual,fade,start:game.t,until:game.t+life,weapon:!!weapon};
   (game.awakenedFigures??=[]).push(entry);
   return entry;
@@ -54,26 +61,191 @@ function removeFigure(view,entry){
 export function clearAwakenings(game){
   for(const entry of game.awakenedFigures??[])removeFigure(game.view,entry);
   game.awakenedFigures=[];
+  if(game.hero?.awakeningForm?.host)game.hero.awakeningForm.host.possessed=false;
   if(game.hero)game.hero.awakeningForm=null;
 }
 
 export function updateAwakenings(game,dt){
   const {hero,view,t}=game;
   const form=hero.awakeningForm;
-  if(form&&form.until<=t)hero.awakeningForm=null;
-  if(form?.host&&form.until>t&&form.host.hp>0){
-    game.moveUnit(hero,form.host.x-hero.x,form.host.z-hero.z,.38);
+  if(form&&!activeAwakening(game)){
+    hero.awakeningForm=null;
+    if(form.host){
+      form.host.possessed=false;
+      form.host.attack=null;
+      form.host.recover=.62;
+      view.shock(form.host.x,form.host.z,form.host.spec.tint,1.5,.72);
+    }
+  }else if(form?.host){
+    syncAwakening(game);
+    stepEchoAttack(game,form.host,dt);
+    if(game.state==='preview'&&t>=form.deck.next)castAwakeningMove(game,{x:1,z:0});
   }
   for(let i=(game.awakenedFigures?.length??0)-1;i>=0;i--){
     const entry=game.awakenedFigures[i];
     if(entry.until<=t){removeFigure(view,entry);game.awakenedFigures.splice(i,1);continue;}
     const {unit}=entry;
     entry.update?.(unit,dt);
-    view.actor(entry.visual,unit,{frame:entry.strikeUntil>t?2:entry.follow?1:unit.spec?.frame??0,
+    const pose={frame:entry.strikeUntil>t?2:entry.follow?1:unit.spec?.frame??0,
       face:unit.face,modelScale:entry.weapon?unit.bodyScale:1,bob:.08+Math.sin((t-entry.start)*9)*.065,
       fade:Math.min(entry.fade,(entry.until-t)*5),
-      aura:.68,rim:entry.tint??0xcdeec8,heading:Math.atan2(unit.dx,unit.dz),stepWeight:unit.move??(entry.follow?.68:0),dt});
+      aura:.68,rim:entry.tint??0xcdeec8,heading:Math.atan2(unit.dx,unit.dz),stepWeight:unit.move??(entry.follow?.68:0),
+      phase:unit.bossPhase,dt};
+    view.actor(entry.visual,unit,entry.echo?blendPose(pose,enemyPose(unit)):pose);
   }
+}
+
+export const activeAwakening=game=>{
+  const form=game.hero.awakeningForm;
+  return form?.until>game.t&&(!form.host||form.host.hp>0)?form:null;
+};
+
+export const hunterFormReady=(defeated,weapon,roll)=>
+  !!weapon.guardian&&!!defeated?.has(weapon.id)&&roll<.5;
+
+export function bossEchoMoves(spec){
+  return [...new Set([...spec.attacks,spec.finishing,spec.lastFinishing,spec.reinforcementMove,
+    ...(spec.finalWarden?[moonSlashPattern,moonPincerPreview,wardenSummonPattern]:[]),
+    spec.relicWeapon?'relic-signature':null].filter(Boolean))];
+}
+
+function syncEcho(unit,hero){
+  unit.x=hero.x;unit.z=hero.z;
+  unit.move=hero.move;
+  if(!unit.attack&&!unit.motion){
+    unit.dx=hero.dx;unit.dz=hero.dz;unit.face=hero.face;
+  }
+}
+
+export function syncAwakening(game){
+  const form=activeAwakening(game);
+  const unit=form?.host??form?.figure?.unit;
+  if(unit)syncEcho(unit,game.hero);
+}
+
+function startEchoAttack(game,unit,deck,target){
+  const pattern=deck.moves[deck.index++%deck.moves.length];
+  const a=angle(unit,target),dx=Math.cos(a),dz=Math.sin(a);
+  Object.assign(unit,{dx,dz,face:dx>=0?1:-1});
+  const windup=unit.kind==='boss'?.30:.23;
+  const attack={pattern,dx,dz,windup,time:windup,echo:true};
+  unit.attack=attack;
+  const friendly={
+    credit:deck.credit,heal:deck.heal,
+    assist:pattern===moonPincerPreview?wardenReinforcementSpecs(game.difficulty)[deck.pincers++%4].reinforcementMove:null,
+    rally:hazard=>{
+      const {hero}=game;
+      if(gap(hero,hazard)>hazard.radius)return;
+      const previous=hero.relicHaste;
+      hero.relicHaste={until:Math.max(previous?.until??0,game.t+2.1),
+        speed:Math.max(previous?.until>game.t?previous.speed:1,1.19)};
+    },
+    summon:hazard=>{
+      if(deck.depth||deck.summons>=2)return;
+      const index=deck.summons++;
+      const warden=hazard.pattern===wardenSummonPattern;
+      const spec=warden?wardenReinforcementSpecs(game.difficulty)[index]:game.awakeningMinionSpec?.(index);
+      if(spec)summonEcho(game,{spec,phase:0},hazard,deck.damage*.55,deck.credit,{boss:warden,depth:1,life:4.8});
+    },
+  };
+  const options={delay:windup,damage:deck.damage*(deck.index%deck.moves.length===0?.94:.79),
+    radius:unit.spec.radius,owner:unit,phase:unit.bossPhase,friendly};
+  if(pattern==='relic-signature')hunterSignature(game,unit,unit.spec.relicWeapon,attack,target,options.damage,friendly);
+  else attack.landing=telegraph(game,pattern,unit,target,options);
+  if(unit.kind==='boss')game.view.chargeBoss?.(unit);
+  if(unit.spec.finalWarden)game.audio.wardenStrike?.(unit.bossPhase,'charge');
+  else game.audio.play?.('warning');
+}
+
+function stepEchoAttack(game,unit,dt){
+  if(unit.motion){
+    unit.motion.age+=dt;
+    if(unit.motion.age>=.42)unit.motion=null;
+  }
+  const attack=unit.attack;
+  if(!attack?.echo)return;
+  const previous=attack.time;
+  attack.time-=dt;
+  if(unit.spec.finalWarden&&previous>.13&&attack.time<=.13)game.audio.wardenStrike?.(unit.bossPhase,'ready');
+  if(attack.time>0)return;
+  const {pattern,dx,dz,landing}=attack;
+  unit.attack=null;
+  unit.motion={pattern,dx,dz,age:0};
+  const form=activeAwakening(game);
+  const mover=(form?.host??form?.figure?.unit)===unit?game.hero:unit;
+  if(landing){
+    game.view.bolt(height(unit,.72),height(landing,.61),unit.spec.tint,1.65);
+    Object.assign(mover,landing);
+    Object.assign(unit,landing);
+  }else if(pattern==='pounce'){
+    for(let i=0;i<5;i++)if(game.moveUnit(mover,dx*.35,dz*.35,.38)<.04)break;
+    if(mover!==unit)syncEcho(unit,mover);
+  }
+}
+
+function echoDeck(spec,damage,credit,heal=false,depth=0){
+  return {moves:bossEchoMoves(spec),index:0,damage,credit,heal,depth,summons:0,pincers:0,next:0};
+}
+
+function summonEcho(game,{spec,phase},point,damage,credit,{boss=true,depth=0,life=9}={}){
+  const spawn={x:point.x,z:point.z};
+  game.bound(spawn);
+  const entry=figure(game,game.isBlocked(spawn,.38)?game.hero:spawn,life,{spec,phase,scale:2,boss});
+  const deck=echoDeck(spec,damage,credit,false,depth),tracker={};
+  entry.echo=true;
+  entry.tint=spec.tint;
+  awakeningFx(game.view,'crown',spawn,spec.tint,{size:2.16,y:.32,life:1,lift:2});
+  deck.next=game.t+.22;
+  entry.update=(unit,dt)=>{
+    stepEchoAttack(game,unit,dt);
+    const target=!game.discovery&&focusSummon(game,tracker,unit);
+    if(!target||unit.attack){unit.move=0;return;}
+    const near=gap(unit,target)<(boss?2.4:1.8);
+    if(!near||!clearSummonShot(game,unit,target)){
+      unit.move=chaseSummon(game,unit,target,dt*10,.42)>.005?.95:0;
+    }else unit.move=0;
+    const move=deck.moves[deck.index%deck.moves.length];
+    const reach=move==='burst'?2.4:6.1;
+    if(game.t>=deck.next&&gap(unit,target)<=reach&&clearSummonShot(game,unit,target)){
+      deck.next=game.t+.59;
+      startEchoAttack(game,unit,deck,target);
+    }
+  };
+  return entry;
+}
+
+export function startBossForm(game,{spec,phase=0},damage,credit='skill',heal=false){
+  const {hero,view}=game;
+  const entry=figure(game,hero,8,{spec,phase,scale:1.6,boss:true});
+  entry.echo=true;entry.tint=spec.tint;entry.follow=true;
+  const deck=echoDeck(spec,damage,credit,heal);
+  hero.awakeningForm={figure:entry,deck,until:entry.until};
+  entry.update=(unit,dt)=>{
+    syncEcho(unit,hero);
+    stepEchoAttack(game,unit,dt);
+    if(game.state==='preview'&&game.t>=deck.next)castAwakeningMove(game,{x:1,z:0});
+  };
+  awakeningFx(view,'crown',hero,spec.tint,{size:1.62,y:2.5,lift:1.4,life:.67,spin:3});
+  if(game.state!=='preview')game.announce?.('頭目化',spec.name,'用攻擊或技能掣輪流出招。',1.65);
+}
+
+export function castAwakeningMove(game,input,aim){
+  const form=activeAwakening(game);
+  if(!form)return false;
+  const unit=form.host??form.figure.unit;
+  const {hero}=game,deck=form.deck;
+  if(game.t<deck.next||unit.attack||!deck.moves.length)return true;
+  syncEcho(unit,hero);
+  const range=unit.spec.reach;
+  const [dx,dz]=aim?[aim.dx,aim.dz]:game.aim(input,Math.max(6,range));
+  const bearing=Math.atan2(dz,dx);
+  const foe=!aim&&nearest(game,unit,range+.7,new Set(game.enemies
+    .filter(enemy=>Math.cos(angle(unit,enemy)-bearing)<=.82)));
+  const target=aim?.center??(foe?{x:foe.x,z:foe.z}:point(unit,bearing,Math.min(range,3.4)));
+  hero.dx=dx;hero.dz=dz;hero.face=dx>=0?1:-1;
+  deck.next=game.t+.44;
+  startEchoAttack(game,unit,deck,target);
+  return true;
 }
 
 export function updateTurnedEnemy(game,unit,dt){
@@ -238,47 +410,24 @@ export function castAwakening(game,context){
       break;
     }
     case 'boss': {
-      const ghost=figure(game,center,3.85,{spec:game.awakeningBossSpec('goat'),scale:2});
-      ghost.tint=tint;
-      fx('crown',center,{size:2.16,y:.32,life:1.0,lift:2});
-      const tracker={};
-      let next=game.t+.20;
-      ghost.update=(unit,dt)=>{
-        if(unit.motion)unit.motion.age+=dt;
-        const target=!game.discovery&&focusSummon(game,tracker,hero);
-        if(!target)return;
-        const d=gap(unit,target);
-        if(d>2.3||!clearSummonShot(game,unit,target)){
-          unit.move=chaseSummon(game,unit,target,dt*(unit.motion?.age<.26?17:10),.45)>.005?.90:0;
-        }else unit.move=0;
-        const a=angle(unit,target);
-        unit.dx=Math.cos(a);unit.dz=Math.sin(a);unit.face=unit.dx>=0?1:-1;
-        if(game.t<next||d>5.4||!clearSummonShot(game,unit,target))return;
-        next=game.t+.55;
-        unit.motion={pattern:'pounce',age:0,dx:unit.dx,dz:unit.dz};
-        const from={x:unit.x,z:unit.z};
-        const land=ahead(from,a,Math.min(5.4,Math.max(1.35,d+.44)));
-        trace(from,land,'stone',.24,.78,.30);
-        schedule(.19,()=>{
-          if(game.t>=ghost.until)return;
-          view.shock(unit.x,unit.z,tint,2.2,.91);
-          line(from,land,1.38,1.08,1.2);
-        });
-      };
+      const memory=game.latestBoss??{spec:game.awakeningBossSpec('goat'),phase:0};
+      summonEcho(game,memory,center,damage,credit);
       break;
     }
     case 'possession': {
       const host=nearest(game,center,radius+1.45,new Set(),true);
       if(!host){fx('rift',center,{size:2.2,life:.8});burst(center,2.2,1.22,1.04);break;}
-      const start={x:hero.x,z:hero.z};
-      trace(start,host,'toxin',.26,1.2);
-      const d=gap(hero,host),a=angle(hero,host);
-      for(let i=0;i<Math.ceil(d/.50);i++)game.moveUnit(hero,Math.cos(a)*.49,Math.sin(a)*.49,.38);
-      if(gap(hero,host)>1.35){burst(host,1.93,1.30,.95);break;}
-      hero.invulnerable=Math.max(hero.invulnerable,1.3);
-      hero.awakeningForm={host,until:game.t+1.15};
+      trace(hero,host,'toxin',.26,1.2);
+      game.releaseEnemyForAwakening(host);
+      Object.assign(hero,{x:host.x,z:host.z,vx:0,vz:0,snared:0});
+      host.possessed=true;
+      const until=game.t+5;
+      hero.awakeningForm={host,until,deck:echoDeck(host.spec,damage,credit)};
       fx('crown',host,{size:.9,y:1.65,life:1.15,spin:3});
-      schedule(1.13,()=>{const p={x:hero.x,z:hero.z};fx('rift',p,{size:2.65,life:.63});burst(p,2.95,2.16,2);});
+      schedule(4.97,()=>{
+        if(hero.awakeningForm?.host!==host)return;
+        const p={x:hero.x,z:hero.z};fx('rift',p,{size:2.45,life:.55});burst(p,2.7,1.65,1.6);
+      });
       break;
     }
     case 'charm': {
@@ -422,20 +571,7 @@ export function castAwakening(game,context){
       break;
     }
     case 'form': {
-      const ghost=figure(game,hero,4,{spec:game.awakeningBossSpec('devourer'),scale:1.60});
-      ghost.tint=tint;ghost.follow=true;
-      ghost.update=(u,dt)=>{
-        Object.assign(u,{x:hero.x,z:hero.z,dx:hero.dx,dz:hero.dz,face:hero.face});
-        if(u.motion)u.motion.age+=dt;
-      };
-      hero.awakeningForm={figure:ghost,until:game.t+4};
-      fx('crown',hero,{size:1.62,y:2.5,lift:1.4,life:.67,spin:3});
-      for(let i=0;i<3;i++)schedule(.44+i*1.14,()=>{
-        const here={x:hero.x,z:hero.z};
-        ghost.unit.motion={pattern:'burst',age:0,dx:hero.dx,dz:hero.dz};
-        for(let j=0;j<8;j++)fx('fang',point(here,j*TAU/8,1.75+i*.39),{size:.96,y:.53,lift:.64,life:.56});
-        view.shock(here.x,here.z,tint,2.67+i*.46,1.16);burst(here,2.67+i*.46,1.62,1.36);
-      });
+      startBossForm(game,game.latestBoss??{spec:game.awakeningBossSpec('devourer'),phase:0},damage,credit,true);
       break;
     }
   }

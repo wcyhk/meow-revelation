@@ -5,6 +5,10 @@ import {companionTranslations} from './relic-companion-copy.mjs';
 export const catalogue = Object.freeze({
   ...awakeningTranslations,
   [awakenedBoon[0]]:awakenedBoon.slice(1),
+  "頭目化":["首领化","Boss form","ボス変身"],
+  "用攻擊或技能掣輪流出招。":["用攻击或技能键轮流出招。","Press Attack or Skill to cycle through moves.","攻撃かスキルボタンで順番に技を使えます。"],
+  "施放呢件神器嘅技能時，有 50% 機率變成守護者。":["施放这件神器的技能时，有 50% 概率变成守护者。","This relic’s skill now has a 50% chance to transform you into its guardian.","この神器のスキルを使うと、50%の確率で守護者に変身します。"],
+  "《0》 · 《1》 秒 · 下一招 《2》":["《0》 · 《1》 秒 · 下一招 《2》","《0》 · 《1》s · Next 《2》","《0》 · 《1》秒 · 次の技 《2》"],
   '神器覺醒':['神器觉醒','Relic Awakening','神器の覚醒'],
   '翻頁歧途已啟動，挑戰繼續計入排行榜。':['翻页歧途已启动，挑战继续计入排行榜。','Page-Turn Detour activated. This run still counts on the leaderboard.','頁めくりの迷路が発動。この挑戦のランキング集計は続きます。'],
   '三台機械人以火箭、衝鋒槍同機槍追擊最強敵人。':['三台机器人以火箭、冲锋枪和机枪追击最强敌人。','Three robots pursue the strongest foe with rockets, SMG bursts, and machine-gun fire.','3体のロボットがロケット弾、短機関銃、機関銃で最も強い敵を追撃します。'],

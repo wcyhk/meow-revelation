@@ -1,9 +1,11 @@
 import {roomBounds} from './lantern-route.mjs?v=world-3d-1';
-import {stepMoonSlash} from './warden-moon-slash.mjs';
+import {moonSlashPattern,stepMoonSlash} from './warden-moon-slash.mjs';
+import {moonAssistZones,moonPincerPreview} from './warden-moon-assist.mjs';
 import {queueWardenSummon,wardenSummonPattern} from './warden-reinforcements.mjs';
 
 const TAU = Math.PI*2;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+export const friendlyWarningInk=0x82dfce;
 
 export function wardenThreatPhase({owner,bossPhase,arenaPhase}){
   return owner?.spec?.finalWarden?bossPhase??arenaPhase??owner.bossPhase??0:null;
@@ -14,7 +16,7 @@ function direction(origin,target) {
   return length>.03 ? [(target.x-origin.x)/length,(target.z-origin.z)/length] : [0,1];
 }
 
-export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=null,phase=0}) {
+export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=null,phase=0,friendly=null}) {
   const stage=game.stage;
   const tint=owner?.spec.tint??stage.zone.color;
   const effect=owner?.spec.effect??stage.zone.effect;
@@ -28,16 +30,17 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
   const windup=owner?.attack;
   const active=windup?()=>!windup.interrupted&&owner.hp>0:undefined;
   const zone=(kind,center,size,wait=delay,width=0,angle=0,residue=null)=>{
-    const hazard={kind,...center,radius:size,width,angle,delay:wait,damage,owner,tint,pattern,effect,residue,source,aim,bossPhase,windup};
+    const hazard={kind,...center,radius:size,width,angle,delay:wait,damage,owner,tint,pattern,effect,residue,source,aim,bossPhase,windup,friendly};
     game.hazards.push(hazard);
-    game.view.warning(kind,center.x,center.z,size,wait,-angle,width,tint,active);
+    game.view.warning(kind,center.x,center.z,size,wait,-angle,width,tint,active,undefined,
+      friendly?friendlyWarningInk:undefined);
     if (pattern==='icicles') game.view.fallingShard(center.x,center.z,size,wait,tint,active);
   };
   const ring=(center,outer,band,wait)=>zone('ring',center,outer,wait,band);
   const line=(center,length,width,angle,wait)=>zone('line',center,length,wait,width,angle);
   const circle=(center,size,wait)=>zone('circle',center,size,wait);
   const rays=(center,angles,speed,wait,returning=false)=>{
-    game.hazards.push({kind:'release',...center,angles,speed,delay:wait,damage,owner,tint,pattern,effect,returning,bossPhase,windup});
+    game.hazards.push({kind:'release',...center,angles,speed,delay:wait,damage,owner,tint,pattern,effect,returning,bossPhase,windup,friendly});
   };
   const around=(center,angle,length)=>({x:center.x+Math.cos(angle)*length,z:center.z+Math.sin(angle)*length});
   switch (pattern) {
@@ -98,11 +101,29 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
       break;
     case 'summon':
       circle(source,1.40,delay);
-      if (owner?.summons<2) game.hazards.push({kind:'summon',...source,delay,owner,tint,windup});
+      if (friendly||owner?.summons<2) game.hazards.push({kind:'summon',...source,delay,owner,tint,windup,friendly});
       break;
     case wardenSummonPattern:
-      queueWardenSummon(game,owner,delay);
+      if(friendly){
+        game.view.warning('aura',aim.x,aim.z,1.3,delay,0,0,tint,active,undefined,friendlyWarningInk);
+        game.hazards.push({kind:'summon',...aim,pattern,delay,owner,tint,windup,friendly});
+      }else queueWardenSummon(game,owner,delay);
       break;
+    case moonSlashPattern:
+    case moonPincerPreview: {
+      if(!friendly)break;
+      const seals=[around(aim,bearing+Math.PI/2,2.9),around(aim,bearing-Math.PI/2,2.9)];
+      for(const [index,seal] of seals.entries()){
+        game.view.sealFx(seal.x,seal.z,tint,1.15,delay+.65);
+        const slashBearing=Math.atan2(aim.z-seal.z,aim.x-seal.x)+(index?-.15:.15);
+        line(around(seal,slashBearing,4.1),7.4,.85,slashBearing,delay+index*.27);
+        if(pattern===moonPincerPreview)
+          for(const assist of moonAssistZones(friendly.assist,aim,bearing))
+            zone(assist.kind,assist,assist.radius,delay+.16+index*.24,assist.width,assist.angle);
+      }
+      zone('cone',source,9,delay+.57,1.12,bearing);
+      break;
+    }
     case 'cleave':
       zone('cone',source,boss?5.6:3.6,delay,boss?1.00:.73,bearing);
       if (boss) zone('cone',source,6.3,delay+.43,.69,bearing+(phase%2?-.91:.91));
@@ -127,8 +148,9 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
       if (boss) zone('circle',around(aim,stageBearing,3.38),2.20,delay+.44,0,0,'snare');
       break;
     case 'rally':
-      game.hazards.push({kind:'rally',...source,delay,owner,tint,effect,radius:boss?6.1:4.0,windup});
-      game.view.warning('aura',source.x,source.z,boss?6.1:4.0,delay,0,0,tint,active);
+      game.hazards.push({kind:'rally',...source,delay,owner,tint,effect,radius:boss?6.1:4.0,windup,friendly});
+      game.view.warning('aura',source.x,source.z,boss?6.1:4.0,delay,0,0,tint,active,undefined,
+        friendly?friendlyWarningInk:undefined);
       if (boss) circle(aim,1.55,delay+.35);
       break;
     case 'feathers': {
@@ -211,6 +233,17 @@ export function withinThreat(point,hazard) {
   return d<hazard.radius+.12;
 }
 
+function strikeHostile(game,unit,hazard,amount=hazard.damage){
+  if(unit===hazard.owner||unit.hp<=0||unit.turnedUntil>game.t)return false;
+  const {friendly}=hazard;
+  const landed=game.hit(unit,amount,hazard.source??hazard,.6,hazard.tint,undefined,undefined,friendly.credit);
+  if(landed&&unit.spec&&['icicles','snare'].includes(hazard.residue??hazard.pattern))
+    unit.chill=Math.max(unit.chill??0,1.08);
+  if(landed&&friendly.heal&&unit.spec)
+    game.hero.hp=Math.min(game.hero.maxHp,game.hero.hp+amount*.045);
+  return landed;
+}
+
 export function advanceThreats(game,dt) {
   const queued=game.hazards;
   game.hazards=[];
@@ -241,16 +274,37 @@ export function advanceThreats(game,dt) {
       hazard.z+=hazard.dz*hazard.speed*dt;
       view.moveProjectile(hazard.visual,hazard.x,hazard.z,Math.atan2(hazard.dz,hazard.dx));
       const blocked=game.isBlocked(hazard,.17)||game.relicWalls?.some(wall=>wall.until>game.t&&distance(wall,hazard)<wall.radius);
-      if (blocked&&hazard.delay>0) counters?.projectileBlocked(hazard);
+      const friendly=hazard.friendly;
+      if (blocked&&hazard.delay>0&&!friendly) counters?.projectileBlocked(hazard);
       if (hazard.delay<=0 || hazard.x<roomBounds.minX-.55 || hazard.x>roomBounds.maxX+.55 || hazard.z<roomBounds.minZ-.55 || hazard.z>roomBounds.maxZ+.55 || blocked
-        || (distance(hero,hazard)<.64 && game.hurt(hazard.damage,hazard.x,hazard.z,hazard.owner,hazard.pattern))
-        || (lantern && hazard.owner?.raider && distance(lantern,hazard)<.74 && game.mission.hurtLantern(hazard.damage))) {
+        || (friendly
+          ?game.enemies.some(unit=>distance(unit,hazard)<(unit.kind==='boss'?.98:.64)&&strikeHostile(game,unit,hazard))
+          :(distance(hero,hazard)<.64&&game.hurt(hazard.damage,hazard.x,hazard.z,hazard.owner,hazard.pattern))
+            ||(lantern&&hazard.owner?.raider&&distance(lantern,hazard)<.74&&game.mission.hurtLantern(hazard.damage)))) {
         view.removeProjectile(hazard.visual);
       } else game.hazards.push(hazard);
       continue;
     }
     if (hazard.kind==='residue') {
       if (hazard.delay>0) {
+        if(hazard.friendly){
+          hazard.tick-=dt;
+          if(hazard.tick<=0){
+            hazard.tick=.33;
+            const shape={...hazard,kind:hazard.shape};
+            for(const unit of game.enemies){
+              if(unit===hazard.owner||unit.hp<=0||unit.turnedUntil>game.t||!withinThreat(unit,shape))continue;
+              if(hazard.residue==='embers')strikeHostile(game,unit,hazard,hazard.damage*.34);
+              if(hazard.residue==='snare')unit.chill=Math.max(unit.chill,.45);
+              if(hazard.residue==='pull'&&distance(unit,hazard)>.38){
+                const [x,z]=direction(unit,hazard);
+                game.moveUnit(unit,x*.56,z*.56,.35);
+              }
+            }
+          }
+          game.hazards.push(hazard);
+          continue;
+        }
         if (withinThreat(hero,{...hazard,kind:hazard.shape}) && hero.rolling<=0) {
           if (hazard.residue==='embers') game.hurt(hazard.damage*.46,hazard.x,hazard.z,hazard.owner);
           if (hazard.residue==='snare') hero.snared=.19;
@@ -280,12 +334,14 @@ export function advanceThreats(game,dt) {
       continue;
     }
     if (hazard.kind==='rally') {
-      for (const ally of game.enemies) if (ally.hp>0 && distance(ally,hazard)<hazard.radius) ally.morale=3.5;
+      if(hazard.friendly)hazard.friendly.rally(hazard);
+      else for (const ally of game.enemies) if (ally.hp>0 && distance(ally,hazard)<hazard.radius) ally.morale=3.5;
       view.vortex(hazard.x,hazard.z,hazard.radius,hazard.tint);
       continue;
     }
     if (hazard.kind==='summon') {
-      if (hazard.owner.summons<2 && game.enemies.length<5) {
+      if(hazard.friendly)hazard.friendly.summon(hazard);
+      else if (hazard.owner.summons<2 && game.enemies.length<5) {
         hazard.owner.summons++;
         const stage=game.stage;
         const location=stage.positions[hazard.owner.summons+2];
@@ -295,8 +351,20 @@ export function advanceThreats(game,dt) {
     }
     view.threatImpact(hazard);
     const warden=wardenThreatPhase(hazard);
-    if(warden!==null)game.audio.wardenStrike(warden,'impact');
+    if(warden!==null)game.audio.wardenStrike?.(warden,'impact');
     if(hazard.relicWeapon)view.relicPulse(hazard.relicWeapon,hazard,hazard.radius,hazard.relicPulse);
+    if(hazard.friendly){
+      for(const unit of game.enemies)
+        if(withinThreat(unit,hazard))strikeHostile(game,unit,hazard);
+      for(const anchor of game.bossArena?.targets??[])
+        if(withinThreat(anchor,hazard))strikeHostile(game,anchor,hazard);
+      if(hazard.residue){
+        const duration=hazard.residue==='embers'?2.1:2.7;
+        game.hazards.push({...hazard,shape:hazard.kind,kind:'residue',delay:duration,tick:.33});
+        view.lingeringThreat(hazard,duration);
+      }
+      continue;
+    }
     if (hazard.arena) hazard.arena.resolve(hazard);
     const caughtByPillar=counters?.impact(hazard);
     if (!caughtByPillar&&withinThreat(hero,hazard)) {

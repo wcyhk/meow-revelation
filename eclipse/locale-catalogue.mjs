@@ -1,5 +1,6 @@
 // Display copy keyed by the original Traditional Chinese text.
 import {awakeningTranslations,awakenedBoon} from './relic-awakening-data.mjs';
+import {companionTranslations} from './relic-companion-copy.mjs';
 
 export const catalogue = Object.freeze({
   ...awakeningTranslations,
@@ -2263,5 +2264,6 @@ export const catalogue = Object.freeze({
   "回匣光":["","Returning Casket Flash",""],
   "往《0》":["往《0》","Head 《0》","《0》へ進む"],
   "出口已開 · 《0》":["出口已开 · 《0》","Exit open · 《0》","出口が開いた · 《0》"],
-  "提燈找出口 · 《0》":["提灯找出口 · 《0》","Find the exit · 《0》","出口を探す · 《0》"]
+  "提燈找出口 · 《0》":["提灯找出口 · 《0》","Find the exit · 《0》","出口を探す · 《0》"],
+  ...companionTranslations,
 });

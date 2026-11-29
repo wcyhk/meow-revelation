@@ -27,13 +27,20 @@ const entries = {
   taotie:['form','self',14,['吞契頭目化','吞契首领化','Devourer Form','契約喰らいの姿'],['變成頭目形態 4 秒，期間踏出三次全方位震擊，命中時回少量生命。','变成首领形态 4 秒，期间踏出三次全方位震击，命中时恢复少量生命。','Take on a boss form for 4 seconds. Three omnidirectional stomps restore some health on hit.','4秒間ボスの姿になり、全方向の踏みつけを3回繰り出す。命中で少量回復。']],
 };
 
+const namesByMiracle={
+  'standing-stones':["借石成星","借石成星","Borrowed Meteors","借石の流星"],
+  'glass-lattice':["折光吞彈鏡","折光吞弹镜","Shot-Eating Prism","敵弾を呑むプリズム"],
+  'thunder-fence':["翻滾引雷","翻滚引雷","Roll the Thunder","転がる雷導"],
+};
+
 export const awakenings=Object.fromEntries([
   ...Object.entries(entries).map(([id,[kind,aim,cooldown,names,descriptions]])=>
     [id,{kind,aim,cooldown,name:names[0],detail:descriptions[0]}]),
-  ...Object.entries(miracleDesigns).map(([id,[kind,aim,descriptions]])=>[id,{kind,aim,detail:descriptions[0],miracle:true}]),
+  ...Object.entries(miracleDesigns).map(([id,[kind,aim,descriptions]])=>[id,{kind,aim,name:namesByMiracle[kind]?.[0],detail:descriptions[0],miracle:true}]),
 ]);
 export const awakeningTranslations=Object.fromEntries([
   ...Object.values(entries).flatMap(([, , ,names,descriptions])=>[names,descriptions]),
+  ...Object.values(namesByMiracle),
   ...Object.values(miracleDesigns).map(([, ,descriptions])=>descriptions),
 ].map(([zh,...translations])=>[zh,translations]));
 

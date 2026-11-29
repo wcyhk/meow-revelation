@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import {arms} from '../eclipse/armory.mjs';
+import {catalogue} from '../eclipse/locale-catalogue.mjs';
+import {castRelic,updateRelicCompanions} from '../eclipse/relic-cast.mjs';
+
+const layout={x:3,z:0};
+const unit=(x,z,kind='imp',hp=900)=>({x,z,kind,hp,age:1,spec:{hp},kx:0,kz:0});
+
+function fixture(id){
+  const hero={x:0,z:0,hp:45,maxHp:100,rolling:0,rollX:1,rollZ:0,rollCool:.87};
+  const boss=unit(3,0,'boss',3200),lesser=unit(2.3,.59);
+  const enemies=[lesser,boss],hits=[],visuals=[],props=[],tasks=[];
+  const schedule=(delay,fire)=>tasks.push({time:game.t+delay,fire});
+  const view={
+    effectMaterial(_key,create){return create();},
+    addEffect(geometry,where,color,ttl){
+      assert.ok(geometry?.attributes.position.count>0);
+      assert.ok([where.x,where.y,where.z,ttl].every(Number.isFinite));
+      visuals.push(geometry);
+      return {age:0,ttl};
+    },
+    relicCompanion(){return {age:0,mesh:{parent:true,position:{set(){}},rotation:{}}};},
+    relicLunge(summon){summon.drift={};},
+    relicShot(_summon,start,_angle,target){
+      const reach=Math.hypot(target.x-start.x,target.z-start.z);
+      return {origin:{...start},dx:(target.x-start.x)/reach,dz:(target.z-start.z)/reach,reach,duration:.16};
+    },
+    wave(){},shock(){},bolt(){},elementBurst(){},
+  };
+  const game={hero,enemies,view,t:0,hazards:[],weapon:arms.find(arm=>arm.id===id),ranks:new Map(),
+    breakables:()=>props,schedule,bound(){},isBlocked(){return false;},audio:{ghostRifle(){}},
+    moveUnit(p,dx,dz){p.x+=dx;p.z+=dz;return Math.hypot(dx,dz);},
+    hit(target,amount,origin,force){
+      if(target.hp<=0)return false;
+      target.hp-=amount;
+      hits.push({target,amount,origin:{...origin},force});
+      return true;
+    },
+  };
+  function stepTo(end){
+    while(game.t<end){
+      game.t+=.02;
+      for(let i=tasks.length-1;i>=0;i--){
+        if(tasks[i].time<=game.t)tasks.splice(i,1)[0].fire();
+      }
+      updateRelicCompanions(game,.02);
+    }
+  }
+  return {game,hero,boss,lesser,hits,props,visuals,stepTo,cast:()=>castRelic(game,{x:0,z:0},1,0,layout,80,6.2)};
+}
+
+const reflection=fixture('lotus-beads');
+reflection.game.hazards=[.6,.8,1,1.2,4].map(z=>({x:3,z,kind:'projectile'}));
+const [,,,fourth,distant]=reflection.game.hazards;
+reflection.cast();reflection.stepTo(1.38);
+assert.deepEqual(reflection.game.hazards,[fourth,distant],'the prism catches at most three shots within its field');
+assert.ok(reflection.hits.some(({target})=>target===reflection.boss),'the prism returns damage to the boss');
+const emptyPrism=fixture('lotus-beads');
+emptyPrism.cast();emptyPrism.stepTo(1.38);
+assert.ok(emptyPrism.hits.length>0,'prism retains a fallback when no shots can be reflected');
+
+const terrain=fixture('earth-beads');
+terrain.props.push(...[.78,-.92,1.50,1.63,3.8].map(z=>unit(3,z,'breakable')));
+const originalPropHealth=terrain.props.map(prop=>prop.hp);
+terrain.cast();terrain.stepTo(.34);
+assert.ok(terrain.props.every((prop,i)=>prop.hp===originalPropHealth[i]),'borrowing the obstacle shadows preserves the props');
+terrain.stepTo(1.24);
+assert.equal(terrain.hits.filter(hit=>hit.target===terrain.boss).length,3,'at most three nearby obstacles feed the meteors');
+const emptyGround=fixture('earth-beads');
+emptyGround.cast();emptyGround.stepTo(1.24);
+assert.equal(emptyGround.hits.filter(hit=>hit.target===emptyGround.boss).length,1);
+
+const reel=fixture('vritra-spear');
+reel.boss.x=4;
+Object.assign(reel.hero,{x:1.5,rolling:.25});
+reel.cast();reel.stepTo(.14);
+assert.equal(reel.hero.rollCool,0,'a roll inside the reel refreshes dodge');
+assert.ok(reel.hits.some(({target})=>target===reel.boss),'roll direction reaches the boss');
+const firstPower=reel.hits.reduce((total,hit)=>total+hit.amount,0);
+reel.stepTo(1.9);
+assert.equal(reel.hits.reduce((total,hit)=>total+hit.amount,0),firstPower,'a spent reel never fires a second time');
+const passiveReel=fixture('vritra-spear');
+passiveReel.cast();passiveReel.stepTo(1.9);
+assert.ok(passiveReel.hits.length>0&&passiveReel.hero.rollCool>.8,'untriggered reel has a weaker attack and no dodge refund');
+
+const familiars=new Set();
+for(const id of ['oni-bow','turtle-bow','zhurong-axe','snake','western-rifle']){
+  const {game,hero,boss,lesser,hits,props,visuals,stepTo,cast}=fixture(id);
+  const barricade=unit(3.31,.1,'breakable');
+  if(id==='turtle-bow')props.push(barricade);
+  cast();stepTo(1.55);
+  assert.ok(hits.filter(hit=>hit.target===boss).length>=2,id+' attacks the highest threat repeatedly');
+  familiars.add(visuals[0]);
+  if(id==='oni-bow')assert.ok(hero.hp>45,'crossing shots heal');
+  if(id==='turtle-bow')assert.ok(lesser.stun>.4&&barricade.hp<900,'the charge hits obstacles and stuns lesser foes');
+  if(id==='zhurong-axe')assert.ok(hits.some(hit=>hit.target===lesser&&hit.force===1.18),'fire marks detonate around their target');
+  if(id==='snake')assert.ok(lesser.chill>1.5,'three bites spread blight and slowing');
+  if(id==='western-rifle')assert.ok(hits.some(hit=>hit.target===boss&&hit.force>1.3),'the follow-up round delivers a heavy hit');
+  boss.hp=0;
+  const prior=hits.length;
+  stepTo(2.45);
+  assert.ok(hits.slice(prior).some(hit=>hit.target===lesser),id+' retargets when the boss is gone');
+  stepTo(4.20);
+  assert.equal(game.relicCompanions.length,0,id+' expires');
+}
+assert.equal(familiars.size,5,'each familiar has its own summon silhouette');
+assert.equal(new Set(arms.map(arm=>arm.skill)).size,73,'all registered relics have separately named skills');
+for(const {game} of [reflection,terrain,reel,...['oni-bow','turtle-bow','zhurong-axe','snake','western-rifle'].map(fixture)]){
+  for(const key of ['skill','detail'])assert.equal(catalogue[game.weapon[key]].filter(Boolean).length,3,game.weapon.id+' translated '+key);
+}
+console.log('Relic phantasms: reflect and fallback, terrain scaling, roll trigger, five familiars, unique silhouettes and four-language copy passed.');

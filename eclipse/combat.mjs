@@ -3,6 +3,7 @@ import {linkResonances} from './link-blessings.mjs?v=resonance-1';
 import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=summon-frenzy-1';
 import {awakeningFootprint} from './relic-awakenings.mjs';
 import {nativeRelicSignature} from './relic-signature-fx.mjs';
+import {companionSpawn} from './relic-companion-skills.mjs';
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const hitMargin=(unit,boss,other=0)=>unit.kind==='boss'?boss*(unit.bodyScale??1):other;
@@ -238,11 +239,7 @@ export function skillFootprint(game,{dx,dz,center}) {
       case 'wall': return {lane:{...center,dx:-dz,dz:dx,length:(hits-1)*.92+radius*2,width:radius}};
       case 'volley': return area(center,radius*1.6);
       case 'minion': {
-        if(weapon.id!=='western-rifle'&&weapon.id!=='zhurong-axe')return area(center,radius);
-        const bearing=Math.atan2(dz,dx)+Math.PI*.67;
-        const spawn={x:hero.x+Math.cos(bearing)*1.08,z:hero.z+Math.sin(bearing)*1.08};
-        game.bound(spawn);
-        return area(spawn,radius);
+        return area(companionSpawn(game,hero,center,Math.atan2(dz,dx)),radius);
       }
       default: return area(center,radius);
     }

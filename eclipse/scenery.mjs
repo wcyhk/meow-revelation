@@ -22,6 +22,7 @@ import {loadPaintedActors} from './actor-art.mjs?v=ascendant-1';
 import {GroveLight} from './grove-light.mjs?v=emberlight-1';
 import {skillSigil} from './skill-sigils.mjs?v=weapon-audit-1';
 import {summonModel,summonMuzzle} from './relic-summons.mjs?v=relic-awakenings-1';
+import {awakeningFx} from './relic-awakening-fx.mjs';
 import {relicGrip} from './relic-models.mjs?v=armory-art-1';
 import {huntById} from './relic-arsenal.mjs?v=weapon-audit-1';
 import {pawPositions,weaponGrips} from './weapon-grips.mjs?v=armory-art-1';
@@ -432,6 +433,7 @@ export class Scenery {
     this.motion.impactLight(point,tint,1,0);
     ornamentSpell(this,point,{action:'line',element:'lightning',tint,radius:2});
     ornamentSpell(this,point,{action:'entrance',element:'stone',tint,radius:2});
+    awakeningFx(this,'lens',point,tint,{y:.75,life:.5});
     const group=new T.Group();
     const samples=this.effects.splice(0);
     for(const {mesh} of samples)group.add(mesh);

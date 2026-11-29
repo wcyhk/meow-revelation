@@ -2,20 +2,20 @@ import {awakeningFx} from './relic-awakening-fx.mjs';
 
 const wave=(o,a,d)=>({x:o.x+Math.cos(a)*d,z:o.z+Math.sin(a)*d});
 const releases={
-  tiger:['blade','dash'],
-  dragon:['relay','crown'],
-  phoenix:['feather','wing'],
-  turtle:['ice','shell'],
-  qilin:['pillar','anchor'],
-  flameblade:['needle','triad'],
-  stormbow:['glass','sight'],
-  windhalberd:['notch','sweep'],
-  frostlute:['thread','strings'],
-  chakra:['mirror','orbit'],
-  reaper:['wheel','scythe'],
-  bell:['crown','bell'],
-  fangs:['fang','cross'],
-  cannon:['sun','fuse'],
+  tiger:['galeKnife','dash'],
+  dragon:['stormCrown','crown'],
+  phoenix:['emberPinion','wing'],
+  turtle:['icePlate','shell'],
+  qilin:['gravityDial','anchor'],
+  flameblade:['fallingSword','triad'],
+  stormbow:['stormArrow','sight'],
+  windhalberd:['windSickle','sweep'],
+  frostlute:['harpString','strings'],
+  chakra:['sunDisk','orbit'],
+  reaper:['reapingEdge','scythe'],
+  bell:['tollShell','bell'],
+  fangs:['scarClaw','cross'],
+  cannon:['slagShell','fuse'],
 };
 
 export function nativeRelicSignature(view,weapon,origin,center,bearing,linked=false){
@@ -25,7 +25,7 @@ export function nativeRelicSignature(view,weapon,origin,center,bearing,linked=fa
   const fx=(form,where,settings,color=palette)=>awakeningFx(view,form,where,color,settings);
   switch(layout){
     case 'dash':
-      for(let i=0;i<3;i++)fx(shape,wave(origin,bearing,.48+i*.64),{y:.42+i*.18,life:.21+i*.07,size:.58+i*.21,angle:-bearing+1.4});
+      for(let i=0;i<3;i++)fx(shape,wave(origin,bearing,.48+i*.64),{y:.42+i*.18,life:.21+i*.07,size:.58+i*.21,angle:-bearing,dx:Math.cos(bearing)*(1+i*.28),dz:Math.sin(bearing)*(1+i*.28)});
       break;
     case 'crown':
       for(let i=0;i<3;i++)fx(shape,wave(center,i*Math.PI*2/3,.77),{y:2.8-i*.34,lift:-2.0,life:.4+i*.12,size:.62});
@@ -33,7 +33,7 @@ export function nativeRelicSignature(view,weapon,origin,center,bearing,linked=fa
     case 'wing':
       for(const side of [-1,1])for(let i=0;i<3;i++){
         const a=bearing+side*(.35+i*.26);
-        fx(shape,wave(origin,a,1.0+i*.45),{y:.64+i*.28,size:.88,life:.45,angle:Math.PI/2-a,dx:Math.cos(a)*1.7,dz:Math.sin(a)*1.7});
+        fx(shape,wave(origin,a,1.0+i*.45),{y:.64+i*.28,size:.88,life:.45,angle:-a,dx:Math.cos(a)*1.7,dz:Math.sin(a)*1.7,lift:.46});
       }
       break;
     case 'shell':
@@ -41,11 +41,11 @@ export function nativeRelicSignature(view,weapon,origin,center,bearing,linked=fa
       fx('frost',origin,{life:1.10,size:1.48});
       break;
     case 'anchor':
-      fx(shape,center,{life:.67,y:2.85,lift:-2.44,size:1.1});
+      fx(shape,center,{life:.67,y:2.85,lift:-2.44,size:1.44,spin:5,growth:.65});
       fx('trap',center,{life:1.33,size:2.20,spin:-1.4});
       break;
     case 'triad':
-      for(let i=0;i<3;i++)fx(shape,wave(center,bearing+i*2*Math.PI/3,1.23),{y:3.2,life:.30+i*.16,size:.92,lift:-3.05});
+      for(let i=0;i<3;i++)fx(shape,wave(center,bearing+i*2*Math.PI/3,.80),{y:3.2,life:.34+i*.17,size:1.10,lift:-2.75,angle:-bearing+i*2.09});
       break;
     case 'sight':
       for(let i=0;i<4;i++)fx(shape,wave(origin,bearing,2.0+i*1.30),{y:.48,life:.38+i*.12,size:.62,angle:-bearing,lift:.78});

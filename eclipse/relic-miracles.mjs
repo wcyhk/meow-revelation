@@ -231,24 +231,48 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
       }));
       break;
     case 'standing-stones': {
-      const points=ring(center,4,2.78,bearing+PI/4);
-      points.forEach(p=>{wall(p,.67,1.85);fx('pillar',p,{size:1.32,y:.28,lift:.55,life:1.84});});
-      for(let i=0;i<2;i++)schedule(.36+i*.35,()=>{
-        const a=points[i],b=points[i+2];
-        trace('stone',a,b,.35,1.32,.39);
-        line(a,b,1.36,1.76,1.02);circle(center,1.35,.64);
+      const nearby=game.breakables().filter(prop=>distance(prop,center)<=2.78)
+        .sort((a,b)=>distance(a,center)-distance(b,center)).slice(0,3);
+      const stones=nearby.length?nearby.map(position):[inside(center,bearing+PI,1.25)];
+      stones.forEach((p,i)=>{
+        fx('cairn',p,{size:.81,life:.64,y:.30,lift:1.33,spin:3.8,angle:i*1.8},0xffc582);
+        schedule(.37+i*.18,()=>{
+          const target=strongestSummonTarget(game,center,3.55),end=target?position(target):center;
+          trace('cairn',p,end,.19,.84,1.42);
+          schedule(.17,()=>{
+            fx('cartWake',end,{size:.68,growth:1.39,y:.12,life:.39,angle:-angle(p,end)},0xffde91);
+            view.elementBurst(end.x,.35,end.z,tint,'stone',view.mobile?6:12,1.10,bearing);
+            circle(end,1.36,nearby.length?1.61:1.20,1.43);
+          });
+        });
       });
       break;
     }
     case 'glass-lattice': {
-      const glass=ring(center,4,2.6,bearing+PI/4);
-      glass.forEach(p=>fx('glass',p,{size:1.2,y:1.21,life:1.42,spin:.35}));
-      glass.forEach((p,i)=>schedule(i*.10,()=>{
-        const next=glass[(i+1)%4];
-        ray(p,next,1.45,.86);line(p,next,.68,.77,.44);
-      }));
-      schedule(.61,()=>{
-        for(let i=0;i<2;i++){ray(glass[i],glass[i+2],2.65,.90,.34);line(glass[i],glass[i+2],.90,1.43,1.04);}
+      const palette=[0x88f9ff,0xe3c2ff,0xffdf9f];
+      let reflected=0;
+      for(const [i,color] of palette.entries())fx('lens',center,{size:1.38-i*.32,y:.94+i*.49,
+        life:1.38,spin:i%2?-1.8:2.2,angle:bearing+i*1.9,opacity:.63},color);
+      for(let i=0;i<6;i++)schedule(i*.18,()=>{
+        if(reflected>=3)return;
+        const shot=game.hazards?.find(hazard=>hazard.kind==='projectile'&&distance(hazard,center)<2.6);
+        if(!shot)return;
+        const source=position(shot),color=palette[reflected++];
+        game.hazards.splice(game.hazards.indexOf(shot),1);
+        if(shot.visual)view.removeProjectile(shot.visual);
+        const target=strongestSummonTarget(game,center,range*1.22);
+        const end=target?position(target):inside(center,bearing+(i%3-1)*.48,range*.63);
+        trace('lens',source,center,.19,.50,.74);
+        trace('spur',center,end,.29,.81,1.32);
+        fx('thread',center,{life:.25,y:1.30,size:1.25,angle:PI/2-angle(center,end),stretchZ:distance(center,end)/1.25},color);
+        line(center,end,.63,1.45,1.12);
+      });
+      schedule(1.08,()=>{
+        if(reflected)return;
+        const target=strongestSummonTarget(game,center,range*.76);
+        const end=target?position(target):inside(center,bearing,2.6);
+        trace('lens',center,end,.19,.81,.91);
+        line(center,end,.73,1.31,.89);circle(center,1.05,.64);
       });
       break;
     }
@@ -281,17 +305,28 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
       break;
     }
     case 'thunder-fence': {
-      const stakes=ring(center,4,2.96,bearing+PI/4);
-      stakes.forEach((p,i)=>schedule(i*.105,()=>{
-        fx('needle',p,{size:1.28,y:1.27,life:1.10});
-        const q=stakes[(i+1)%4];
-        ray(p,q,2.05,.43);view.bolt(lift(p,.49),lift(q,.49),tint,1.35);line(p,q,.68,.98,.64);
-      }));
-      schedule(.65,()=>{
+      let spent=false;
+      const reel=fx('wheel',center,{life:1.78,y:1.05,size:1.07,angle:-bearing,spin:4.1},0x83eeff);
+      const field=fx('frost',center,{life:1.78,size:2.96,spin:-.51,opacity:.47},0xb3b7ff);
+      function discharge(from,to,dodged){
+        spent=true;reel.ttl=reel.age+.15;field.ttl=field.age+.15;
         for(const side of [-1,1]){
-          const p=inside(center,bearing+PI*.5,side*.79),a=inside(p,bearing,2.27),b=inside(p,bearing,-2.27);
-          ray(a,b,2.75,1.15);line(a,b,.86,1.41,1.13);
+          const start=inside(from,angle(from,to)+side*PI/2,.50);
+          trace('spur',start,to,.30,.91,.55);
+          view.bolt(lift(start,.54),lift(to,.69),side>0?0xe2edff:tint,1.72);
         }
+        line(from,to,dodged?1.26:.85,dodged?2.55:1.58,1.24);
+        circle(to,1.38,dodged?.83:.45,.79);
+      }
+      for(let i=0;i<15;i++)schedule(i*.11,()=>{
+        if(spent||!hero.rolling||distance(hero,center)>2.96)return;
+        hero.rollCool=0;
+        discharge(center,inside(hero,Math.atan2(hero.rollZ,hero.rollX),3.10),true);
+      });
+      schedule(1.70,()=>{
+        if(spent)return;
+        const target=strongestSummonTarget(game,center,3.7);
+        discharge(center,target?position(target):inside(center,bearing,2.96),false);
       });
       break;
     }

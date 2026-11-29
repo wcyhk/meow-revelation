@@ -1,7 +1,6 @@
 import {relicPower} from './relic-arsenal.mjs?v=weapon-audit-1';
 import {castAwakening} from './relic-awakenings.mjs';
-import {awakeningFx} from './relic-awakening-fx.mjs';
-import {chaseSummon,clearSummonShot,focusSummon,summonEnemy} from './summon-combat.mjs';
+import {castCompanion} from './relic-companion-skills.mjs';
 
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const TAU=Math.PI*2;
@@ -68,7 +67,7 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
       target.kx+=(source.x-target.x)*3.1/len;
       target.kz+=(source.z-target.z)*3.1/len;
     }
-    if(action==='drain'||boon==='drain'||weapon.id==='oni-bow'){
+    if(action==='drain'||boon==='drain'){
       const gain=Math.min(Math.max(0,hero.maxHp*(.15+rank*.028)-healed),damage*scale*(.12+(boon==='drain'?rank*.045:0)));
       hero.hp=Math.min(hero.maxHp,hero.hp+gain);
       healed+=gain;
@@ -101,7 +100,7 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
     if(action==='return')view.spinningDisk(point.x,point.z,tx,tz,length,weapon.tone,.18+pulse*.28,returning);
     else if(weapon.element==='lightning')view.bolt(height(point,.87),height(offset(point,angle,length),.56),weapon.tone,1.35);
     else view.wave(point.x,point.z,tx,tz,length,weapon.tone,index%2===0,weapon.effect);
-    if(weapon.id!=='zhurong-axe')view.relicPulse(weapon,offset(point,angle,length*.72),width+.55,index);
+    view.relicPulse(weapon,offset(point,angle,length*.72),width+.55,index);
     for(const unit of [...game.enemies,...game.breakables(),...(game.bossArena?.targets??[])]){
       const x=unit.x-point.x,z=unit.z-point.z,along=x*tx+z*tz;
       if(along>=-.35&&along<=length+hitMargin(unit,.32,.32)&&Math.abs(x*tz-z*tx)<width+hitMargin(unit,.6,.2)){
@@ -230,89 +229,9 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
         });
       });
       break;
-    case 'minion': {
-      const gunslinger=weapon.id==='western-rifle';
-      const firesnake=weapon.id==='zhurong-axe';
-      const shadowArcher=weapon.id==='oni-bow';
-      let spawn=gunslinger||firesnake?position(origin,bearing+Math.PI*.67,1.08):center;
-      if(game.isBlocked(spawn,.30))spawn=origin;
-      const lifetime=2.55+hits*.20;
-      const summon=view.relicCompanion(weapon,spawn,lifetime);
-      const point={...spawn},tracker={};
-      const speed=gunslinger?8.2:10.5;
-      const reach=gunslinger?9.2:shadowArcher?7.8:firesnake?Math.min(5.5,range):1.12+radius*.48;
-      let next=game.t+.13,pulse=0;
-      const fight=dt=>{
-        const target=focusSummon(game,tracker,hero);
-        if(!target){
-          if(gap(point,hero)>2)chaseSummon(game,point,hero,speed*dt,.25);
-          summon.mesh.position.set(point.x,.03,point.z);
-          return;
-        }
-        const distance=gap(point,target),body=hitMargin(target,.50,0);
-        const ready=game.t>=next&&distance<=reach+body&&clearSummonShot(game,point,target);
-        if(!ready&&(distance>reach*.72||game.t>=next))chaseSummon(game,point,target,speed*dt,.26);
-        const direction=aim(point,target);
-        summon.mesh.position.set(point.x,.03,point.z);
-        summon.mesh.rotation.y=-direction;
-        if(!ready)return;
-        next=game.t+Math.max(.19,interval*.61);
-        const i=pulse++;
-        if(gunslinger){
-          const impact={x:target.x,z:target.z};
-          const shot=view.relicShot(summon,point,direction,impact,weapon.tone);
-          game.audio.ghostRifle();
-          let landed=false;
-          const sections=4;
-          for(let section=1;section<=sections;section++)schedule(shot.duration*section/sections,()=>{
-            if(landed)return;
-            let contact;
-            let nearest=Infinity;
-            for(const foe of game.enemies){
-              if(!summonEnemy(game,foe))continue;
-              const x=foe.x-shot.origin.x,z=foe.z-shot.origin.z;
-              const along=x*shot.dx+z*shot.dz;
-              const size=hitMargin(foe,.85,.42);
-              if(along<-size||along>shot.reach*section/sections+size||along>=nearest
-                ||along<shot.reach*(section-1)/sections-size||Math.abs(x*shot.dz-z*shot.dx)>size)continue;
-              nearest=along;contact=foe;
-            }
-            if(contact){
-              landed=true;
-              view.elementBurst(contact.x,.65,contact.z,weapon.tone,'void',6,.79,direction);
-              strike(contact,shot.origin,.73,.53);
-            }
-          });
-        }else if(shadowArcher){
-          const to={x:target.x,z:target.z};
-          for(const side of [-1,1]){
-            const from=offset(point,direction+side*Math.PI/2,.45);
-            awakeningFx(view,'feather',from,weapon.tone,{y:1.14,size:.60,life:.22,dx:to.x-from.x,dz:to.z-from.z,angle:Math.PI/2-direction});
-          }
-          schedule(.20,()=>{
-            if(!summonEnemy(game,target)||gap(target,to)>1.45)return;
-            awakeningFx(view,'notch',to,weapon.tone,{size:.99,y:.62,life:.27,spin:3.3});
-            strike(target,point,.80,.23);
-          });
-        }else if(firesnake){
-          const mouth=offset(point,direction,.67);
-          ray(mouth,direction,Math.min(6.3,range),radius*.44,i,.73);
-        }else if(weapon.id==='snake'){
-          const side=i%3-1;
-          const p=offset(target,direction+Math.PI/2,side*.55);
-          awakeningFx(view,'fang',p,weapon.tone,{size:.72,y:.96,lift:-.72,life:.29,angle:Math.PI/2-direction});
-          view.elementBurst(p.x,.58,p.z,weapon.tone,'root',6,.87,direction);
-          strike(target,point,.67,.25);
-        }else{
-          const landing=position(point,direction,Math.min(radius*.68,gap(point,target)));
-          view.relicLunge(summon,point,landing,direction);
-          view.slash(landing.x,landing.z,Math.cos(direction),Math.sin(direction),weapon.tone,radius,i%2===1);
-          burst(landing,radius,.72,i,true,weapon.id==='turtle-bow'?1.45:.76);
-        }
-      };
-      (game.relicCompanions??=[]).push({visual:summon,until:game.t+lifetime,fight});
+    case 'minion':
+      castCompanion(game,{origin,center,heading:bearing,strike,burst,schedule,rank});
       break;
-    }
     case 'drain':
       for(let i=0;i<hits;i++)schedule(i*interval,()=>{
         const point=i===0?center:position(center,bearing+i*.85,radius*.45);

@@ -3019,6 +3019,7 @@ function makeWeaponPractice(view,weapon,kind) {
   Object.assign(practice,{view,weapon,hero,t:0,state:'preview',rituals:[],relicWalls:[],learned:new Set(),autoReady:new Map(),
     branchCombat:{},audio:{attack(){},arm(){},ghostRifle(){},link(){}},enemies:[],stage:{props:[]}});
   practice.ranks=buildStats(hero,weapon,1,[]);
+  practice.hazards=[];
   practice.heroVisual=view.createActor(0,2.68);
   view.equip(practice.heroVisual,weapon);
   const wide=hero.spellRadius>5.8;
@@ -3037,6 +3038,7 @@ function makeWeaponPractice(view,weapon,kind) {
     return true;
   };
   let actionAt=.16,combo=0;
+  const demoAim=weapon.awakening?.kind==='thunder-fence'?{drag:{x:40,y:0,strength:2.70/hero.spellRadius}}:null;
   const duration=kind==='combo'?2.65:weapon.awakening||weapon.spell?.action==='minion'?5.4
     :Math.max(2.75,(weapon.spell?.hits??1)*(weapon.spell?.interval??0)+1.35);
   const input={x:0,z:0};
@@ -3049,7 +3051,20 @@ function makeWeaponPractice(view,weapon,kind) {
       hero.comboLeft-=dt;
       if(practice.t>=actionAt){
         if(kind==='skill'){
-          practice.cast(input,null);actionAt=Infinity;
+          const specialty=weapon.awakening?.kind;
+          if(specialty==='glass-lattice'){
+            const focus=practice.enemies[0];
+            for(const [dx,dz] of [[.31,1.1],[-.72,-.65],[.94,-.78]]){
+              const x=focus.x+dx,z=focus.z+dz;
+              practice.hazards.push({kind:'projectile',x,z,visual:view.makeProjectile(x,z,0xffa76d,'fire','bolt')});
+            }
+          }
+          // Demonstrate a real roll through the reel so players can see the
+          // stronger directional discharge in the weapon viewer.
+          practice.cast(demoAim?{...input,spellAim:demoAim}:input,null);actionAt=Infinity;
+          if(specialty==='thunder-fence')practice.schedule(.21,()=>{
+            Object.assign(hero,{rolling:.30,rollDuration:.30,rollX:1,rollZ:0,rollSpeed:16,rollCool:.75});
+          });
           if(hero.relicCounter?.fire)practice.schedule(.72,()=>relicCounter(practice,practice.enemies[0]));
         }else{
           hero.combo=combo;
@@ -3082,6 +3097,7 @@ function makeWeaponPractice(view,weapon,kind) {
       return practice.t<duration;
     },
     dispose(){
+      for(const hazard of practice.hazards)if(hazard.visual)view.removeProjectile(hazard.visual);
       clearAwakenings(practice);
       view.removeEquippedActor(practice.heroVisual);
       for(const unit of practice.enemies)view.removeActor(unit.visual);

@@ -2,8 +2,8 @@ import {awakeningFx} from './relic-awakening-fx.mjs';
 import {chaseSummon,clearSummonShot,focusSummon} from './summon-combat.mjs?v=boss-borrow-1';
 import {castMiracle,miracleFootprint} from './relic-miracles.mjs';
 import {blendPose,enemyPose} from './combat-motion.mjs?v=weapon-audit-1';
-import {telegraph} from './threats.mjs?v=boss-borrow-1';
-import {hunterSignature} from './relic-hunt.mjs?v=boss-borrow-1';
+import {telegraph} from './threats.mjs?v=instant-boss-1';
+import {hunterSignature} from './relic-hunt.mjs?v=instant-boss-1';
 import {moonSlashPattern} from './warden-moon-slash.mjs';
 import {moonPincerPreview} from './warden-moon-assist.mjs';
 import {wardenReinforcementSpecs,wardenSummonPattern} from './warden-reinforcements.mjs';
@@ -127,11 +127,12 @@ function startEchoAttack(game,unit,deck,target){
   const pattern=deck.moves[deck.index++%deck.moves.length];
   const a=angle(unit,target),dx=Math.cos(a),dz=Math.sin(a);
   Object.assign(unit,{dx,dz,face:dx>=0?1:-1});
-  const windup=unit.kind==='boss'?.30:.23;
+  const instant=unit.kind==='boss';
+  const windup=instant?0:.23;
   const attack={pattern,dx,dz,windup,time:windup,echo:true};
-  unit.attack=attack;
+  if(!instant)unit.attack=attack;
   const friendly={
-    credit:deck.credit,heal:deck.heal,
+    credit:deck.credit,heal:deck.heal,instant,
     assist:pattern===moonPincerPreview?wardenReinforcementSpecs(game.difficulty)[deck.pincers++%4].reinforcementMove:null,
     rally:hazard=>{
       const {hero}=game;
@@ -152,8 +153,7 @@ function startEchoAttack(game,unit,deck,target){
     radius:unit.spec.radius,owner:unit,phase:unit.bossPhase,friendly};
   if(pattern==='relic-signature')hunterSignature(game,unit,unit.spec.relicWeapon,attack,target,options.damage,friendly);
   else attack.landing=telegraph(game,pattern,unit,target,options);
-  if(unit.kind==='boss')game.view.chargeBoss?.(unit);
-  if(unit.spec.finalWarden)game.audio.wardenStrike?.(unit.bossPhase,'charge');
+  if(instant)releaseEchoAttack(game,unit,attack);
   else game.audio.play?.('warning');
 }
 
@@ -164,13 +164,16 @@ function stepEchoAttack(game,unit,dt){
   }
   const attack=unit.attack;
   if(!attack?.echo)return;
-  const previous=attack.time;
   attack.time-=dt;
-  if(unit.spec.finalWarden&&previous>.13&&attack.time<=.13)game.audio.wardenStrike?.(unit.bossPhase,'ready');
-  if(attack.time>0)return;
+  if(attack.time<=0)releaseEchoAttack(game,unit,attack);
+}
+
+function releaseEchoAttack(game,unit,attack){
   const {pattern,dx,dz,landing}=attack;
   unit.attack=null;
   unit.motion={pattern,dx,dz,age:0};
+  if(unit.spec.finalWarden)game.audio.wardenStrike?.(unit.bossPhase,'release');
+  else game.audio.release?.(pattern,unit.kind==='boss',unit.spec.bestiary?.id);
   const form=activeAwakening(game);
   const mover=(form?.host??form?.figure?.unit)===unit?game.hero:unit;
   if(landing){
@@ -195,7 +198,7 @@ function summonEcho(game,{spec,phase},point,damage,credit,{boss=true,depth=0,lif
   entry.echo=true;
   entry.tint=spec.tint;
   awakeningFx(game.view,'crown',spawn,spec.tint,{size:2.16,y:.32,life:1,lift:2});
-  deck.next=game.t+.22;
+  deck.next=game.t+(boss?0:.22);
   entry.update=(unit,dt)=>{
     stepEchoAttack(game,unit,dt);
     const target=!game.discovery&&focusSummon(game,tracker,unit);

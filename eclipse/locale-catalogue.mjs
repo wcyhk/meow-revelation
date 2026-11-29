@@ -5,6 +5,9 @@ import {companionTranslations} from './relic-companion-copy.mjs';
 export const catalogue = Object.freeze({
   ...awakeningTranslations,
   [awakenedBoon[0]]:awakenedBoon.slice(1),
+  "越深入，敵人同異變精英越多。":["越深入，敌人和异变精英越多。","Deeper floors bring larger enemy groups and more elites.","深い階ほど敵の集団が大きくなり、強化された敵も増えます。"],
+  "敵人更多、更耐打，出招更快，通關回血減少。":["敌人更多、更耐打，出招更快，通关回血减少。","More enemies with higher health and faster attacks. Clearing a floor restores less health.","敵の数と体力が増え、攻撃が速くなります。階をクリアしたときの回復量が減ります。"],
+  "敵群最大，攻擊更強，場地咒印更密。":["敌群最大，攻击更强，场地咒印更密。","The largest enemy groups, stronger attacks, and more frequent arena hazards.","敵の集団が最も大きく、攻撃が強力になり、地形の呪印も増えます。"],
   "頭目化":["首领化","Boss form","ボス変身"],
   "用攻擊或技能掣輪流出招。":["用攻击或技能键轮流出招。","Press Attack or Skill to cycle through moves.","攻撃かスキルボタンで順番に技を使えます。"],
   "施放呢件神器嘅技能時，有 50% 機率變成守護者。":["施放这件神器的技能时，有 50% 概率变成守护者。","This relic’s skill now has a 50% chance to transform you into its guardian.","この神器のスキルを使うと、50%の確率で守護者に変身します。"],

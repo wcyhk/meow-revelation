@@ -29,12 +29,15 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
   const bossPhase=boss?phase:undefined;
   const windup=owner?.attack;
   const active=windup?()=>!windup.interrupted&&owner.hp>0:undefined;
+  const warned=!friendly?.instant;
   const zone=(kind,center,size,wait=delay,width=0,angle=0,residue=null)=>{
     const hazard={kind,...center,radius:size,width,angle,delay:wait,damage,owner,tint,pattern,effect,residue,source,aim,bossPhase,windup,friendly};
     game.hazards.push(hazard);
-    game.view.warning(kind,center.x,center.z,size,wait,-angle,width,tint,active,undefined,
-      friendly?friendlyWarningInk:undefined);
-    if (pattern==='icicles') game.view.fallingShard(center.x,center.z,size,wait,tint,active);
+    if(warned){
+      game.view.warning(kind,center.x,center.z,size,wait,-angle,width,tint,active,undefined,
+        friendly?friendlyWarningInk:undefined);
+      if(pattern==='icicles')game.view.fallingShard(center.x,center.z,size,wait,tint,active);
+    }
   };
   const ring=(center,outer,band,wait)=>zone('ring',center,outer,wait,band);
   const line=(center,length,width,angle,wait)=>zone('line',center,length,wait,width,angle);
@@ -105,7 +108,7 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
       break;
     case wardenSummonPattern:
       if(friendly){
-        game.view.warning('aura',aim.x,aim.z,1.3,delay,0,0,tint,active,undefined,friendlyWarningInk);
+        if(warned)game.view.warning('aura',aim.x,aim.z,1.3,delay,0,0,tint,active,undefined,friendlyWarningInk);
         game.hazards.push({kind:'summon',...aim,pattern,delay,owner,tint,windup,friendly});
       }else queueWardenSummon(game,owner,delay);
       break;
@@ -149,7 +152,7 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
       break;
     case 'rally':
       game.hazards.push({kind:'rally',...source,delay,owner,tint,effect,radius:boss?6.1:4.0,windup,friendly});
-      game.view.warning('aura',source.x,source.z,boss?6.1:4.0,delay,0,0,tint,active,undefined,
+      if(warned)game.view.warning('aura',source.x,source.z,boss?6.1:4.0,delay,0,0,tint,active,undefined,
         friendly?friendlyWarningInk:undefined);
       if (boss) circle(aim,1.55,delay+.35);
       break;

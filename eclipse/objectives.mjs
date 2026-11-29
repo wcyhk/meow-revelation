@@ -124,11 +124,14 @@ export class RoomObjective {
     const game=this.game;
     const {entrances,interval,variant}=this.plan;
     const {chapter,room,zone}=game.stage;
-    const count=Math.max(0,Math.min(7-game.enemies.length,2+Number(this.raid===0||chapter>=5)));
+    const tier=game.stage.difficulty?.reinforcements??0;
+    const cap=8+Number(tier>0);
+    const count=Math.max(0,Math.min(cap-game.enemies.length,3+Number(this.raid===0||chapter>=5)+Number(tier>0)));
     for (let i=0;i<count;i++) {
       const point=entrances[(this.raid+i*(variant===2?3:1))%entrances.length];
+      const flank=i>=entrances.length;
       const kind=zone.foes[(room+this.raid+i*2)%zone.foes.length];
-      const unit=game.spawn(kind,point.x,point.z);
+      const unit=game.spawn(kind,point.x-(flank?Math.sign(point.x)*1.38:0),point.z+(flank?.72:0));
       unit.raider=i===0||i===2||this.raid%3===1;
     }
     this.raid++;

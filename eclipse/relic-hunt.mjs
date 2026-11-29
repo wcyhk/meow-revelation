@@ -129,11 +129,11 @@ export function hunterSignature(game,unit,weapon,attack,aim,damage,friendly=null
       const kind=fan?'line':winds&&index===0?'ring':'circle';
       const size=kind==='line'?5.25+radius*.74:kind==='ring'?Math.max(2,radius):Math.min(2.9,radius*.74);
       const width=kind==='ring'?.86:kind==='line'?.46+radius*.12:0;
-      const delay=attack.windup+.19+index*Math.max(.14,interval);
+      const delay=attack.windup+(friendly?.instant?0:.19)+index*Math.max(.14,interval);
       const hazard={...point,kind,radius:size,width,angle,delay,damage,owner:unit,
         tint:weapon.tone,pattern:'relic-signature',effect:weapon.effect,windup:attack,relicWeapon:weapon,relicPulse:index,friendly};
       game.hazards.push(hazard);
-      game.view.warning(kind,point.x,point.z,size,delay,-angle,width,weapon.tone,()=>unit.hp>0&&!attack.interrupted,
+      if(!friendly?.instant)game.view.warning(kind,point.x,point.z,size,delay,-angle,width,weapon.tone,()=>unit.hp>0&&!attack.interrupted,
         undefined,friendly?0x82dfce:undefined);
     }
 }

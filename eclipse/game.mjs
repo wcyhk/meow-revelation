@@ -21,9 +21,9 @@ import {arms} from './armory.mjs?v=emberlight-1';
 import {ending,storyPrimer} from './campaign.mjs?v=story-repair-1';
 import {enemySpec, patterns, stages} from './expedition.mjs?v=story-repair-1';
 import {blessingRankCap, blessings, buildStats, relicBlessingCast, relicBlessingHit, schoolProgress, schools} from './blessings.mjs?v=boss-borrow-1';
-import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=boss-borrow-1';
-import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith} from './combat.mjs?v=boss-borrow-2';
-import {RoomObjective,fieldNotes} from './objectives.mjs?v=story-repair-1';
+import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=instant-boss-1';
+import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith} from './combat.mjs?v=instant-boss-1';
+import {RoomObjective,fieldNotes} from './objectives.mjs?v=instant-boss-1';
 import {invokeSchool} from './schools.mjs?v=nightforge-1';
 import {BossArena} from './boss-arena.mjs?v=ledger-1';
 import {BossReversal,bossDamageScale} from './boss-reversal.mjs';
@@ -35,7 +35,7 @@ import {linkResonances, linkTier, resonanceMarks, resonancePreview, resonanceTex
 import {fusionChoices, pickFusion} from './link-fusions.mjs?v=nightfall-1';
 import {ultimateProgress, ultimateRank} from './ultimate-recipes.mjs?v=nightfall-1';
 import {clearUltimates, launchUltimate, updateUltimates} from './ultimate-combat.mjs?v=afterglow-1';
-import {difficulties,eliteOmen,modeStage} from './nightfall.mjs?v=clock-1';
+import {difficulties,eliteOmen,modeStage} from './nightfall.mjs?v=instant-boss-1';
 import {giftCast,giftFinisher,giftHurt,giftKill,giftRoll,seals} from './relic-gifts.mjs?v=ledger-1';
 import {inExitThreshold,lanternRadius,roomBounds,routeLayout,twinSpec} from './lantern-route.mjs?v=giant-gates-1';
 import {actorMotion} from './actor-kinetics.mjs?v=forgelight-4';
@@ -45,11 +45,11 @@ import {BranchCombat} from './branch-combat.mjs?v=story-repair-1';
 import {chapterInterlude,openingPayoff,storyDialogue} from './dialogue-scenes.mjs?v=journey-1';
 import {dialoguePanel} from './dialogue.mjs?v=story-repair-1';
 import {endingFor} from './endings.mjs?v=story-repair-1';
-import {RelicHunt,relicHunterSpec} from './relic-hunt.mjs?v=boss-borrow-1';
-import {relicCounter,updateRelicCompanions} from './relic-cast.mjs?v=boss-borrow-2';
+import {RelicHunt,relicHunterSpec} from './relic-hunt.mjs?v=instant-boss-1';
+import {relicCounter,updateRelicCompanions} from './relic-cast.mjs?v=instant-boss-1';
 import {blessingIcon,blessingLedger,bonusPercent,paintBlessingHud,weaponCatalogue,weaponPicker} from './relic-interface.mjs?v=boss-borrow-1';
 import {relicPower} from './relic-arsenal.mjs?v=weapon-audit-1';
-import {activeAwakening,castAwakeningMove,clearAwakenings,hunterFormReady,startBossForm,syncAwakening,updateAwakenings,updateTurnedEnemy} from './relic-awakenings.mjs?v=boss-borrow-2';
+import {activeAwakening,castAwakeningMove,clearAwakenings,hunterFormReady,startBossForm,syncAwakening,updateAwakenings,updateTurnedEnemy} from './relic-awakenings.mjs?v=instant-boss-1';
 import {wardenStrikeLook} from './warden-ground.mjs';
 import {moonSlashDuration,moonSlashPattern,queueMoonSlash} from './warden-moon-slash.mjs';
 import {moonPincerPreview} from './warden-moon-assist.mjs';
@@ -1156,14 +1156,14 @@ export class Game {
       const waitForHit=!manual&&h.link?.pending&&!h.link.contacts.length;
       const queuesFinisher=!manual&&!ready&&h.combo===2&&h.comboLeft>0&&h.atk<=.12&&this.buffered.strike>0;
       const form=activeAwakening(this);
-      const formReady=form&&h.atk<=0&&this.t>=form.deck.next&&!(form.host??form.figure.unit).attack;
+      const formReady=form&&(form.figure||h.atk<=0)&&this.t>=form.deck.next&&!(form.host??form.figure.unit).attack;
       const cast=canFight&&!h.slash&&this.buffered.spell>0&&(form?formReady:h.spellCool<=0&&!waitForHit&&!queuesFinisher);
       if (cast) {
         this.buffered.spell=0;
         this.buffered.spellAim=null;
         this.cast({...input,spellAim},ready);
-      } else if (canFight && !h.slash && this.buffered.strike>0 && h.atk<=0
-          && (form?formReady:!(waitForHit&&this.buffered.spell>0&&h.spellCool<=0))) {
+      } else if (canFight && !h.slash && this.buffered.strike>0
+          && (form?formReady:h.atk<=0&&!(waitForHit&&this.buffered.spell>0&&h.spellCool<=0))) {
         this.buffered.strike=0;
         this.attack(input);
       }

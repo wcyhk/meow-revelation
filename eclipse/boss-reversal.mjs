@@ -166,11 +166,12 @@ export class BossReversal {
     game.view.shock(site.x,site.z,site.ink,2.7,1.05);
     game.view.spark(unit.x,unit.spec.height*.42,unit.z,site.ink,game.view.mobile?14:23,1.1,'stone');
     game.view.feedback.kick(.19,.25);
-    game.audio.play('heavy');
     if(!arena?.locked)game.hit(unit,unit.spec.hp*impact,site,0,site.ink,'heavy',undefined,'counter');
+    const exposed=unit.hp>0&&unit.bossPhase===phase&&!arena?.locked;
     if(unit.hp>0&&unit.bossPhase===phase){
       unit.stun=Math.max(unit.stun??0,1.72);
       unit.exposed=Math.max(unit.exposed,2.35);
     }
+    if(!game.counterFeedback?.(unit,site,exposed))game.audio.play('heavy');
   }
 }

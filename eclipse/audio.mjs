@@ -1,5 +1,5 @@
 import {huntById} from './relic-arsenal.mjs?v=weapon-audit-1';
-import {PulseScore} from './score.mjs?v=loop-music-1';
+import {PulseScore} from './score.mjs?v=opening-pace-1';
 import {playWardenVoice} from './warden-voices.mjs';
 
 const attackVoices={
@@ -393,8 +393,22 @@ export class Audio {
     if (phase) this.note(pitch*4.4,pitch*1.8,now+.27,.52,.073,'sine',.038);
   }
 
+  get counterDuck(){
+    return !!this.context&&this.context.currentTime<(this.counterUntil??0);
+  }
+
+  counterBeat(mirror){
+    if(!this.context||this.muted)return;
+    const now=this.context.currentTime;
+    this.counterUntil=now+.28;
+    this.rasp(now,.18,mirror?.23:.38,mirror?3100:1420);
+    this.note(mirror?350:135,mirror?98:40,now,.25,.25,'triangle',.006);
+    this.note(82,35,now+.025,.29,.28,'sine',.007);
+    this.update();
+  }
+
   update() {
     this.soundtrack?.sync();
-    this.score.mix(this.active&&!this.soundtrack?.available,this.danger);
+    this.score.mix(this.active&&!this.soundtrack?.available,this.danger,this.counterDuck);
   }
 }

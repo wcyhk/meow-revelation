@@ -190,12 +190,14 @@ export class Soundtrack {
       this.source=context.createMediaElementSource(media);
       this.gain=context.createGain();
       this.gain.gain.value=0;
-      this.audible=false;
+      this.level=0;
       this.source.connect(this.gain).connect(this.audio.master);
     }
-    if(this.audible!==active){
-      this.audible=active;
-      this.gain.gain.setTargetAtTime(active?.78:0,context.currentTime,.02);
+    const level=active?(this.audio.counterDuck?.34:.78):0;
+    if(this.level!==level){
+      const falling=level<this.level;
+      this.level=level;
+      this.gain.gain.setTargetAtTime(level,context.currentTime,falling?.02:.08);
     }
     if(!active&&(!unlock||document.hidden)){
       if(!this.pending)media.pause();

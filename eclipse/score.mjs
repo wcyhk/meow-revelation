@@ -40,12 +40,13 @@ export class PulseScore {
     this.context=context;
   }
 
-  mix(active,danger) {
-    if(!this.context||(active===this.active&&danger===this.danger))return;
+  mix(active,danger,counterDuck=false) {
+    if(!this.context)return;
     const now=this.context.currentTime;
-    if(active!==this.active){
-      this.active=active;
-      this.bus.gain.setTargetAtTime(active?.72:0,now,.055);
+    const level=active?(counterDuck?.31:.72):0;
+    if(level!==this.level){
+      this.level=level;
+      this.bus.gain.setTargetAtTime(level,now,counterDuck?.02:.055);
     }
     if(danger!==this.danger){
       this.danger=danger;

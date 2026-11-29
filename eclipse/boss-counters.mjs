@@ -68,13 +68,13 @@ export class BossCounters {
     view.shock(source.x,source.z,INK,2.0,.93);
     view.spark(boss.x,boss.spec.height*.53,boss.z,INK,26,1.18,'stone');
     view.shake=Math.max(view.shake,.26);
-    audio.play('heavy');
     if (!arena.locked) game.hit(boss,boss.spec.hp*weakness.damage,source,0,INK,undefined,undefined,'counter');
     if (boss.hp>0&&arena.phase===phase) {
       this.stagger=weakness.stun;
       boss.exposed=Math.max(boss.exposed,weakness.stun+.75);
       boss.cool=Math.max(boss.cool,weakness.stun+.35);
     }
+    if(!game.counterFeedback?.(boss,source,boss.hp>0&&arena.phase===phase&&!arena.locked))audio.play('heavy');
     return true;
   }
 

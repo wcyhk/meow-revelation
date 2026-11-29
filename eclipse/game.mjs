@@ -14,9 +14,9 @@ import {InterfaceMotion} from './interface-motion.mjs?v=lantern-ui-1';
 import {StoryDepth} from './story-depth.mjs?v=afterglow-1';
 import {titleFlare} from './title-flare.mjs?v=golden-veil-1';
 import {heroFrames} from './actor-art.mjs?v=ascendant-1';
-import {Audio} from './audio.mjs?v=local-theme-1';
+import {Audio} from './audio.mjs?v=opening-pace-1';
 import {Input} from './input.mjs?v=desktop-controls-1';
-import {Soundtrack} from './soundtrack.mjs?v=bundled-requiem-1';
+import {Soundtrack} from './soundtrack.mjs?v=opening-pace-1';
 import {arms} from './armory.mjs?v=emberlight-1';
 import {ending,storyPrimer} from './campaign.mjs?v=story-repair-1';
 import {enemySpec, patterns, stages} from './expedition.mjs?v=story-repair-1';
@@ -25,8 +25,8 @@ import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=instant-b
 import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith} from './combat.mjs?v=instant-boss-1';
 import {RoomObjective,fieldNotes} from './objectives.mjs?v=instant-boss-1';
 import {invokeSchool} from './schools.mjs?v=nightforge-1';
-import {BossArena} from './boss-arena.mjs?v=ledger-1';
-import {BossReversal,bossDamageScale} from './boss-reversal.mjs';
+import {BossArena} from './boss-arena.mjs?v=opening-pace-1';
+import {BossReversal,bossDamageScale} from './boss-reversal.mjs?v=opening-pace-1';
 import {drawBossEncounter} from './arena-draw.mjs?v=shifting-2';
 import {bossArenas} from './arena-layouts.mjs?v=bestiary-1';
 import {advanceReaction, blendPose, enemyPose, heroAction, heroPose, reactionPose, reactionTime, recoil} from './combat-motion.mjs?v=weapon-audit-1';
@@ -758,7 +758,7 @@ export class Game {
     this.objective(this.mission?.plan.hint??(stage.boss?'迎戰 '+stage.guardian.name:patterns[stage.hazard]+' · 留意地面預警'));
     const arrival=this.mission?.plan.title??(stage.boss?stage.guardian.name:patterns[stage.hazard]);
     this.announce(format('《0》 · 第 《1》 關',stage.zone.name,stage.floor),stage.name,arrival,2.15);
-    this.startDelay=.70;
+    this.startDelay=this.openingPace()&&!stage.boss?.42:.70;
     if(clue&&!this.journal.some(entry=>!entry.hiddenClue&&entry.chapter===stage.zone.name)){
       this.discover(clue);
     }
@@ -767,6 +767,10 @@ export class Game {
 
   journeyStage(level){
     return chapterStage(modeStage(stages[level],this.difficulty),this.storyRun==='chapter');
+  }
+
+  openingPace(){
+    return this.stage.floor<=10&&!this.practiceRun&&!this.duelMonster;
   }
 
   announce(kicker,title,line,duration=2) {
@@ -958,6 +962,12 @@ export class Game {
     const boss=!!head;
     this.objective(boss ? '擊敗 '+guardian.name : '清除敵人 · '+this.wave+' / '+waves.length+
       (guardian?' · 頭目尚未現身':visitor?' · '+visitor.name:' · '+patterns[this.stage.hazard])+(elite?' · '+elite.omen.name:''));
+    if(this.stage.floor===1&&this.wave===1&&this.openingPace()){
+      const tip=this.ui['school-toast'];
+      tip.textContent=textForLocale('連按攻擊，第三擊命中後按技能接招。');
+      tip.hidden=false;
+      this.schoolToast=5;
+    }
     if(elite&&!boss&&!visitor)this.announce('夜祭異變',elite.spec.name,elite.omen.detail,1.75);
     if (boss) {
       this.arenaSeed=(this.arenaSeed+0x9e3779b9)>>>0;
@@ -1475,6 +1485,17 @@ export class Game {
     if (kind==='break') this.hitstop=Math.max(this.hitstop,.083);
   }
 
+  counterFeedback(unit,source,exposed){
+    if(this.stage.floor!==5||this.stage.guardian?.name!==unit.spec.name||!this.openingPace())return false;
+    this.hitstop=Math.max(this.hitstop,.09);
+    this.audio.counterBeat?.(source.kind==='mirror');
+    if(exposed){
+      unit.counterStagger=this.t;
+      this.announce('場地反制','頭目失衡','依家追擊！第三擊命中後按技能。',1.75);
+    }else this.announce('場地反制','反制成功','',.95);
+    return true;
+  }
+
   hit(unit,amount,origin,knock,tint=this.weapon.tone,weight,report,source) {
     const boon=source==='counter'?0:wardenBoon(this.hero,this.t);
     const damage=amount*(this.branchCombat.activeMaw?.damage??1)*(1+boon*.15);
@@ -1944,13 +1965,14 @@ export class Game {
     if (this.enemies.length) return;
     this.clearDelay+=dt;
     const anotherWave=this.wave<this.stage.waves.length;
-    if (this.clearDelay<(anotherWave?.55:.65)) return;
+    const quick=this.openingPace();
+    if (this.clearDelay<(quick?(anotherWave?.29:.23):(anotherWave?.55:.65))) return;
     this.clearDelay=0;
     this.clearThreats();
     this.rituals.length=0;
     if (anotherWave) {
       this.announce('結界再起','下一波','月蝕正在召喚更多的影子。',.78);
-      this.startDelay=.72;
+      this.startDelay=quick?.49:.72;
     } else {
       this.completeRoom();
     }
@@ -1973,13 +1995,14 @@ export class Game {
     this.clearReversal();
     this.audio.danger=false;
     this.view.setBossArena(null);
-    this.setupMissionPins();
     this.ui.hud.dataset.mission='escape';
     const exit=this.escape;
+    const guided=this.openingPace();
     exit.ready=true;
-    exit.opening=.24;
+    exit.opening=guided?.16:.24;
     exit.message=message;
-    exit.found||=this.hero.lanternOut<=0&&distance(this.hero,exit)<lanternRadius(this.stage)*.96;
+    exit.found||=guided||this.hero.lanternOut<=0&&distance(this.hero,exit)<lanternRadius(this.stage)*.96;
+    this.setupMissionPins();
     for(const gate of exit.barricades){
       if(!gate.gate||gate.hp<=0)continue;
       gate.hp=0;
@@ -1987,6 +2010,7 @@ export class Game {
       this.view.spark(gate.x,.42,gate.z,exit.frame.light,8,.85,'flare');
     }
     this.announce('封印解除','出口已開','行入拱門就可以前往下一層。',1.95);
+    if(guided)this.prepareNextRoom();
     this.updateEscape(0);
   }
 
@@ -2072,10 +2096,34 @@ export class Game {
       if (arena) element.classList.add('arena-pin');
       return {point,element};
     });
-    this.ui['mission-pins'].replaceChildren(...this.pins.map(pin=>pin.element));
+    this.exitPin=null;
+    if(this.exitOpen()&&this.openingPace()){
+      const pin=document.createElement('i');
+      pin.className='exit-pin';
+      pin.setAttribute('aria-hidden','true');
+      const arrow=document.createElement('span');
+      arrow.textContent='➜';
+      pin.append(arrow);
+      this.exitPin={pin,arrow};
+    }
+    this.ui['mission-pins'].replaceChildren(...this.pins.map(pin=>pin.element),...(this.exitPin?[this.exitPin.pin]:[]));
   }
 
   updateMissionPins() {
+    if(this.exitPin){
+      const {pin,arrow}=this.exitPin;
+      pin.hidden=!this.exitOpen()||distance(this.hero,this.escape)<3.2;
+      if(!pin.hidden){
+        const {width,height}=this.view;
+        const exit=this.view.project(this.escape.x,.95,this.escape.z);
+        const hero=this.view.project(this.hero.x,.90,this.hero.z);
+        const angle=Math.atan2(exit.y-hero.y,exit.x-hero.x);
+        const x=clamp(exit.x,28,width-28);
+        const y=clamp(exit.y,Math.min(132,height*.32),Math.max(height-144,height*.70));
+        pin.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-50%)';
+        arrow.style.transform='rotate('+angle+'rad)';
+      }
+    }
     if (this.bossArena?.phase>0) {
       const {width,height}=this.view;
       const arena=this.bossArena;
@@ -2142,11 +2190,13 @@ export class Game {
     const targetHeading=Math.hypot(xToTarget,zToTarget)>.09?Math.atan2(xToTarget,zToTarget):undefined;
     const stepping=!unit.attack&&!unit.reaction&&!staggered&&!frozen;
     const fierce=unit.bossPhase>0;
+    const sinceCounter=t-(unit.counterStagger??-Infinity);
+    const dip=staggered&&sinceCounter<1.65?clamp(Math.min(sinceCounter/.14,(1.65-sinceCounter)/.35),0,1):0;
     const owlDive=!unit.visual.bestiary&&unit.spec.frame===6&&(wind>.42||unit.recover>.37);
     const frame={
       frame:owlDive?7:unit.spec.frame,face:unit.face,flash:unit.flash,ink:unit.spec.ink,
       poseSize:owlDive?.84:1,
-      bob:gait.bob+(boss?.035:0),fade:Math.min(1,unit.age*4.5),
+      bob:gait.bob+(boss?.035:0),fade:Math.min(1,unit.age*4.5),fall:dip*.31,
       squash:1-gait.compression,
       stretch:gait.width,
       tilt:staggered?unit.face*-.25+gait.step*.052:-gait.tilt,
@@ -2468,9 +2518,10 @@ export class Game {
   drawBlessings(pool=this.blessingPool()) {
     const shuffled=shuffle(pool);
     const signature=shuffled.find(boon=>boon.weaponId);
-    const suggested=signature??shuffled.find(boon=>!this.ranks.has(boon.id)&&schoolProgress(this.ranks,boon.school).distinct>0);
+    const starter=this.stage.floor<=3&&this.openingPace()&&!this.fusion?shuffled.find(boon=>!boon.weaponId&&!this.hero.resonance[boon.school]):null;
+    const suggested=starter??signature??shuffled.find(boon=>!this.ranks.has(boon.id)&&schoolProgress(this.ranks,boon.school).distinct>0);
     const options=[];
-    for (const boon of suggested?[suggested,...shuffled]:shuffled) {
+    for (const boon of [suggested,signature,...shuffled].filter(Boolean)) {
       if (!options.some(other=>other.school===boon.school)) options.push(boon);
       if (options.length===3) break;
     }
@@ -2635,8 +2686,17 @@ export class Game {
         const weave=document.createElement('small');
         weave.className='relic-fusion'+(lead.ultimate?' ultimate-clue':'');
         weave.style.setProperty('--fusion-ink',lead.ink);
-        weave.textContent=textForLocale((lead.ultimate?'覺醒 ':unlock?'解鎖 ':'升階 ')+lead.name+(changed.length>1?' ＋'+(changed.length-1):'')+'｜'+lead.detail);
-        details.append(weave);
+        if(this.openingPace()&&unlock&&lead.id===active?.id){
+          weave.classList.add('blessing-combo');
+          weave.textContent=format('解鎖合招 · 《0》',textForLocale(lead.name));
+          const effect=document.createElement('small');
+          effect.textContent=textForLocale(lead.detail);
+          weave.append(effect);
+          button.append(weave);
+        }else{
+          weave.textContent=textForLocale((lead.ultimate?'覺醒 ':unlock?'解鎖 ':'升階 ')+lead.name+(changed.length>1?' ＋'+(changed.length-1):'')+'｜'+lead.detail);
+          details.append(weave);
+        }
       } else if (secret?.known&&!secret.ready&&secret.rite.schools.includes(relic.school)&&total<6) {
         const clue=document.createElement('small');
         clue.className='relic-fusion ultimate-clue';
@@ -2727,7 +2787,9 @@ export class Game {
       this.schoolToast=3.2;
     } else if (this.fusion&&this.fusion.id!==previous?.id) {
       const note=this.ui['school-toast'];
-      note.textContent=textForLocale('接技合招 · '+this.fusion.name+'｜'+this.fusion.detail);
+      note.textContent=this.openingPace()&&!previous
+        ?format('《0》已解鎖 · 第三擊命中後按技能',textForLocale(this.fusion.name))
+        :textForLocale('接技合招 · '+this.fusion.name+'｜'+this.fusion.detail);
       note.hidden=false;
       this.schoolToast=3.2;
     }

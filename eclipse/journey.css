@@ -17,6 +17,10 @@
 .effect-details > strong {color:#f7dbb1}
 .effect-details > .relic-resonance {color:var(--resonance-ink,#d2bd9c)}
 .effect-details > .relic-fusion {color:var(--fusion-ink,#d2bd9c)}
+.relic .blessing-combo {display:block;margin-top:3px;grid-column:2 / -1}
+.blessing-combo small {display:block;color:#f1dbc0;font-size:.96em;font-weight:500}
+#mission-pins .exit-pin {width:36px;height:36px;border-color:#ffdd8c;color:#ffe7aa;background:#312313ee;box-shadow:0 0 17px #ffbe658e}
+#mission-pins .exit-pin[hidden] {display:none}
 .boss-briefing {display:grid;gap:10px;max-width:40rem;margin:12px auto}
 .boss-briefing section {text-align:start;border-inline-start:3px solid #a7dbbf;padding:10px 14px;background:#1f252cd9;border-radius:5px}
 .boss-briefing b {font:700 14px/1.45 var(--sans);color:#b9e6cc}

@@ -1,7 +1,7 @@
 import {comboMove} from './weapon-combos.mjs?v=weapon-audit-1';
 import {linkResonances} from './link-blessings.mjs?v=resonance-1';
-import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=boss-borrow-1';
-import {awakeningFootprint} from './relic-awakenings.mjs?v=boss-borrow-1';
+import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=boss-borrow-2';
+import {awakeningFootprint} from './relic-awakenings.mjs?v=boss-borrow-2';
 import {nativeRelicSignature} from './relic-signature-fx.mjs';
 import {companionSpawn} from './relic-companion-skills.mjs';
 

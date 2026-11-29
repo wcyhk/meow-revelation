@@ -1,4 +1,4 @@
-import {castAwakening} from './relic-awakenings.mjs?v=boss-borrow-1';
+import {castAwakening} from './relic-awakenings.mjs?v=boss-borrow-2';
 import {castCompanion} from './relic-companion-skills.mjs';
 
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);

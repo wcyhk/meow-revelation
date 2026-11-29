@@ -87,7 +87,7 @@ export function updateAwakenings(game,dt){
     const {unit}=entry;
     entry.update?.(unit,dt);
     const pose={frame:entry.strikeUntil>t?2:entry.follow?1:unit.spec?.frame??0,
-      face:unit.face,modelScale:entry.weapon?unit.bodyScale:1,bob:.08+Math.sin((t-entry.start)*9)*.065,
+      face:unit.face,modelScale:entry.weapon?unit.bodyScale:1,tilt:0,squash:1,bob:.08+Math.sin((t-entry.start)*9)*.065,
       fade:Math.min(entry.fade,(entry.until-t)*5),
       aura:.68,rim:entry.tint??0xcdeec8,heading:Math.atan2(unit.dx,unit.dz),stepWeight:unit.move??(entry.follow?.68:0),
       phase:unit.bossPhase,dt};

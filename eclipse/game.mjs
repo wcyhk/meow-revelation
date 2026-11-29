@@ -3038,7 +3038,6 @@ function makeWeaponPractice(view,weapon,kind) {
     return true;
   };
   let actionAt=.16,combo=0;
-  const demoAim=weapon.awakening?.kind==='thunder-fence'?{drag:{x:40,y:0,strength:2.70/hero.spellRadius}}:null;
   const duration=kind==='combo'?2.65:weapon.awakening||weapon.spell?.action==='minion'?5.4
     :Math.max(2.75,(weapon.spell?.hits??1)*(weapon.spell?.interval??0)+1.35);
   const input={x:0,z:0};
@@ -3052,16 +3051,23 @@ function makeWeaponPractice(view,weapon,kind) {
       if(practice.t>=actionAt){
         if(kind==='skill'){
           const specialty=weapon.awakening?.kind;
+          let demoTarget;
           if(specialty==='glass-lattice'){
             const focus=practice.enemies[0];
+            demoTarget=focus;
             for(const [dx,dz] of [[.31,1.1],[-.72,-.65],[.94,-.78]]){
               const x=focus.x+dx,z=focus.z+dz;
               practice.hazards.push({kind:'projectile',x,z,visual:view.makeProjectile(x,z,0xffa76d,'fire','bolt')});
             }
           }
-          // Demonstrate a real roll through the reel so players can see the
-          // stronger directional discharge in the weapon viewer.
-          practice.cast(demoAim?{...input,spellAim:demoAim}:input,null);actionAt=Infinity;
+          if(specialty==='thunder-fence')demoTarget={x:hero.x+2.70,z:hero.z};
+          let castInput=input;
+          if(demoTarget){
+            const start=view.project(hero.x,.8,hero.z),end=view.project(demoTarget.x,.8,demoTarget.z);
+            castInput={...input,spellAim:{drag:{x:end.x-start.x,y:end.y-start.y,
+              strength:Math.min(1,distance(hero,demoTarget)/hero.spellRadius)}}};
+          }
+          practice.cast(castInput,null);actionAt=Infinity;
           if(specialty==='thunder-fence')practice.schedule(.21,()=>{
             Object.assign(hero,{rolling:.30,rollDuration:.30,rollX:1,rollZ:0,rollSpeed:16,rollCool:.75});
           });

@@ -541,6 +541,7 @@ export class Scenery {
       renderer.setScissor(0,0,0,0);
       renderer.setScissorTest(true);
       renderer.render(scene,camera);
+      this.backdropDirty=true;
     }finally{
       renderer.setScissorTest(scissorTest);
       renderer.setScissor(scissor);
@@ -2332,6 +2333,7 @@ export class Scenery {
   render(dt, hero, paused=false, freezeWarnings=false, enemies=[]) {
     this.updateFrame(dt,hero,paused,freezeWarnings,enemies);
     this.renderer.render(this.scene,this.camera);
+    this.backdropDirty=false;
     this.motion.budget=0;
     this.elementBudget=0;
   }

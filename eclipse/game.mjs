@@ -186,8 +186,14 @@ export class Game {
     this.ui.inspect.addEventListener('click',()=>this.interact());
     this.ui.journal.addEventListener('click',()=>this.showJournal());
     this.ui['relic-icons'].addEventListener('click',()=>this.showRunBlessings());
-    addEventListener('resize',()=>this.view.resize());
-    document.addEventListener('visibilitychange',() => {if(document.hidden && this.state==='play') this.togglePause();});
+    addEventListener('resize',()=>{
+      this.view.resize();
+      this.backdropDirty=true;
+    });
+    document.addEventListener('visibilitychange',() => {
+      if(document.hidden && this.state==='play')this.togglePause();
+      else if(!document.hidden)this.backdropDirty=true;
+    });
     this.loop = this.loop.bind(this);
     this.interfaceMotion=new InterfaceMotion({subdued:()=>this.view.feedback.subdued});
   }
@@ -241,12 +247,15 @@ export class Game {
         '神器・祝福・物語の選択を引き継ぎます。再開と第2章の試練はランキング・コイン報酬の対象外です。'),buttons});
   }
 
-  resumeJourney(saved,reprise){
+  async resumeJourney(saved,reprise){
+    if(this.state!=='checkpoint-menu')return;
     const weapon=weaponById.get(saved.weapon);
     if(!weapon||saved.relics.some(id=>!blessingById.has(id)))return;
     this.difficulty=difficulties[saved.difficulty];
     this.audio.start().catch(()=>{});
-    this.start(weapon,saved,reprise);
+    this.showRoomTransition(saved.floor);
+    await afterPaint();
+    if(this.state==='transition'&&this.ui.modal.dataset.kind==='transition')return this.start(weapon,saved,reprise);
   }
 
   saveJourney(){
@@ -586,12 +595,13 @@ export class Game {
     this.equip(weapon);
     this.learned=new Set(Object.keys(schools).filter(school=>schoolProgress(this.ranks,school).distinct>=3));
     this.hero.hp=Math.min(this.hero.maxHp,saved?.hp??this.hero.maxHp);
-    this.state = 'play';
     this.audio.active = true;
     this.ui.cover.hidden = true;
     this.ui.hud.hidden = false;
     this.ui['practice-edit'].hidden=!this.practiceRun;
     this.paintDamage(this.practiceRun?.damage);
+    if(saved)return this.continueAfterReward(this.level);
+    this.state = 'play';
     this.closeModal();
     if(this.duelMonster)this.startMonsterDuel();
     else this.enter(this.level);
@@ -806,14 +816,14 @@ export class Game {
     const hero=this.hero,stage=this.stage;
     const current=()=>this.hero===hero&&this.stage===stage&&(this.state==='story'||this.state==='transition');
     let preparation;
-    if(opening){
+    if(opening||this.presentingRoom){
       this.poseHero(0);
-      preparation=this.openingPreparation={current,pending:true};
-      preparation.promise=this.view.prepareBattlefield(hero,this.enemies,current,false,this.weapon)
-        .catch(error=>console.warn('Opening battlefield preparation deferred',error))
+      preparation=this.storyPreparation={current,pending:true};
+      preparation.promise=this.view.prepareBattlefield(hero,this.enemies,current,!opening,this.weapon)
+        .catch(error=>console.warn('Story battlefield preparation deferred',error))
         .finally(()=>{
           preparation.pending=false;
-          if(this.openingPreparation===preparation)this.openingPreparation=null;
+          if(this.storyPreparation===preparation)this.storyPreparation=null;
         });
     }
     this.openDialogue(clue.title,final?'尾聲':this.stage.zone.name,storyDialogue(clue,this.storyChoices),
@@ -2311,7 +2321,7 @@ export class Game {
     this.audio.active=this.state==='play'||rewardMusicStates.has(this.state)
       ||this.state==='armory'&&this.ui.cover.hidden;
     if(this.storyDepth.render(this.view.renderer,dt,this.view.feedback.subdued))return;
-    if(this.openingPreparation?.pending&&this.openingPreparation.current())return;
+    if(this.storyPreparation?.pending&&this.storyPreparation.current())return;
     if(this.state==='transition'&&this.presentingRoom)return;
     if (this.state==='fracture'||this.state==='gm') this.updateFailure(dt);
     const freezeWarnings=this.hitstop>0;
@@ -2327,11 +2337,15 @@ export class Game {
       this.renderUI();
       this.audio.update();
     }
+    const paused=this.state!=='play'&&this.state!=='falling';
+    // A modal only needs another backdrop draw after something changes it.
+    if(paused&&!this.ui.modal.hidden&&!this.backdropDirty&&!this.view.backdropDirty)return;
+    this.backdropDirty=false;
     this.view.previewSkill(this.hero,this.state==='play'?this.input.touch.preview:0,dt);
     const drag=this.input.spellGesture?.drag;
     const aiming=drag&&this.state==='play'&&!this.discovery&&this.hero.spellCool<=0;
     this.view.previewAim(aiming?skillFootprint(this,this.skillAim(drag)):null,this.weapon.tone);
-    this.view.render(dt,this.hero,this.state!=='play'&&this.state!=='falling',freezeWarnings&&this.state==='play',this.enemies);
+    this.view.render(dt,this.hero,paused,freezeWarnings&&this.state==='play',this.enemies);
     this.branchCombat.render(this);
     this.updateMissionPins();
   }
@@ -2350,6 +2364,7 @@ export class Game {
     this.ui['modal-content'].replaceChildren(...(content?[content]:[]));
     this.ui['modal-actions'].replaceChildren(...(buttons||[]));
     this.ui.modal.hidden=false;
+    this.backdropDirty=true;
     this.ui.hud.inert=true;
     this.ui.cover.inert=true;
     (focus??this.ui.modal.querySelector('button'))?.focus({preventScroll:true});
@@ -2732,13 +2747,17 @@ export class Game {
     return this.continueAfterReward();
   }
 
+  showRoomTransition(level){
+    this.state='transition';
+    this.openModal({kind:'transition',mark:'◇',kicker:format('第 《0》 關',level+1),
+      title:'燈火引路',copy:'正在準備下一層⋯⋯'});
+  }
+
   async continueAfterReward(level=this.level+1){
     if(level<stages.length){
       const previous=this.level;
       const preparation=this.prepareNextRoom(level);
-      this.state='transition';
-      this.openModal({kind:'transition',mark:'◇',kicker:'第 '+(level+1)+' 關',
-        title:'燈火引路',copy:'正在準備下一層⋯⋯'});
+      if(this.state!=='transition'||this.ui.modal.dataset.kind!=='transition'||this.ui.modal.hidden)this.showRoomTransition(level);
       await afterPaint();
       await preparation.promise;
       if(this.roomPreparation!==preparation||this.level!==previous||this.state!=='transition')return;
@@ -3489,6 +3508,7 @@ try {
   $('load-note').textContent='';
   $('begin').disabled=false;
   $('begin').setAttribute('aria-busy','false');
+  $('journey-checkpoint').disabled=false;
   $('training').disabled=false;
   $('records').disabled=false;
   $('bestiary').disabled=false;

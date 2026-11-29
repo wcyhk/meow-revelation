@@ -1,5 +1,5 @@
 import {huntById} from './relic-arsenal.mjs?v=weapon-audit-1';
-import {drawRelicEmblem} from './relic-emblems.mjs?v=heirlooms-1';
+import {drawRelicEmblem,relicEmblemMarkup} from './relic-emblems.mjs?v=heirlooms-1';
 
 const glyphs={
   tiger:'M12 47 Q30 13 66 15 Q50 20 40 34 Q65 15 84 25 Q61 30 49 47 Q69 34 88 39 Q68 49 57 65 Q45 84 24 84 M18 67 Q36 62 41 51',
@@ -19,6 +19,17 @@ const glyphs={
 };
 
 const cache=new Map();
+const circles=[[109,2,.52],[102,3,.96],[89,2,.46]];
+
+export function skillSigilMarkup(id){
+  const relic=huntById.get(id);
+  const borders=circles.map(([r,width,opacity])=>`<circle r="${r}" stroke-width="${width}" opacity="${opacity}"/>`).join('');
+  const points=Array.from({length:12},(_,i)=>`<path d="M0 -113L4 -106L0 -96L-4 -106Z"
+    transform="rotate(${i*30})" stroke-width="${i%3===2?2.8:1.7}"/>`).join('');
+  const insignia=relic?relicEmblemMarkup(relic):`<path d="${glyphs[id]??glyphs.tiger}"/>`;
+  return `<g transform="translate(128 128)" stroke="#f3ddff">${borders}<g opacity=".85">${points}</g>
+    <g transform="scale(1.57) translate(-50 -50)" stroke="#fff8e4" stroke-width="3.6">${insignia}</g></g>`;
+}
 
 export function skillSigil(id) {
   if(cache.has(id)) return cache.get(id);
@@ -29,7 +40,7 @@ export function skillSigil(id) {
   ctx.strokeStyle='#f3ddff';
   ctx.lineJoin='round';
   ctx.lineCap='round';
-  for(const [radius,width,opacity] of [[109,2,.52],[102,3,.96],[89,2,.46]]){
+  for(const [radius,width,opacity] of circles){
     ctx.lineWidth=width;
     ctx.globalAlpha=opacity;
     ctx.beginPath();

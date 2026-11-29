@@ -1,5 +1,5 @@
 import {t as textForLocale} from './locale.mjs';
-import {skillSigil} from './skill-sigils.mjs?v=weapon-audit-1';
+import {skillSigilMarkup} from './skill-sigils.mjs?v=weapon-audit-1';
 import {schools,buildStats} from './blessings.mjs?v=heirlooms-1';
 import {relicPower} from './relic-arsenal.mjs?v=weapon-audit-1';
 import {blessingSummary,colorExplanation,local,weaponSummary,weaponTheme,weaponThemeInk} from './journey-copy.mjs';
@@ -54,24 +54,15 @@ const el=(tag,text,kind)=>{
 
 function blessingImage(relic){
   if(cachedIcons.has(relic.id))return cachedIcons.get(relic.id);
-  const canvas=el('canvas');
-  canvas.width=canvas.height=96;
-  const ctx=canvas.getContext('2d');
-  ctx.scale(.96,.96);
-  ctx.fillStyle='#191721';
-  ctx.strokeStyle=schools[relic.school].ink;
-  ctx.lineWidth=2.3;
-  ctx.beginPath();
-  ctx.moveTo(50,4);ctx.lineTo(91,25);ctx.lineTo(91,75);ctx.lineTo(50,96);ctx.lineTo(9,75);ctx.lineTo(9,25);ctx.closePath();
-  ctx.fill();ctx.stroke();
-  ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=4;
-  if(relic.weaponId){
-    ctx.globalAlpha=.52;
-    ctx.drawImage(skillSigil(relic.weaponId).canvas,9,9,82,82);
-    ctx.globalAlpha=1;
-    ctx.stroke(new Path2D(boonMotifs[relic.augment]));
-  }else ctx.stroke(new Path2D(motifs[relic.id]));
-  const url=canvas.toDataURL();
+  const ink=schools[relic.school].ink;
+  const glyph=relic.weaponId?boonMotifs[relic.augment]:motifs[relic.id];
+  const sigil=relic.weaponId?`<svg x="9" y="9" width="82" height="82" viewBox="0 0 256 256" opacity=".52">${skillSigilMarkup(relic.weaponId)}</svg>`:'';
+  const art=`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 100 100"
+    fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M50 4L91 25V75L50 96L9 75V25Z" fill="#191721" stroke="${ink}" stroke-width="2.3"/>
+    ${sigil}<path d="${glyph}" stroke="${ink}" stroke-width="4"/>
+  </svg>`;
+  const url='data:image/svg+xml,'+encodeURIComponent(art);
   cachedIcons.set(relic.id,url);
   return url;
 }

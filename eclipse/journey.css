@@ -1,3 +1,5 @@
+#cover:not([hidden]) ~ #modal {z-index:11}
+#modal[data-kind=checkpoint-menu] #modal-actions .primary {transform:none}
 #cover .title-actions #journey-checkpoint[hidden] {display:none}
 #cover .title-actions #journey-checkpoint {
   display:flex;grid-column:1/-1;align-items:center;min-height:44px;margin-bottom:8px;padding:9px 18px;

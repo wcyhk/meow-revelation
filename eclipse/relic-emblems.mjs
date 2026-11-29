@@ -44,10 +44,23 @@ const weaponMarks={
   box:'M-7 -5 H7 V6 H-7 Z M-7 -1 H7 M-2 2 H2',
 };
 
+const turn=weapon=>(weapon.sigil%5-2)*.095;
+const serialMark=(weapon,bit)=>{
+  const x=25+bit*10;
+  return (weapon.sigil+1)&(1<<bit)?`M${x-3} 83L${x} 78L${x+3} 83L${x} 88Z`:`M${x-2} 85H${x+2}`;
+};
+
+export function relicEmblemMarkup(weapon){
+  const serial=Array.from({length:6},(_,bit)=>serialMark(weapon,bit)).join('');
+  return `<path d="${motifs[weapon.spell.action]??''}" transform="translate(50 50) rotate(${turn(weapon)*180/Math.PI}) scale(.84) translate(-50 -50)"/>
+    <g stroke="${weapon.ink}" stroke-width="2.5"><path d="${marks[weapon.element]??''}"/>
+    <path d="${weaponMarks[weapon.form]??''}" stroke-width="2.1" transform="translate(78 20)"/><path d="${serial}"/></g>`;
+}
+
 export function drawRelicEmblem(ctx,weapon){
   ctx.save();
   ctx.translate(50,50);
-  ctx.rotate((weapon.sigil%5-2)*.095);
+  ctx.rotate(turn(weapon));
   ctx.scale(.84,.84);
   ctx.translate(-50,-50);
   ctx.stroke(new Path2D(motifs[weapon.spell.action]));
@@ -60,14 +73,5 @@ export function drawRelicEmblem(ctx,weapon){
   ctx.lineWidth=2.1;
   ctx.stroke(new Path2D(weaponMarks[weapon.form]));
   ctx.restore();
-  for(let bit=0;bit<6;bit++){
-    const x=25+bit*10;
-    ctx.beginPath();
-    if((weapon.sigil+1)&(1<<bit)){
-      ctx.moveTo(x-3,83);ctx.lineTo(x,78);ctx.lineTo(x+3,83);ctx.lineTo(x,88);ctx.closePath();
-    }else{
-      ctx.moveTo(x-2,85);ctx.lineTo(x+2,85);
-    }
-    ctx.stroke();
-  }
+  ctx.stroke(new Path2D(Array.from({length:6},(_,bit)=>serialMark(weapon,bit)).join('')));
 }

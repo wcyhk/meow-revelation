@@ -1,4 +1,5 @@
 import {t as textForLocale} from './locale.mjs';
+const stableCheckpoint=button=>button.closest('#journey-checkpoint, [data-kind=checkpoint-menu]');
 // Event-driven interface feedback. No render-loop work and no gameplay input ownership.
 export class InterfaceMotion {
   constructor({subdued=()=>false}={}) {
@@ -77,9 +78,11 @@ export class InterfaceMotion {
     const icon=card?.querySelector('.blessing-emblem');
     if(icon)this.selection={id:card.dataset.blessing,src:icon.src,rect:icon.getBoundingClientRect(),time:performance.now()};
     if(this.reduced)return;
-    this.springs.get(button)?.cancel();
-    press.animation=this.animate(button,[{scale:'1'},{scale:'.97'}],{duration:85,fill:'forwards'});
-    this.springs.set(button,press.animation);
+    if(!stableCheckpoint(button)){
+      this.springs.get(button)?.cancel();
+      press.animation=this.animate(button,[{scale:'1'},{scale:'.97'}],{duration:85,fill:'forwards'});
+      this.springs.set(button,press.animation);
+    }
     if(getComputedStyle(button).position==='static')button.classList.add('interface-anchor');
     const rect=button.getBoundingClientRect();
     const ripple=document.createElement('i');
@@ -112,7 +115,7 @@ export class InterfaceMotion {
   }
 
   pulse(button){
-    if(this.reduced)return;
+    if(this.reduced||stableCheckpoint(button))return;
     this.springs.get(button)?.cancel();
     this.springs.set(button,this.animate(button,[{scale:'.97'},{scale:'1.025',offset:.55},{scale:'1'}],{duration:230}));
   }
@@ -122,7 +125,8 @@ export class InterfaceMotion {
     const panel=container.querySelector('.panel')??container;
     const mobile=matchMedia('(max-width: 640px)').matches;
     this.entrances.get(panel)?.cancel();
-    this.entrances.set(panel,this.animate(panel,[{opacity:0,translate:mobile?'0 18px':'0 9px'},{opacity:1,translate:'0 0'}],{duration:240}));
+    const offset=container.dataset.kind==='checkpoint-menu'?'0 0':mobile?'0 18px':'0 9px';
+    this.entrances.set(panel,this.animate(panel,[{opacity:0,translate:offset},{opacity:1,translate:'0 0'}],{duration:240}));
     const cards=[...container.querySelectorAll('.arm-card,.relic,.training-row,.practice-section')].slice(0,12);
     let index=0;
     for(const card of cards){

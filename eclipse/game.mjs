@@ -29,6 +29,7 @@ import {BossArena} from './boss-arena.mjs?v=expedition-beats-1';
 import {BossReversal,bossDamageScale} from './boss-reversal.mjs?v=pillar-lesson-1';
 import {drawBossEncounter} from './arena-draw.mjs?v=shifting-2';
 import {bossArenas} from './arena-layouts.mjs?v=bestiary-1';
+import {bossWeaknesses} from './boss-weaknesses.mjs?v=counter-1';
 import {advanceReaction, blendPose, enemyPose, heroAction, heroPose, reactionPose, reactionTime, recoil} from './combat-motion.mjs?v=forged-arsenal-1';
 import {relicPerformances} from './relic-performances.mjs?v=forged-arsenal-1';
 import {comboMove, comboNames, comboTiming, linkWindow, skillLinks} from './weapon-combos.mjs?v=weapon-audit-1';
@@ -56,7 +57,7 @@ import {moonSlashDuration,moonSlashPattern,queueMoonSlash} from './warden-moon-s
 import {moonPincerPreview} from './warden-moon-assist.mjs';
 import {RewardedRevive} from './rewarded-revive.mjs';
 import {chapterBreak,chapterStage,isCheckpoint,JourneyCheckpoints} from './journey-checkpoints.mjs?v=boss-borrow-1';
-import {blessingDetails,blessingSummary,briefingLines,colorExplanation,effectDetails,local,
+import {blessingDetails,blessingSummary,briefingLines,colorExplanation,effectDetails,local,mechanismHint,mechanismProgress,
   weaponDetailRows,weaponSummary,weaponTheme,weaponThemeInk} from './journey-copy.mjs';
 import {dismissWardenReinforcements,isWardenSummoner,resolveWardenSummon,rewardWardenReinforcement,
   wardenBoon,wardenReinforcementSpecs,wardenSummonPattern,wardenSummonReady} from './warden-reinforcements.mjs';
@@ -76,6 +77,12 @@ const blessingById=new Map([...blessings,...arms.flatMap(weapon=>weapon.blessing
 const afterPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 const rewardMusicStates=new Set(['blessing','twin-reward','twin-inventory','twin-swap','transition']);
 const testTraining=Object.fromEntries(training.map(({id,costs})=>[id,costs.length]));
+
+function phaseBanner(spec,phase,terrain,aftershock){
+  const form=phase===2?'最後攻勢':spec.form;
+  const title=aftershock?'場地再變':terrain?.title;
+  return [spec.name,form+(title?' · '+title:''),terrain?.hint??spec.signature];
+}
 
 function testBlessings(){
   const book=[...blessings,...arms.flatMap(weapon=>weapon.blessing?[weapon.blessing]:[])];
@@ -1684,9 +1691,7 @@ export class Game {
     this.view.bossCue(unit,'phase');
     this.view.spark(unit.x,2.6,unit.z,unit.spec.tint,34,1.43,unit.spec.effect);
     const terrain=primary?this.bossArena?.plan:null;
-    const form=unit.bossPhase===2?'最後攻勢':unit.spec.form;
-    const title=primary&&this.bossArena?.aftershock?'場地再變':terrain?.title;
-    this.announce(unit.spec.name,form+(title?' · '+title:''),terrain?.hint??unit.spec.signature,2.0);
+    this.announce(...phaseBanner(unit.spec,unit.bossPhase,terrain,primary&&this.bossArena?.aftershock),2.0);
     this.audio.boss(unit.spec.effect,true);
   }
 
@@ -2702,6 +2707,55 @@ export class Game {
       preparation.encounter.phases=phases;
     }
     if(bosses.length)await this.view.prepareBossEntrances(bosses,stage,valid);
+    if(stage.floor===85&&valid()){
+      await this.warmPhaseHud(stage,bosses,preparation.encounter.layout.first,valid);
+    }
+  }
+
+  async warmPhaseHud(stage,bosses,plan,valid){
+    const labels=[];
+    const bannerIds=['announce-kicker','announce-title','announce-line'];
+    for(const [index,boss] of bosses.entries()){
+      const banner=phaseBanner(boss,1,index===0?plan:null,false);
+      for(const [part,id] of bannerIds.entries())labels.push([this.ui[id],banner[part]]);
+    }
+    const weakness=bossArenas.get(stage.floor).weakness??bossWeaknesses[stage.floor];
+    labels.push([this.ui.objective,mechanismHint(plan)],
+      [this.ui['boss-arena-hint'],mechanismProgress(plan.mode,0,plan.sites.length)],
+      [this.ui['boss-weakness'],'弱點 · '+weakness.hint],
+      [this.ui['spell-cooldown'],String(Math.ceil(this.hero.spellTime))]);
+    const pin=document.createElement('i');
+    pin.className='arena-pin';
+    pin.hidden=true;
+    this.ui['mission-pins'].append(pin);
+    for(const {symbol} of plan.sites)labels.push([pin,symbol??'✧']);
+
+    const probe=document.createElement('div');
+    probe.inert=true;
+    // Prime the real localized text runs without adding anything to the visible HUD.
+    probe.style.cssText='position:fixed;left:-100vw;top:0;width:100vw;contain:layout;visibility:hidden';
+    try{
+      for(const [source,text] of labels){
+        if(!text)continue;
+        const style=getComputedStyle(source);
+        const line=document.createElement('span');
+        line.style.cssText='display:block;width:max-content;max-width:100%';
+        for(const property of ['fontFamily','fontSize','fontStyle','fontWeight','letterSpacing','textTransform',
+          'wordBreak','lineBreak','whiteSpace','lineHeight'])line.style[property]=style[property];
+        line.textContent=textForLocale(text);
+        probe.append(line);
+      }
+      pin.remove();
+      document.body.append(probe);
+      probe.getBoundingClientRect();
+      if(document.fonts?.status==='loading'){
+        await document.fonts.ready;
+        if(valid())probe.getBoundingClientRect();
+      }
+    }finally{
+      pin.remove();
+      probe.remove();
+    }
   }
 
   redrawBlessings() {

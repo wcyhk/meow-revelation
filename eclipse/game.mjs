@@ -2675,10 +2675,10 @@ export class Game {
     const visitor=visitorFor(stage,this.routeSeed);
     if(visitor)bosses.push(monsterBattle(visitor,stage.floor,this.difficulty));
     const summons=bosses.some(spec=>spec.finalWarden)?wardenReinforcementSpecs(stage.difficulty):[];
-    // The reserve evicts its oldest rigs. Keep the active boss newer than its
-    // future reinforcements so the opening and transformation use the same rig.
+    // The reserve evicts its oldest rigs. Warm deferred summons first so the
+    // boss and the opening guards survive in the reserve until they enter.
     const frameBosses=new Set([...summons,...bosses]);
-    await this.view.prepareEncounters([...specs,...frameBosses],valid,frameBosses);
+    await this.view.prepareEncounters([...summons,...specs,...bosses],valid,frameBosses);
     if(!valid())return;
     const fixtures=await this.view.prepareFixtures(stage,valid);
     if(!valid()){

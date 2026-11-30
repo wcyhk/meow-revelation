@@ -7,10 +7,11 @@ import {twinSpec} from '../eclipse/lantern-route.mjs';
 let checked=0;
 for(const mode of Object.values(difficulties)){
   for(const stage of stages.map(stage=>modeStage(stage,mode))){
-    if(stage.boss)assert.equal(enemySpec(stage,'boss').rigBatches,stage.floor===75);
+    const twinFloor=[75,85,95].includes(stage.floor);
+    if(stage.boss)assert.equal(enemySpec(stage,'boss').rigBatches,twinFloor,'pack guardian on floor '+stage.floor);
     const twin=twinSpec(stage);
-    if(twin)assert.equal(!!twin.rigBatches,stage.floor===75);
-    if(stage.floor===75)assert.equal(!!twin,mode.id==='abyss');
+    assert.equal(!!twin,twinFloor&&(stage.floor!==75||mode.id==='abyss'));
+    if(twin)assert.equal(twin.rigBatches,true,'pack twin on floor '+stage.floor);
     for(const [index,kinds] of stage.waves.entries()){
       const omen=eliteOmen(stage,index,9,kinds.some(kind=>kind!=='boss'));
       const {opening,reserves}=waveBeats(kinds,omen,stage.floor>1);

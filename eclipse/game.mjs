@@ -1,11 +1,11 @@
 import './page-locale.mjs';
 import {format, language, t as textForLocale} from './locale.mjs';
 import {bossMoveNames,monsterBattle,monsterCatalogue,visitorFor} from './monster-bestiary.mjs?v=boss-foundry-1';
-import {bossDossier,bossDossiers,drillEncounter} from './boss-dossiers.mjs?v=twin-rig-1';
+import {bossDossier,bossDossiers,drillEncounter} from './boss-dossiers.mjs?v=twin-rig-2';
 import {practiceLoadout} from './catalogue.mjs?v=ascendant-1';
 import {WeaponViewer} from './weapon-viewer.mjs?v=twin-rig-1';
 import {damageHud,damageReport,PracticeDamage} from './practice-damage.mjs?v=dojo-1';
-import {Scenery} from './scenery.mjs?v=twin-rig-1';
+import {Scenery} from './scenery.mjs?v=twin-rig-2';
 import {OnlinePlayer} from './online-player.mjs';
 import {PlayerUI} from './player-ui.mjs';
 import {ActiveRunClock} from './challenge-records.mjs';
@@ -19,7 +19,7 @@ import {Input} from './input.mjs?v=desktop-controls-1';
 import {Soundtrack} from './soundtrack.mjs?v=opening-pace-1';
 import {arms} from './armory.mjs?v=emberlight-1';
 import {ending,storyPrimer} from './campaign.mjs?v=story-repair-1';
-import {enemySpec, patterns, stages} from './expedition.mjs?v=twin-rig-1';
+import {enemySpec, patterns, stages} from './expedition.mjs?v=twin-rig-2';
 import {blessingRankCap, blessings, buildStats, relicBlessingCast, relicBlessingHit, schoolProgress, schools} from './blessings.mjs?v=boss-borrow-1';
 import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=skill-finish-1';
 import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith} from './combat.mjs?v=forged-arsenal-1';
@@ -38,7 +38,7 @@ import {ultimateProgress, ultimateRank} from './ultimate-recipes.mjs?v=nightfall
 import {clearUltimates, launchUltimate, updateUltimates} from './ultimate-combat.mjs?v=afterglow-1';
 import {difficulties,eliteOmen,modeStage,waveBeats} from './nightfall.mjs?v=expedition-beats-1';
 import {giftCast,giftFinisher,giftHurt,giftKill,giftRoll,seals} from './relic-gifts.mjs?v=ledger-1';
-import {inExitThreshold,lanternRadius,roomBounds,routeLayout,twinSpec} from './lantern-route.mjs?v=twin-rig-1';
+import {inExitThreshold,isTwinFloor,lanternRadius,roomBounds,routeLayout,twinSpec} from './lantern-route.mjs?v=twin-rig-2';
 import {actorMotion} from './actor-kinetics.mjs?v=forgelight-4';
 import {Progression,floorGold,formatTime,milestones,moonlessLantern,moonlessTitle,training} from './progression.mjs?v=story-repair-1';
 import {branchPicker,recordsPanel,setFracture,trainingPanel} from './progression-ui.mjs?v=story-repair-1';
@@ -688,7 +688,7 @@ export class Game {
     const prepared=pending?.level===level&&pending.hero===this.hero&&pending.stage.difficulty===this.difficulty?pending:null;
     this.pendingDetour=null;
     // Late actors from the previous room must not evict the already-warmed twin wave.
-    this.clearActors({reuseRig:prepared?.stage.floor!==75});
+    this.clearActors({reuseRig:!isTwinFloor(prepared?.stage.floor)});
     this.clearThreats();
     this.rituals.length=0;
     this.level = level;
@@ -3209,7 +3209,7 @@ export class Game {
         this.heroVisual=null;
       }
     }
-    else if(this.practiceRun||this.stage?.guardian?.finalWarden||this.stage?.floor===75){
+    else if(this.practiceRun||this.stage?.guardian?.finalWarden||isTwinFloor(this.stage?.floor)){
       this.clearThreats();this.clearActors();this.view.setBossArena(null);this.bossArena=null;
     }
     this.view.clearEncounterReserve();

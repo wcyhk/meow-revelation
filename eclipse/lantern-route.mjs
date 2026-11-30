@@ -64,16 +64,20 @@ export function routeLayout(stage,seed) {
 }
 
 const twins={
-  75:{name:'青喪骨皇',effigy:'hound',frame:37,tint:0x9affb2,effect:'root',form:'萬根出殯',attacks:['roots','jaws','pounce','gravity'],rigBatches:true},
+  75:{name:'青喪骨皇',effigy:'hound',frame:37,tint:0x9affb2,effect:'root',form:'萬根出殯',attacks:['roots','jaws','pounce','gravity']},
   85:{name:'照屍孿影',effigy:'eyes',frame:38,tint:0xefb2ff,effect:'void',form:'百目翻相',attacks:['gravefan','blink','toll','jaws']},
   95:{name:'斷燈孿王',effigy:'coffin',frame:39,tint:0xffa87e,effect:'blood',form:'暗火開棺',attacks:['jaws','cleave','toll','sweep']},
 };
+
+export function isTwinFloor(floor) {
+  return Object.hasOwn(twins,floor);
+}
 
 export function twinSpec(stage) {
   const twin=twins[stage.floor];
   if(!twin||(stage.floor===75&&stage.difficulty?.id!=='abyss'))return null;
   const mode=stage.difficulty;
-  return {...twin,model:forestVariant(twin.frame,twin.name,twin.effigy,twin.tint),secondary:true,
+  return {...twin,model:forestVariant(twin.frame,twin.name,twin.effigy,twin.tint),secondary:true,rigBatches:true,
     hp:Math.round((490+stage.floor*5.2)*(mode?.hp??1)),height:3.20,speed:2.52*Math.sqrt(mode?.pace??1),
     reach:5.12,radius:2.18,time:1.15/Math.sqrt(mode?.pace??1),hurt:(16+stage.floor*.19)*(mode?.damage??1),mass:4.0,phases:[.45]};
 }

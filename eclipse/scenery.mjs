@@ -5,7 +5,8 @@ import {shapeAura} from './boss-aura.mjs?v=emberlight-1';
 import * as T from '../three.min.mjs';
 import {CombatFeedback,addHitSurface} from './combat-feedback.mjs?v=forged-arsenal-1';
 import {armLighting, arms, borrowForge, disposeForge, forge, recycleForge, shapeBow} from './armory.mjs?v=emberlight-1';
-import {stages,enemySpec} from './expedition.mjs?v=twin-rig-1';
+import {stages,enemySpec} from './expedition.mjs?v=twin-rig-2';
+import {isTwinFloor} from './lantern-route.mjs?v=twin-rig-2';
 import {battleTextures, disposeForm, nightmareForm, particleShapes} from './battle-effects.mjs?v=practice-1';
 import {ArenaArt} from './arena-art.mjs?v=forged-arsenal-1';
 import {AdditiveEffectBatch} from './effect-batch.mjs';
@@ -923,7 +924,7 @@ export class Scenery {
   }
 
   clearEncounterReserve(stage){
-    if(stage?.floor===75||stage?.guardian?.finalWarden)return;
+    if(isTwinFloor(stage?.floor)||stage?.guardian?.finalWarden)return;
     this.encounterReserve?.clear();
     this.encounterReserve=null;
   }

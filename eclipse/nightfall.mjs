@@ -1,3 +1,5 @@
+import {enemies} from './bestiary.mjs?v=nightfall-1';
+
 export const difficulties={
   vigil:{id:'vigil',name:'巡燈',mark:'◇',detail:'越深入，敵人同異變精英越多。',gold:1,hp:1,damage:1,pace:1,heal:1,depth:.0,eliteFrom:56,eliteEvery:4,reinforcements:0},
   blood:{id:'blood',name:'血月',mark:'♨',detail:'敵人更多、更耐打，出招更快，通關回血減少。',gold:2,hp:1.16,damage:1.17,pace:1.10,heal:.81,depth:.18,eliteFrom:12,eliteEvery:2,reinforcements:1},
@@ -36,4 +38,19 @@ export function eliteOmen(stage,wave,seed,hasGuards) {
   if ((stage.floor+wave)%mode.eliteEvery!==0) return null;
   const roll=(Math.imul(seed>>>0,31)+stage.floor*151+wave*37)>>>0;
   return afflictions[(roll^(roll>>>9))>>>0&3];
+}
+
+export function waveBeats(kinds,omen,stagger){
+  const entries=kinds.map((kind,slot)=>({kind,slot,omen:null}));
+  const guards=entries.filter(entry=>entry.kind!=='boss');
+  const leaders=entries.filter(entry=>entry.kind==='boss');
+  if(!stagger||guards.length<(leaders.length?1:4)){
+    if(omen&&guards.length)guards[0].omen=omen;
+    return {opening:entries,reserves:[]};
+  }
+  const elite=omen?guards.pop():null;
+  if(elite)elite.omen=omen;
+  guards.sort((a,b)=>Number(!!enemies[a.kind].ranged)-Number(!!enemies[b.kind].ranged));
+  const opening=leaders.length?[]:guards.splice(0,Math.min(3,Math.ceil(guards.length*.5)));
+  return {opening:[...leaders,...opening],reserves:elite?[...guards,elite]:guards};
 }

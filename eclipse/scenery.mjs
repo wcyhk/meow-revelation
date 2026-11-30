@@ -481,7 +481,7 @@ export class Scenery {
     this.renderer.setSize(this.width, this.height, false);
   }
 
-  async prepareEncounters(specs,valid=()=>true){
+  async prepareEncounters(specs,valid=()=>true,frameBosses=new Set()){
     const batches=new Map();
     for(const spec of specs){
       const entry=spec.bestiary??spec.model;
@@ -500,7 +500,7 @@ export class Scenery {
           if(!valid())return;
           const actor=this.createActor(spec.frame,spec.height);
           actors.push(actor);
-          this.prepareBoss(actor,spec);
+          this.prepareBoss(actor,spec,frameBosses.has(spec)||!!spec.relicWeapon);
           const rig=actor.bestiary;
           for(const part of [actor.art,actor.shade,actor.rim,rig.root,actor.relicCrest,actor.relicCrown])part?.removeFromParent();
           if(this.warmedRigs.has(rig))continue;

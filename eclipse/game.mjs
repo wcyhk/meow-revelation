@@ -5,7 +5,7 @@ import {bossDossier,bossDossiers,drillEncounter} from './boss-dossiers.mjs?v=bos
 import {practiceLoadout} from './catalogue.mjs?v=ascendant-1';
 import {WeaponViewer} from './weapon-viewer.mjs?v=clear-sight-1';
 import {damageHud,damageReport,PracticeDamage} from './practice-damage.mjs?v=dojo-1';
-import {Scenery} from './scenery.mjs?v=combat-pace-1';
+import {Scenery} from './scenery.mjs?v=expedition-beats-1';
 import {OnlinePlayer} from './online-player.mjs';
 import {PlayerUI} from './player-ui.mjs';
 import {ActiveRunClock} from './challenge-records.mjs';
@@ -23,9 +23,9 @@ import {enemySpec, patterns, stages} from './expedition.mjs?v=story-repair-1';
 import {blessingRankCap, blessings, buildStats, relicBlessingCast, relicBlessingHit, schoolProgress, schools} from './blessings.mjs?v=boss-borrow-1';
 import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=instant-boss-1';
 import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith} from './combat.mjs?v=instant-boss-1';
-import {RoomObjective,fieldNotes} from './objectives.mjs?v=instant-boss-1';
+import {RoomObjective,fieldNotes} from './objectives.mjs?v=expedition-beats-1';
 import {invokeSchool} from './schools.mjs?v=nightforge-1';
-import {BossArena} from './boss-arena.mjs?v=opening-pace-1';
+import {BossArena} from './boss-arena.mjs?v=expedition-beats-1';
 import {BossReversal,bossDamageScale} from './boss-reversal.mjs?v=opening-pace-1';
 import {drawBossEncounter} from './arena-draw.mjs?v=shifting-2';
 import {bossArenas} from './arena-layouts.mjs?v=bestiary-1';
@@ -35,7 +35,7 @@ import {linkResonances, linkTier, resonanceMarks, resonancePreview, resonanceTex
 import {fusionChoices, pickFusion} from './link-fusions.mjs?v=nightfall-1';
 import {ultimateProgress, ultimateRank} from './ultimate-recipes.mjs?v=nightfall-1';
 import {clearUltimates, launchUltimate, updateUltimates} from './ultimate-combat.mjs?v=afterglow-1';
-import {difficulties,eliteOmen,modeStage} from './nightfall.mjs?v=instant-boss-1';
+import {difficulties,eliteOmen,modeStage,waveBeats} from './nightfall.mjs?v=expedition-beats-1';
 import {giftCast,giftFinisher,giftHurt,giftKill,giftRoll,seals} from './relic-gifts.mjs?v=ledger-1';
 import {inExitThreshold,lanternRadius,roomBounds,routeLayout,twinSpec} from './lantern-route.mjs?v=giant-gates-1';
 import {actorMotion} from './actor-kinetics.mjs?v=forgelight-4';
@@ -62,6 +62,7 @@ import {dismissWardenReinforcements,isWardenSummoner,resolveWardenSummon,rewardW
 
 const $ = id => document.getElementById(id);
 const TAU = Math.PI * 2;
+const twinArrivalDelay=.42;
 const clamp = (x, low, high) => Math.max(low,Math.min(x,high));
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const blend = (speed,dt) => 1-Math.exp(-speed*dt);
@@ -665,6 +666,8 @@ export class Game {
 
   clearActors() {
     this.clearReversal();
+    this.waveArrival=null;
+    this.twinArrival=null;
     clearAwakenings(this);
     this.relicCompanions=[];
     this.branchCombat.activeMaw?.clearVisuals();
@@ -687,6 +690,7 @@ export class Game {
     this.level = level;
     this.wave = 0;
     this.clearDelay = 0;
+    this.counterCueAt=-Infinity;
     const pending=this.roomPreparation;
     const prepared=pending?.level===level&&pending.hero===this.hero&&pending.stage.difficulty===this.difficulty?pending:null;
     if(!prepared)this.cancelRoomPreparation();
@@ -758,7 +762,7 @@ export class Game {
     this.objective(this.mission?.plan.hint??(stage.boss?'迎戰 '+stage.guardian.name:patterns[stage.hazard]+' · 留意地面預警'));
     const arrival=this.mission?.plan.title??(stage.boss?stage.guardian.name:patterns[stage.hazard]);
     this.announce(format('《0》 · 第 《1》 關',stage.zone.name,stage.floor),stage.name,arrival,2.15);
-    this.startDelay=this.openingPace()&&!stage.boss?.42:.70;
+    this.startDelay=this.expeditionPace()&&!stage.boss?.42:.70;
     if(clue&&!this.journal.some(entry=>!entry.hiddenClue&&entry.chapter===stage.zone.name)){
       this.discover(clue);
     }
@@ -770,7 +774,11 @@ export class Game {
   }
 
   openingPace(){
-    return this.stage.floor<=10&&!this.practiceRun&&!this.duelMonster;
+    return this.stage.floor<=10&&this.expeditionPace();
+  }
+
+  expeditionPace(){
+    return !this.practiceRun&&!this.duelMonster;
   }
 
   announce(kicker,title,line,duration=2) {
@@ -934,19 +942,19 @@ export class Game {
   }
 
   startWave() {
-    const {waves,positions,guardian}=this.stage;
+    const {waves,guardian,floor}=this.stage;
     const units = shuffle(waves[this.wave]);
-    const eliteIndex=units.findIndex(kind=>kind!=='boss');
-    const omen=eliteOmen(this.stage,this.wave,this.arenaSeed,eliteIndex>=0);
+    const omen=eliteOmen(this.stage,this.wave,this.arenaSeed,units.some(kind=>kind!=='boss'));
+    const staged=this.expeditionPace()&&floor>1;
+    const {opening,reserves}=waveBeats(units,omen,staged);
     let head,elite;
-    const count = units.length;
-    for (let i=0;i<count;i++) {
-      const {x,z} = units[i]==='boss'?{x:0,z:-3.2}:positions[i];
-      const unit=this.spawn(units[i],x+random(-.46,.46),z+random(-.46,.46),i===eliteIndex?omen:null);
+    for(const entry of opening){
+      const unit=this.spawnWaveEntry(entry);
       if (unit.kind==='boss') head=unit;
       if(unit.omen)elite=unit;
     }
     const visitor=this.wave===waves.length-1?visitorFor(this.stage,this.routeSeed):null;
+    this.waveArrival=reserves.length?{entries:reserves,next:this.t+(head?1.25:1.05),announceElite:!head&&!visitor}:null;
     if(visitor){
       this.audio.danger=true;
       const unit=this.spawn('boss',-2.8,-4.0,null,monsterBattle(visitor,this.stage.floor,this.difficulty));
@@ -985,17 +993,46 @@ export class Game {
       this.ui['boss-hud'].hidden = false;
       const extra=twinSpec(this.stage);
       if(extra){
-        const echo=this.spawn('boss',this.escape.x*.65+(this.escape.x>0?3.45:-3.45),-4.95,null,extra);
-        echo.phaseGuard=1.30;echo.recover=2.35;echo.cool=2.65;
-        this.ui['boss-echo'].hidden=false;
-        this.ui['boss-echo-name'].textContent=textForLocale(extra.name);
-        this.view.bossCue(echo,'entrance');
+        if(staged)this.twinArrival={spec:extra,next:this.t+twinArrivalDelay};
+        else this.spawnTwin(extra);
         this.objective('擊敗兩名頭目 · 全數擊倒後出口會打開');
       }
       this.view.bossCue(head,'entrance');
       this.audio.boss(guardian.effect);
       this.announce('第 '+this.stage.floor+' 關 · '+(extra?'雙頭目':'頭目'),guardian.name,extra?'同行：'+extra.name:guardian.signature,2.35);
     }
+  }
+
+  spawnWaveEntry({kind,slot,omen}){
+    const {x,z}=kind==='boss'?{x:0,z:-3.2}:this.stage.positions[slot];
+    return this.spawn(kind,x+random(-.46,.46),z+random(-.46,.46),omen);
+  }
+
+  spawnTwin(spec,offset=0){
+    const side=this.escape.x>0?1:-1;
+    const echo=this.spawn('boss',this.escape.x*.65+side*3.45,-4.95,null,spec);
+    echo.phaseGuard=1.30-offset;echo.recover=2.35-offset;echo.cool=2.65-offset;
+    this.ui['boss-echo'].hidden=false;
+    this.ui['boss-echo-name'].textContent=textForLocale(spec.name);
+    this.view.bossCue(echo,'entrance');
+  }
+
+  advanceWaveArrival(){
+    const twin=this.twinArrival, wave=this.waveArrival;
+    if(!twin&&!wave)return;
+    if(this.enemies.some(unit=>unit.phaseChange))return;
+    if(twin){
+      if(this.t<twin.next)return;
+      this.twinArrival=null;
+      this.spawnTwin(twin.spec,twinArrivalDelay);
+      return;
+    }
+    if(!this.enemies.length)wave.next=Math.min(wave.next,this.t+.21);
+    if(this.t<wave.next)return;
+    const unit=this.spawnWaveEntry(wave.entries.shift());
+    if(unit.omen&&wave.announceElite)this.announce('夜祭異變',unit.spec.name,unit.omen.detail,1.45);
+    if(wave.entries.length)wave.next=this.t+.21;
+    else this.waveArrival=null;
   }
 
   briefBoss(){
@@ -1485,14 +1522,17 @@ export class Game {
     if (kind==='break') this.hitstop=Math.max(this.hitstop,.083);
   }
 
-  counterFeedback(unit,source,exposed){
-    if(this.stage.floor!==5||this.stage.guardian?.name!==unit.spec.name||!this.openingPace())return false;
+  counterFeedback(unit,source,exposed,weakness){
+    if(!this.expeditionPace()||unit.kind!=='boss')return false;
+    if(exposed)unit.counterStagger=this.t;
+    if(this.t-(this.counterCueAt??-Infinity)<.24)return true;
+    this.counterCueAt=this.t;
     this.hitstop=Math.max(this.hitstop,.09);
-    this.audio.counterBeat?.(source.kind==='mirror');
-    if(exposed){
-      unit.counterStagger=this.t;
-      this.announce('場地反制','頭目失衡','依家追擊！第三擊命中後按技能。',1.75);
-    }else this.announce('場地反制','反制成功','',.95);
+    this.audio.counterBeat?.(source.kind==='mirror'||weakness==='mirror');
+    if(!unit.phaseChange){
+      const prompt=this.stage.floor===5?'依家追擊！第三擊命中後按技能。':'趁頭目失衡追擊。';
+      this.announce('場地反制',exposed?'頭目失衡':'反制成功',exposed?prompt:'',exposed?1.75:.95);
+    }
     return true;
   }
 
@@ -1962,10 +2002,12 @@ export class Game {
       this.mission.tick(dt);
       return;
     }
+    this.advanceWaveArrival();
+    if(this.twinArrival||this.waveArrival)return;
     if (this.enemies.length) return;
     this.clearDelay+=dt;
     const anotherWave=this.wave<this.stage.waves.length;
-    const quick=this.openingPace();
+    const quick=this.expeditionPace();
     if (this.clearDelay<(quick?(anotherWave?.29:.23):(anotherWave?.55:.65))) return;
     this.clearDelay=0;
     this.clearThreats();
@@ -1997,7 +2039,7 @@ export class Game {
     this.view.setBossArena(null);
     this.ui.hud.dataset.mission='escape';
     const exit=this.escape;
-    const guided=this.openingPace();
+    const guided=this.expeditionPace();
     exit.ready=true;
     exit.opening=guided?.16:.24;
     exit.message=message;
@@ -2097,7 +2139,7 @@ export class Game {
       return {point,element};
     });
     this.exitPin=null;
-    if(this.exitOpen()&&this.openingPace()){
+    if(this.exitOpen()&&this.expeditionPace()){
       const pin=document.createElement('i');
       pin.className='exit-pin';
       pin.setAttribute('aria-hidden','true');
@@ -2600,7 +2642,8 @@ export class Game {
     const visitor=visitorFor(stage,this.routeSeed);
     if(visitor)bosses.push(monsterBattle(visitor,stage.floor,this.difficulty));
     const summons=bosses.some(spec=>spec.finalWarden)?wardenReinforcementSpecs(stage.difficulty):[];
-    await this.view.prepareEncounters([...specs,...bosses,...summons],valid);
+    const frameBosses=new Set([...bosses,...summons]);
+    await this.view.prepareEncounters([...specs,...frameBosses],valid,frameBosses);
     if(!valid())return;
     const fixtures=await this.view.prepareFixtures(stage,valid);
     if(!valid()){

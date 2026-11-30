@@ -74,7 +74,7 @@ export class BossCounters {
       boss.exposed=Math.max(boss.exposed,weakness.stun+.75);
       boss.cool=Math.max(boss.cool,weakness.stun+.35);
     }
-    if(!game.counterFeedback?.(boss,source,boss.hp>0&&arena.phase===phase&&!arena.locked))audio.play('heavy');
+    if(!game.counterFeedback?.(boss,source,boss.hp>0&&arena.phase===phase&&!arena.locked,weakness.type))audio.play('heavy');
     return true;
   }
 

@@ -135,7 +135,7 @@ export class RoomObjective {
       unit.raider=i===0||i===2||this.raid%3===1;
     }
     this.raid++;
-    this.nextRaid=interval;
+    this.nextRaid=interval*(this.raid%3===1?.86:this.raid%3===2?1.14:1);
   }
 
   hurtLantern(amount) {

@@ -11,6 +11,7 @@ export const catalogue = Object.freeze({
   "連按攻擊，第三擊命中後按技能接招。":["连按攻击，第三击命中后按技能接招。","Chain your attacks, then press Skill when the third hit connects.","攻撃を連続で出し、3撃目が当たったらスキルで追撃。"],
   "頭目失衡":["首领失衡","Boss staggered","ボスが体勢を崩した"],
   "依家追擊！第三擊命中後按技能。":["现在追击！第三击命中后按技能。","Strike now! Use Skill after your third hit connects.","今が追撃のチャンス！3撃目を当ててからスキル。"],
+  "趁頭目失衡追擊。":["趁首领失衡追击。","Follow up while the boss is staggered.","ボスが体勢を崩している間に追撃。"],
   "越深入，敵人同異變精英越多。":["越深入，敌人和异变精英越多。","Deeper floors bring larger enemy groups and more elites.","深い階ほど敵の集団が大きくなり、強化された敵も増えます。"],
   "敵人更多、更耐打，出招更快，通關回血減少。":["敌人更多、更耐打，出招更快，通关回血减少。","More enemies with higher health and faster attacks. Clearing a floor restores less health.","敵の数と体力が増え、攻撃が速くなります。階をクリアしたときの回復量が減ります。"],
   "敵群最大，攻擊更強，場地咒印更密。":["敌群最大，攻击更强，场地咒印更密。","The largest enemy groups, stronger attacks, and more frequent arena hazards.","敵の集団が最も大きく、攻撃が強力になり、地形の呪印も増えます。"],

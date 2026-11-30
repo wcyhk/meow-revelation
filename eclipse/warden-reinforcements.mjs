@@ -4,6 +4,7 @@ import {modeStage} from './nightfall.mjs?v=clock-1';
 
 export const wardenSummonPattern='wardenSummon';
 const bossSignatures=[[30,'cross'],[50,'prison'],[80,'spiral'],[90,'eclipse']];
+export const wardenReinforcementMove=index=>bossSignatures[index%bossSignatures.length][1];
 const summonInterval=8.5;
 const portalTint=0xc4a4fa;
 const rewardTint=0x9cf2dd;

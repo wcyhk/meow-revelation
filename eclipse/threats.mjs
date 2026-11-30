@@ -16,7 +16,7 @@ function direction(origin,target) {
   return length>.03 ? [(target.x-origin.x)/length,(target.z-origin.z)/length] : [0,1];
 }
 
-export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=null,phase=0,friendly=null}) {
+export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=null,phase=0,friendly=null,preview}) {
   const stage=game.stage;
   const tint=owner?.spec.tint??stage.zone.color;
   const effect=owner?.spec.effect??stage.zone.effect;
@@ -29,8 +29,9 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
   const bossPhase=boss?phase:undefined;
   const windup=owner?.attack;
   const active=windup?()=>!windup.interrupted&&owner.hp>0:undefined;
-  const warned=!friendly?.instant;
+  const warned=!preview&&!friendly?.instant;
   const zone=(kind,center,size,wait=delay,width=0,angle=0,residue=null)=>{
+    if(preview){preview({kind,...center,radius:size,width,angle,delay:wait});return;}
     const hazard={kind,...center,radius:size,width,angle,delay:wait,damage,owner,tint,pattern,effect,residue,source,aim,bossPhase,windup,friendly};
     game.hazards.push(hazard);
     if(warned){
@@ -43,6 +44,14 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
   const line=(center,length,width,angle,wait)=>zone('line',center,length,wait,width,angle);
   const circle=(center,size,wait)=>zone('circle',center,size,wait);
   const rays=(center,angles,speed,wait,returning=false)=>{
+    if(preview){
+      if(angles.length>1){
+        const spread=(angles.at(-1)-angles[0])/2;
+        preview({kind:'cone',...center,radius:Math.min(9,speed*1.45),width:Math.min(Math.PI,Math.max(.14,spread)),
+          angle:angles[0]+spread,delay:wait});
+      }
+      return;
+    }
     game.hazards.push({kind:'release',...center,angles,speed,delay:wait,damage,owner,tint,pattern,effect,returning,bossPhase,windup,friendly});
   };
   const around=(center,angle,length)=>({x:center.x+Math.cos(angle)*length,z:center.z+Math.sin(angle)*length});
@@ -52,6 +61,24 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
       break;
     case 'pounce': {
       const span=boss?8.6:5.1;
+      if(friendly?.instant){
+        const landing={...source};
+        const length=Math.min(span,Math.max(2.2,distance(source,aim)));
+        const steps=Math.ceil(length/.30);
+        for(let i=0;i<steps;i++){
+          const next=around(source,bearing,length*(i+1)/steps);
+          game.bound(next);
+          if(game.isBlocked(next,.38,landing))break;
+          Object.assign(landing,next);
+        }
+        const actual=distance(source,landing);
+        if(actual<.3)circle(source,1.12,delay);
+        else{
+          const center={x:(source.x+landing.x)/2,z:(source.z+landing.z)/2};
+          line(center,actual+.5,1.12,Math.atan2(landing.z-source.z,landing.x-source.x),delay);
+        }
+        return landing;
+      }
       line(around(source,bearing,span*.43),span,boss?1.12:.71,bearing,delay);
       break;
     }
@@ -104,10 +131,11 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
       break;
     case 'summon':
       circle(source,1.40,delay);
-      if (friendly||owner?.summons<2) game.hazards.push({kind:'summon',...source,delay,owner,tint,windup,friendly});
+      if (!preview&&(friendly||owner?.summons<2)) game.hazards.push({kind:'summon',...source,delay,owner,tint,windup,friendly});
       break;
     case wardenSummonPattern:
-      if(friendly){
+      if(preview)preview({kind:'circle',...aim,radius:1.3,delay});
+      else if(friendly){
         if(warned)game.view.warning('aura',aim.x,aim.z,1.3,delay,0,0,tint,active,undefined,friendlyWarningInk);
         game.hazards.push({kind:'summon',...aim,pattern,delay,owner,tint,windup,friendly});
       }else queueWardenSummon(game,owner,delay);
@@ -117,7 +145,7 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
       if(!friendly)break;
       const seals=[around(aim,bearing+Math.PI/2,2.9),around(aim,bearing-Math.PI/2,2.9)];
       for(const [index,seal] of seals.entries()){
-        game.view.sealFx(seal.x,seal.z,tint,1.15,delay+.65);
+        if(!preview)game.view.sealFx(seal.x,seal.z,tint,1.15,delay+.65);
         const slashBearing=Math.atan2(aim.z-seal.z,aim.x-seal.x)+(index?-.15:.15);
         line(around(seal,slashBearing,4.1),7.4,.85,slashBearing,delay+index*.27);
         if(pattern===moonPincerPreview)
@@ -151,7 +179,8 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
       if (boss) zone('circle',around(aim,stageBearing,3.38),2.20,delay+.44,0,0,'snare');
       break;
     case 'rally':
-      game.hazards.push({kind:'rally',...source,delay,owner,tint,effect,radius:boss?6.1:4.0,windup,friendly});
+      if(preview)preview({kind:'circle',...source,radius:boss?6.1:4.0,delay});
+      else game.hazards.push({kind:'rally',...source,delay,owner,tint,effect,radius:boss?6.1:4.0,windup,friendly});
       if(warned)game.view.warning('aura',source.x,source.z,boss?6.1:4.0,delay,0,0,tint,active,undefined,
         friendly?friendlyWarningInk:undefined);
       if (boss) circle(aim,1.55,delay+.35);

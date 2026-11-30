@@ -16,6 +16,11 @@ const attackVoices={
   reaper:{noise:1770,pitch:123,shape:'triangle'},bell:{noise:910,pitch:313,shape:'sine'},
   fangs:{noise:2680,pitch:240,shape:'triangle'},cannon:{noise:620,pitch:105,shape:'sawtooth'},
 };
+const skillVoices={
+  fire:[165,58,1250],ice:[790,386,3600],lightning:[515,147,4800],
+  wind:[376,116,2200],water:[254,87,1650],poison:[152,68,910],void:[190,49,1120],
+  stone:[124,34,770],gold:[620,174,2480],blood:[134,54,970],
+};
 
 export class Audio {
   constructor() {
@@ -405,6 +410,15 @@ export class Audio {
     this.note(mirror?350:135,mirror?98:40,now,.25,.25,'triangle',.006);
     this.note(82,35,now+.025,.29,.28,'sine',.007);
     this.update();
+  }
+
+  skillContact(element,linked){
+    if(!this.context||this.muted)return;
+    const [start,end,filter]=skillVoices[element]??skillVoices.gold;
+    const now=this.context.currentTime;
+    this.rasp(now,.085,linked?.145:.10,filter);
+    this.note(start,end,now,.165,.135,'triangle',.004);
+    if(linked)this.note(start*1.53,end*1.34,now+.025,.14,.08,'sine',.005);
   }
 
   update() {

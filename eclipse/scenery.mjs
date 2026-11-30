@@ -237,19 +237,22 @@ function warningMaterial() {
 function skillAimMaterial(round) {
   return new T.ShaderMaterial({
     transparent:true,depthWrite:false,
-    uniforms:{ink:{value:new T.Color()},circular:{value:round?1:0}},
+    uniforms:{ink:{value:new T.Color()},circular:{value:round?1:0},inner:{value:0},sector:{value:-1},opacity:{value:1}},
     vertexShader:`varying vec2 tex; void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`
       varying vec2 tex;
       uniform vec3 ink;
-      uniform float circular;
+      uniform float circular,inner,sector,opacity;
       void main(){
         vec2 p=2.*tex-1.;
         float edge,mark;
         if(circular>.5){
           float radius=length(p);
-          if(radius>=1.)discard;
+          float facing=p.x/max(.001,radius);
+          if(radius>=1.||radius<inner||facing<sector)discard;
           edge=smoothstep(.925,.978,radius)*(1.-smoothstep(.982,1.,radius));
+          if(inner>0.)edge=max(edge,1.-smoothstep(inner,inner+.041,radius));
+          if(sector>-.99)edge=max(edge,(1.-smoothstep(sector,sector+.045,facing))*smoothstep(.025,.18,radius));
           float crosshair=1.-smoothstep(.013,.039,min(abs(p.x),abs(p.y)));
           mark=crosshair*max(smoothstep(.68,.87,radius),1.-smoothstep(.10,.18,radius));
         }else{
@@ -259,7 +262,7 @@ function skillAimMaterial(round) {
           mark=(1.-smoothstep(.035,.09,chevron))*(1.-smoothstep(.44,.57,abs(p.y)));
         }
         vec3 border=mix(ink,vec3(.50,.92,.82),.56);
-        gl_FragColor=vec4(mix(ink,border,max(edge,mark)),.15 + edge*.66 + mark*.38);
+        gl_FragColor=vec4(mix(ink,border,max(edge,mark)),(.15 + edge*.66 + mark*.38)*opacity);
         #include <colorspace_fragment>
       }
     `,
@@ -353,7 +356,8 @@ export class Scenery {
     }
     this.skillAimLane=new T.Mesh(plane,skillAimMaterial(false));
     this.skillAimArea=new T.Mesh(plane,skillAimMaterial(true));
-    for(const mark of [this.skillAimLane,this.skillAimArea]){
+    this.awakeningAim=Array.from({length:5},()=>new T.Mesh(plane,skillAimMaterial(true)));
+    for(const mark of [this.skillAimLane,this.skillAimArea,...this.awakeningAim]){
       mark.rotation.x=-PI/2;
       mark.renderOrder=32;
       mark.visible=false;
@@ -1220,6 +1224,22 @@ export class Scenery {
       stamp.scale.set(area.radius*2,area.radius*2,1);
       stamp.material.uniforms.ink.value.setHex(tint);
     }
+    for(const [index,mark] of this.awakeningAim.entries()){
+      const hit=footprint?.areas?.[index];
+      mark.visible=!!hit;
+      if(!hit)continue;
+      const {kind,x,z,radius,width=0,angle=0,delay=0}=hit;
+      const line=kind==='line';
+      mark.position.set(x,.094+index*.001,z);
+      mark.rotation.z=-angle;
+      mark.scale.set(line?radius:radius*2,line?width*2:radius*2,1);
+      const uniforms=mark.material.uniforms;
+      uniforms.ink.value.setHex(tint);
+      uniforms.circular.value=line?0:1;
+      uniforms.inner.value=kind==='ring'?Math.max(0,1-width/radius):0;
+      uniforms.sector.value=kind==='cone'?Math.cos(width):-1;
+      uniforms.opacity.value=delay<=.05?.91:.46;
+    }
   }
 
   releaseSigil(hero) {
@@ -1686,11 +1706,26 @@ export class Scenery {
     hero.forgeFlareAt=this.time;
     const element=weapon.element??weaponElements[weapon.id]??weapon.effect;
     const angle=Math.atan2(dz,dx);
-    this.elementBurst(hero.x,.20,hero.z,weapon.tone,element,18,1.18);
+    this.elementBurst(hero.x+dx*.24,.34,hero.z+dz*.24,weapon.tone,element,12,1.0,angle);
     if(!weapon.awakening)this.spellAccent({x:hero.x,y:.15,z:hero.z},{action:weapon.spell?.action??baseCastLooks[weapon.id],element,
       tint:weapon.tone,radius:weapon.spell?.action==='minion'?1.64:2.06,angle,
       seed:weapon.sigil??spellIndex(weapon.id),power:.87});
     if(element==='water'||element==='fire')this.feedback.surge(element,hero,.64);
+  }
+
+  bossSkillRelease(unit,bearing){
+    const {effect,tint,height}=unit.spec;
+    const point={x:unit.x+Math.cos(bearing)*.38,y:Math.max(.35,height*.36),z:unit.z+Math.sin(bearing)*.38};
+    this.spellLighting.emit(point,{action:'weapon-release',element:effect,tint,radius:1.65,power:.78,sourceHeight:true});
+    this.elementBurst(point.x,point.y,point.z,tint,effect,this.mobile?5:8,.87,bearing);
+  }
+
+  skillContact(unit,weapon,linked,origin){
+    const element=weapon.element??weaponElements[weapon.id]??weapon.effect;
+    const angle=Math.atan2(unit.z-origin.z,unit.x-origin.x);
+    const point={x:unit.x,y:Math.max(.42,unit.spec.height*.42),z:unit.z};
+    this.spellLighting.emit(point,{action:'weapon-release',element,tint:weapon.tone,radius:linked?2.25:1.55,power:linked?.93:.76,sourceHeight:true});
+    this.elementBurst(point.x,point.y,point.z,weapon.tone,element,this.mobile?6:10,.92,angle);
   }
 
   effectMaterial(key,create) {

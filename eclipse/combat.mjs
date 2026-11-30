@@ -1,7 +1,7 @@
 import {comboMove} from './weapon-combos.mjs?v=weapon-audit-1';
 import {linkResonances} from './link-blessings.mjs?v=resonance-1';
-import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=instant-boss-1';
-import {awakeningFootprint} from './relic-awakenings.mjs?v=instant-boss-1';
+import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=skill-finish-1';
+import {awakeningFootprint} from './relic-awakenings.mjs?v=skill-finish-1';
 import {nativeRelicSignature} from './relic-signature-fx.mjs';
 import {companionSpawn} from './relic-companion-skills.mjs';
 
@@ -644,6 +644,7 @@ export function invokeLinkedArm(game,link,wind,fusion) {
     return d>.09?[(to.x-from.x)/d,(to.z-from.z)/d]:[link.dx,link.dz];
   };
   const [dx,dz]=toward(origin,focus());
+  view.castElements?.(h,arm,[dx,dz]);
   h.dx=dx; h.dz=dz;
   if (Math.abs(dx)>.12) h.face=Math.sign(dx);
   h.attackAge=0;
@@ -668,7 +669,7 @@ export function invokeLinkedArm(game,link,wind,fusion) {
     });
     return;
   }
-  nativeRelicSignature(view,arm,origin,focus(),Math.atan2(dz,dx),true);
+  release(()=>nativeRelicSignature(view,arm,origin,focus(),Math.atan2(dz,dx),true));
   switch (arm.id) {
     case 'tiger':
       h.rolling=h.rollDuration=.32;

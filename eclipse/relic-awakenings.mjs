@@ -2,11 +2,11 @@ import {awakeningFx} from './relic-awakening-fx.mjs';
 import {chaseSummon,clearSummonShot,focusSummon} from './summon-combat.mjs?v=boss-borrow-1';
 import {castMiracle,miracleFootprint} from './relic-miracles.mjs';
 import {blendPose,enemyPose} from './combat-motion.mjs?v=weapon-audit-1';
-import {telegraph} from './threats.mjs?v=instant-boss-1';
-import {hunterSignature} from './relic-hunt.mjs?v=instant-boss-1';
+import {telegraph} from './threats.mjs?v=skill-finish-1';
+import {hunterSignature} from './relic-hunt.mjs?v=skill-finish-1';
 import {moonSlashPattern} from './warden-moon-slash.mjs';
 import {moonPincerPreview} from './warden-moon-assist.mjs';
-import {wardenReinforcementSpecs,wardenSummonPattern} from './warden-reinforcements.mjs';
+import {wardenReinforcementMove,wardenReinforcementSpecs,wardenSummonPattern} from './warden-reinforcements.mjs?v=skill-finish-1';
 
 const TAU=Math.PI*2;
 const point=(o,a,d)=>({x:o.x+Math.cos(a)*d,z:o.z+Math.sin(a)*d});
@@ -86,8 +86,11 @@ export function updateAwakenings(game,dt){
     if(entry.until<=t){removeFigure(view,entry);game.awakenedFigures.splice(i,1);continue;}
     const {unit}=entry;
     entry.update?.(unit,dt);
+    const dash=unit.motion?.dash;
+    const trail=dash?Math.max(0,1-unit.motion.age/.16)**2:0;
     const pose={frame:entry.strikeUntil>t?2:entry.follow?1:unit.spec?.frame??0,
       face:unit.face,modelScale:entry.weapon?unit.bodyScale:1,tilt:0,squash:1,bob:.08+Math.sin((t-entry.start)*9)*.065,
+      offsetX:dash?dash.x*trail:0,offsetZ:dash?dash.z*trail:0,
       fade:Math.min(entry.fade,(entry.until-t)*5),
       aura:.68,rim:entry.tint??0xcdeec8,heading:Math.atan2(unit.dx,unit.dz),stepWeight:unit.move??(entry.follow?.68:0),
       phase:unit.bossPhase,dt};
@@ -123,6 +126,26 @@ export function syncAwakening(game){
   if(unit)syncEcho(unit,game.hero);
 }
 
+function aimedEchoTarget(origin,aim){
+  return gap(origin,aim.center)>.04?aim.center:{x:origin.x+aim.dx*.08,z:origin.z+aim.dz*.08};
+}
+
+export function awakeningMoveFootprint(game,aim){
+  const form=activeAwakening(game);
+  if(!form)return null;
+  const {deck}=form,unit=form.host??form.figure.unit;
+  const pattern=deck.moves[deck.index%deck.moves.length];
+  const origin=game.hero,target=aimedEchoTarget(origin,aim);
+  const areas=[];
+  const preview=area=>areas.push(area);
+  const friendly={instant:unit.kind==='boss',assist:wardenReinforcementMove(deck.pincers)};
+  if(pattern==='relic-signature'){
+    const heading=angle(origin,target);
+    hunterSignature(game,unit,unit.spec.relicWeapon,{dx:Math.cos(heading),dz:Math.sin(heading),windup:0},target,0,friendly,preview);
+  }else telegraph(game,pattern,origin,target,{delay:0,damage:0,radius:unit.spec.radius,owner:unit,phase:unit.bossPhase,friendly,preview});
+  return {areas:areas.sort((a,b)=>a.delay-b.delay)};
+}
+
 function startEchoAttack(game,unit,deck,target){
   const pattern=deck.moves[deck.index++%deck.moves.length];
   const a=angle(unit,target),dx=Math.cos(a),dz=Math.sin(a);
@@ -133,7 +156,7 @@ function startEchoAttack(game,unit,deck,target){
   if(!instant)unit.attack=attack;
   const friendly={
     credit:deck.credit,heal:deck.heal,instant,
-    assist:pattern===moonPincerPreview?wardenReinforcementSpecs(game.difficulty)[deck.pincers++%4].reinforcementMove:null,
+    assist:pattern===moonPincerPreview?wardenReinforcementMove(deck.pincers++):null,
     rally:hazard=>{
       const {hero}=game;
       if(gap(hero,hazard)>hazard.radius)return;
@@ -177,13 +200,19 @@ function releaseEchoAttack(game,unit,attack){
   const form=activeAwakening(game);
   const mover=(form?.host??form?.figure?.unit)===unit?game.hero:unit;
   if(landing){
-    game.view.bolt(height(unit,.72),height(landing,.61),unit.spec.tint,1.65);
+    const origin={x:unit.x,z:unit.z};
+    if(pattern==='blink')game.view.bolt(height(unit,.72),height(landing,.61),unit.spec.tint,1.65);
     Object.assign(mover,landing);
     Object.assign(unit,landing);
+    if(pattern==='pounce'&&gap(origin,landing)>.3){
+      unit.motion.dash={x:origin.x-landing.x,z:origin.z-landing.z};
+      game.view.motion?.enemyTrail(origin,unit);
+    }
   }else if(pattern==='pounce'){
     for(let i=0;i<5;i++)if(game.moveUnit(mover,dx*.35,dz*.35,.38)<.04)break;
     if(mover!==unit)syncEcho(unit,mover);
   }
+  if(unit.kind==='boss')game.view.bossSkillRelease?.(unit,Math.atan2(dz,dx));
 }
 
 function echoDeck(spec,damage,credit,heal=false,depth=0){
@@ -244,7 +273,7 @@ export function castAwakeningMove(game,input,aim){
   const bearing=Math.atan2(dz,dx);
   const foe=!aim&&nearest(game,unit,range+.7,new Set(game.enemies
     .filter(enemy=>Math.cos(angle(unit,enemy)-bearing)<=.82)));
-  const target=aim?.center??(foe?{x:foe.x,z:foe.z}:point(unit,bearing,Math.min(range,3.4)));
+  const target=aim?aimedEchoTarget(unit,aim):(foe?{x:foe.x,z:foe.z}:point(unit,bearing,Math.min(range,3.4)));
   hero.dx=dx;hero.dz=dz;hero.face=dx>=0?1:-1;
   deck.next=game.t+.44;
   startEchoAttack(game,unit,deck,target);

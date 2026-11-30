@@ -5,7 +5,7 @@ import {bossDossier,bossDossiers,drillEncounter} from './boss-dossiers.mjs?v=bos
 import {practiceLoadout} from './catalogue.mjs?v=ascendant-1';
 import {WeaponViewer} from './weapon-viewer.mjs?v=clear-sight-1';
 import {damageHud,damageReport,PracticeDamage} from './practice-damage.mjs?v=dojo-1';
-import {Scenery} from './scenery.mjs?v=expedition-beats-1';
+import {Scenery} from './scenery.mjs?v=skill-finish-1';
 import {OnlinePlayer} from './online-player.mjs';
 import {PlayerUI} from './player-ui.mjs';
 import {ActiveRunClock} from './challenge-records.mjs';
@@ -14,15 +14,15 @@ import {InterfaceMotion} from './interface-motion.mjs?v=lantern-ui-1';
 import {StoryDepth} from './story-depth.mjs?v=afterglow-1';
 import {titleFlare} from './title-flare.mjs?v=golden-veil-1';
 import {heroFrames} from './actor-art.mjs?v=ascendant-1';
-import {Audio} from './audio.mjs?v=opening-pace-1';
+import {Audio} from './audio.mjs?v=skill-finish-1';
 import {Input} from './input.mjs?v=desktop-controls-1';
 import {Soundtrack} from './soundtrack.mjs?v=opening-pace-1';
 import {arms} from './armory.mjs?v=emberlight-1';
 import {ending,storyPrimer} from './campaign.mjs?v=story-repair-1';
 import {enemySpec, patterns, stages} from './expedition.mjs?v=story-repair-1';
 import {blessingRankCap, blessings, buildStats, relicBlessingCast, relicBlessingHit, schoolProgress, schools} from './blessings.mjs?v=boss-borrow-1';
-import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=instant-boss-1';
-import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith} from './combat.mjs?v=instant-boss-1';
+import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=skill-finish-1';
+import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith} from './combat.mjs?v=skill-finish-1';
 import {RoomObjective,fieldNotes} from './objectives.mjs?v=expedition-beats-1';
 import {invokeSchool} from './schools.mjs?v=nightforge-1';
 import {BossArena} from './boss-arena.mjs?v=expedition-beats-1';
@@ -45,11 +45,11 @@ import {BranchCombat} from './branch-combat.mjs?v=story-repair-1';
 import {chapterInterlude,openingPayoff,storyDialogue} from './dialogue-scenes.mjs?v=journey-1';
 import {dialoguePanel} from './dialogue.mjs?v=story-repair-1';
 import {endingFor} from './endings.mjs?v=story-repair-1';
-import {RelicHunt,relicHunterSpec} from './relic-hunt.mjs?v=instant-boss-1';
-import {relicCounter,updateRelicCompanions} from './relic-cast.mjs?v=instant-boss-1';
+import {RelicHunt,relicHunterSpec} from './relic-hunt.mjs?v=skill-finish-1';
+import {relicCounter,updateRelicCompanions} from './relic-cast.mjs?v=skill-finish-1';
 import {blessingIcon,blessingLedger,bonusPercent,paintBlessingHud,weaponCatalogue,weaponPicker} from './relic-interface.mjs?v=boss-borrow-1';
 import {relicPower} from './relic-arsenal.mjs?v=weapon-audit-1';
-import {activeAwakening,castAwakeningMove,clearAwakenings,hunterFormReady,startBossForm,syncAwakening,updateAwakenings,updateTurnedEnemy} from './relic-awakenings.mjs?v=instant-boss-1';
+import {activeAwakening,awakeningMoveFootprint,castAwakeningMove,clearAwakenings,hunterFormReady,startBossForm,syncAwakening,updateAwakenings,updateTurnedEnemy} from './relic-awakenings.mjs?v=skill-finish-1';
 import {wardenStrikeLook} from './warden-ground.mjs';
 import {moonSlashDuration,moonSlashPattern,queueMoonSlash} from './warden-moon-slash.mjs';
 import {moonPincerPreview} from './warden-moon-assist.mjs';
@@ -716,6 +716,7 @@ export class Game {
     h.relicGiantUntil=0;
     h.lanternOut=0;
     h.wardenBoonStacks=h.wardenBoonUntil=0;
+    h.skillContact=null;
     h.snuffCooldown=0;
     h.x = stage.spawn.x; h.z = stage.spawn.z; h.vx = h.vz = 0;
     h.visualMotion=null;
@@ -1382,9 +1383,11 @@ export class Game {
       const landing=aim?.center??link?.contacts.at(-1)?.unit??this.skillAim().center;
       relicBlessingCast(this,{x:landing.x,z:landing.z},this.weapon);
     }
-    this.view.castElements(h,this.weapon,aim?[aim.dx,aim.dz]:this.aim(input,Math.max(h.reach+.8,h.spellRadius+.55)));
+    const direction=aim?[aim.dx,aim.dz]:this.aim(input,Math.max(h.reach+.8,h.spellRadius+.55));
+    if(!link||hunter)this.view.castElements(h,this.weapon,direction);
     h.spellCool = h.spellTime;
     h.link=null;
+    h.skillContact=hunter?null:{weapon:this.weapon,source:link?'link':'skill',until:this.t+4.6};
     if(hunter){
       const spec=relicHunterSpec(this.weapon,this.stage.floor,this.difficulty);
       startBossForm(this,{spec,phase:1},h.spellDamage,link?'link':'skill');
@@ -1395,7 +1398,10 @@ export class Game {
       const fusion=this.fusionForLink(link);
       const wind=profile.wind+(fusion?.ultimate?.065:0);
       const recovery=.22-linkResonances.wind.recovery[h.resonance.wind];
-      if (fusion?.ultimate) launchUltimate(this,link,wind,fusion);
+      if (fusion?.ultimate) {
+        this.view.castElements(h,this.weapon,[link.dx,link.dz]);
+        launchUltimate(this,link,wind,fusion);
+      }
       else invokeLinkedArm(this,link,wind,fusion);
       if (!h.rush) heroAction(h,'link',profile,{cycle:wind+recovery,hits:[{at:wind}]});
       h.atk=h.rush ? .26 : wind+recovery;
@@ -1536,6 +1542,14 @@ export class Game {
     return true;
   }
 
+  presentSkillContact(unit,origin,source){
+    const cue=this.hero.skillContact;
+    if(!cue||cue.source!==source||cue.until<=this.t)return;
+    this.hero.skillContact=null;
+    this.view.skillContact?.(unit,cue.weapon,source==='link',origin);
+    this.audio.skillContact?.(cue.weapon.element??cue.weapon.effect,source==='link');
+  }
+
   hit(unit,amount,origin,knock,tint=this.weapon.tone,weight,report,source) {
     const boon=source==='counter'?0:wardenBoon(this.hero,this.t);
     const damage=amount*(this.branchCombat.activeMaw?.damage??1)*(1+boon*.15);
@@ -1574,6 +1588,7 @@ export class Game {
       unit.stun=Math.max(unit.stun,unit.kind==='boss'?.033:kind==='break'?.31:.14);
     } else this.view.spark(unit.x,unit.spec.height*.48,unit.z,tint,4,.65,'flare');
     if(source==='skill'||source==='link')relicBlessingHit(this.hero,unit,before-Math.max(0,unit.hp));
+    if(this.hero.skillContact&&unit.hp<before)this.presentSkillContact(unit,origin,source);
     if (unit.raider && distance(this.hero,unit)<4.8) unit.lured=1.45;
     const len = Math.max(.05,distance(unit,origin));
     unit.kx += (unit.x-origin.x)/len*knock*4.4/unit.spec.mass;
@@ -2505,7 +2520,7 @@ export class Game {
     const form=activeAwakening(this);
     const aiming=drag&&this.state==='play'&&!this.discovery&&(form||this.hero.spellCool<=0);
     const aim=aiming?this.skillAim(drag):null;
-    this.view.previewAim(!aim?null:form?{area:{...aim.center,radius:(form.host??form.figure.unit).spec.radius}}
+    this.view.previewAim(!aim?null:form?awakeningMoveFootprint(this,aim)
       :skillFootprint(this,aim),form?(form.host??form.figure.unit).spec.tint:this.weapon.tone);
     this.view.render(dt,this.hero,paused,freezeWarnings&&this.state==='play',this.enemies);
     this.branchCombat.render(this);
@@ -3225,10 +3240,11 @@ function makeWeaponPractice(view,weapon,kind) {
       kx:0,kz:0,spec,visual:view.createActor(spec.frame,spec.height)});
   }
   practice.aim=()=>[1,0];
-  practice.hit=(target,power,source,force,tint,weight,report)=>{
+  practice.hit=(target,power,source,force,tint,weight,report,credit)=>{
     const response=weight==='heavy'?'heavy':'light';
     recoil(target,source,response);
     view.impact(target,source,response,tint);
+    practice.presentSkillContact(target,source,credit);
     report?.(target,response);
     return true;
   };

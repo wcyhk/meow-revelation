@@ -17,7 +17,7 @@ const vertexShader=`
   }`;
 
 const fragmentShader=`
-  uniform float progress,phase,shape,edgeWidth,grain,layerMotion;
+  uniform float progress,phase,shape,edgeWidth,grain,layerMotion,moonBeat;
   varying vec2 ground;
   const float tau=6.2831853;
   float band(float p,float center,float width){
@@ -73,7 +73,24 @@ const fragmentShader=`
       float ripples=band(across,.79+.06*sin(drift*7.),.051)*.64;
       float sparks=pow(dust,13.)*band(across,.57,.45)*.76;
       float light=clamp(rim+ripples+sparks+front*.16,0.,1.);
-      colour=mix(vec3(.087,.055,.18),vec3(.64,.52,1.),light);
+      vec3 crest=vec3(.64,.52,1.);
+      if(moonBeat>=0.&&moonBeat<.5){
+        // The first cut leaves one pale seam running down the lane.
+        float seam=band(abs(p.y),.055,.054)*(.66+.34*front);
+        light=max(light,seam*.89);
+        crest=mix(crest,vec3(.86,.82,1.),seam*.66);
+      }else if(moonBeat>=.5&&moonBeat<1.5){
+        // The second cut splits into two blue-violet edges at the other seal.
+        float twin=band(abs(p.y),.29+.045*cos(chart.x*8.),.063);
+        light=max(light,twin*.82);
+        crest=mix(crest,vec3(.61,.83,1.),twin*.68);
+      }else if(moonBeat>=1.5){
+        // The final crescent carries a warmer, serrated inner rim.
+        float teeth=band(r,.67+.076*cos(a*8.),.061)*(.63+.37*front);
+        light=max(light,teeth*.95);
+        crest=mix(crest,vec3(1.,.76,.90),teeth*.65);
+      }
+      colour=mix(vec3(.087,.055,.18),crest,light);
       alpha=.34+light*.59;
     }
     gl_FragColor=vec4(colour,alpha*edge*fade);
@@ -93,7 +110,7 @@ export class WardenGround {
 
   makeMesh(){
     const uniforms={progress:{value:0},phase:{value:0},shape:{value:0},edgeWidth:{value:0},
-      grain:{value:0},layerMotion:{value:1}};
+      grain:{value:0},layerMotion:{value:1},moonBeat:{value:-1}};
     const mesh=new T.Mesh(this.geometry,new T.ShaderMaterial({
       uniforms,vertexShader,fragmentShader,transparent:true,depthWrite:false,toneMapped:false,
     }));
@@ -119,6 +136,7 @@ export class WardenGround {
     uniforms.progress.value=0;
     uniforms.phase.value=phase;
     uniforms.shape.value=shape;
+    uniforms.moonBeat.value=hazard.moonSlash?.index??-1;
     uniforms.edgeWidth.value=kind==='cone'?width+.05:kind==='ring'?Math.max(0,radius-width-.12)/outer:0;
     uniforms.grain.value=(x*.517+z*.793)%tau;
     uniforms.layerMotion.value=subdued?0:1;

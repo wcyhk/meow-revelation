@@ -916,6 +916,7 @@ export class WeaponViewer {
       this.practice?.dispose();
       view.combatSpellFx.clear();
       view.modelReserve?.clear();
+      view.clearEchoReserve();
       for(const fx of view.effects)view.release(fx);
       view.clearEffectMaterials();
       view.motion.dispose();

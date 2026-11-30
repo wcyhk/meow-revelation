@@ -32,7 +32,7 @@ import {ornamentSpell,spellGeometry} from './spell-layers.mjs?v=emberlight-1';
 import {SpellLighting} from './spell-lighting.mjs?v=forgeburst-1';
 import {loadSculptMaterials} from './sculpt-material.mjs?v=sculpted-1';
 import {frameWardenShot,wardenShotMix} from './warden-transformation.mjs';
-import {WardenGround,wardenStrikeLook} from './warden-ground.mjs';
+import {WardenGround,wardenStrikeLook} from './warden-ground.mjs?v=warden-echo-1';
 import {wardenThreatPhase} from './threats.mjs?v=world-3d-1';
 import {AttackWarnings} from './attack-warnings.mjs';
 import {CombatSpellFx,fieldEffects,guardEffects} from './combat-spell-fx.mjs';
@@ -85,6 +85,14 @@ const weaponOffset = new T.Vector3();
 const handPoint = new T.Vector3();
 const previousGrip = new T.Quaternion();
 const plane = new T.PlaneGeometry(1, 1);
+const moonArrowSteps=[.72,1.28,1.84,2.40];
+const moonArrowGeometry=moonArrowSteps.map((_,index)=>{
+  const vertices=moonArrowSteps.slice(0,index+1).flatMap(distance=>[
+    distance-.32,0,.24,distance,0,0,distance-.14,0,0,
+    distance-.32,0,-.24,distance-.14,0,0,distance,0,0,
+  ]);
+  return new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+});
 const actorPlane = new T.PlaneGeometry(1,1,12,16);
 const relicShard=new T.OctahedronGeometry(1);
 const relicWallShape=new T.CylinderGeometry(.13,.68,1.72,5);
@@ -492,8 +500,7 @@ export class Scenery {
     for(const spec of specs){
       const entry=spec.bestiary??spec.model;
       if(!entry)continue;
-      this.modelReserve??=new ModelReserve(this.scene,mountBestiary,removeBestiary,this.mobile);
-      const key=this.modelReserve.key(entry,spec);
+      const key=(spec.reinforcement?'echo:':'room:')+this.bossModelReserve(spec).key(entry,spec);
       if(!batches.has(key))batches.set(key,[]);
       batches.get(key).push(spec);
     }
@@ -621,6 +628,7 @@ export class Scenery {
         if(specs.some(guard=>guard.finalWarden)){
           this.wardenGround??=new WardenGround(this.scene,this.mobile);
           this.wardenGround.warmup(group);
+          scratch.moonEscapeGuide({from:{x:0,z:0},angle:0,length:2.7},.5);
         }
         scratch.bossCue({x:0,z:0,spec},'phase');
         const mark={x:0,z:0,radius:3.1,width:.79,angle:.36,tint:spec.tint,effect:spec.effect};
@@ -647,6 +655,7 @@ export class Scenery {
   }
 
   setStage(stage,fixtures) {
+    if(!stage.guardian?.finalWarden)this.clearEchoReserve();
     this.stage = stage;
     this.bossFrame={zoom:1,x:0,y:0};
     this.feedback.clear();
@@ -895,11 +904,22 @@ export class Scenery {
     this.heroOutline=mark;
   }
 
+  bossModelReserve(spec){
+    // The four late summons have a separate lifetime from the opening wave.
+    const key=spec.reinforcement?'echoReserve':'modelReserve';
+    return this[key]??=new ModelReserve(this.scene,mountBestiary,removeBestiary,this.mobile);
+  }
+
+  clearEchoReserve(){
+    this.echoReserve?.clear();
+    this.echoReserve=null;
+  }
+
   prepareBoss(visual,spec,frameBoss=false) {
     const model=spec.bestiary??spec.model;
     if(model){
-      this.modelReserve??=new ModelReserve(this.scene,mountBestiary,removeBestiary,this.mobile);
-      visual.bestiary=this.modelReserve.take(model,spec.height,this.mobile,spec);
+      const reserve=visual.bestiaryReserve=this.bossModelReserve(spec);
+      visual.bestiary=reserve.take(model,spec.height,this.mobile,spec);
       const rig=visual.bestiary;
       if(!rig.hitFlash){
         rig.hitFlash={value:0};
@@ -1446,7 +1466,7 @@ export class Scenery {
   }
 
   removeActor(visual) {
-    const {art,shade,rim,form,effigy,relicCrest,relicCrown,bestiary}=visual;
+    const {art,shade,rim,form,effigy,relicCrest,relicCrown,bestiary,bestiaryReserve}=visual;
     this.feedback.forget(visual);
     this.scene.remove(art, shade, rim);
     if(this.heroOutline?.parent===art){
@@ -1463,7 +1483,10 @@ export class Scenery {
       relicCrest.material.dispose();
       relicCrown.material.dispose();
     }
-    if(bestiary)this.modelReserve.release(bestiary);
+    if(bestiary){
+      if(bestiaryReserve===this.modelReserve||bestiaryReserve===this.echoReserve)bestiaryReserve.release(bestiary);
+      else removeBestiary(this.scene,bestiary);
+    }
     if(effigy){
       this.scene.remove(effigy);
       for(const mesh of effigy.children)mesh.material.dispose();
@@ -2030,18 +2053,15 @@ export class Scenery {
   }
 
   moonEscapeGuide(route,duration,active,elapsed) {
-    const vertices=[];
-    for(const distance of [.72,1.28,1.84,2.40]){
-      if(distance>route.length)break;
-      vertices.push(distance-.32,0,.24,distance,0,0,distance-.14,0,0,
-        distance-.32,0,-.24,distance-.14,0,0,distance,0,0);
-    }
-    const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    const firstOutside=moonArrowSteps.findIndex(distance=>distance>route.length);
+    const count=firstOutside<0?moonArrowSteps.length:firstOutside;
+    const geometry=moonArrowGeometry[count-1];
+    if(!geometry)return;
     const materialKey='moon-escape-guide';
     const material=this.effectMaterial(materialKey,()=>new T.MeshBasicMaterial({color:0x9bf4cf,
       transparent:true,depthTest:false,depthWrite:false,toneMapped:false,side:T.DoubleSide,forceSinglePass:true}));
     const effect=this.addEffect(geometry,{...route.from,y:.070},0x9bf4cf,duration,
-      {owned:true,angle:-route.angle,opacity:.93,order:48,materialKey,material});
+      {angle:-route.angle,opacity:.93,order:48,materialKey,material});
     effect.mesh.name='月蝕合圍 · 閃避方向';
     effect.active=active;
     effect.elapsed=elapsed;

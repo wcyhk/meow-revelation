@@ -3,9 +3,9 @@ import {format, language, t as textForLocale} from './locale.mjs';
 import {bossMoveNames,monsterBattle,monsterCatalogue,visitorFor} from './monster-bestiary.mjs?v=boss-foundry-1';
 import {bossDossier,bossDossiers,drillEncounter} from './boss-dossiers.mjs?v=boss-foundry-1';
 import {practiceLoadout} from './catalogue.mjs?v=ascendant-1';
-import {WeaponViewer} from './weapon-viewer.mjs?v=clear-sight-1';
+import {WeaponViewer} from './weapon-viewer.mjs?v=warden-echo-1';
 import {damageHud,damageReport,PracticeDamage} from './practice-damage.mjs?v=dojo-1';
-import {Scenery} from './scenery.mjs?v=artisan-skills-1';
+import {Scenery} from './scenery.mjs?v=warden-echo-1';
 import {OnlinePlayer} from './online-player.mjs';
 import {PlayerUI} from './player-ui.mjs';
 import {ActiveRunClock} from './challenge-records.mjs';
@@ -2626,6 +2626,7 @@ export class Game {
     this.roomPreparation=null;
     if(pending?.fixtures)this.view.disposeFixtures(pending.fixtures);
     this.view.arenaArt.disposePreparation(pending?.encounter);
+    if(pending?.stage.guardian?.finalWarden&&!this.stage?.guardian?.finalWarden)this.view.clearEchoReserve();
   }
 
   prepareNextRoom(level=this.level+1){
@@ -3208,7 +3209,10 @@ export class Game {
         this.heroVisual=null;
       }
     }
-    else if(this.practiceRun){this.clearThreats();this.clearActors();this.view.setBossArena(null);this.bossArena=null;}
+    else if(this.practiceRun||this.stage?.guardian?.finalWarden){
+      this.clearThreats();this.clearActors();this.view.setBossArena(null);this.bossArena=null;
+    }
+    this.view.clearEchoReserve();
     this.practiceRun=null;
     this.testRun=false;
     this.storyRun=null;

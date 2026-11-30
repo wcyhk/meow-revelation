@@ -5,7 +5,7 @@ import {bossDossier,bossDossiers,drillEncounter} from './boss-dossiers.mjs?v=twi
 import {practiceLoadout} from './catalogue.mjs?v=ascendant-1';
 import {WeaponViewer} from './weapon-viewer.mjs?v=twin-rig-1';
 import {damageHud,damageReport,PracticeDamage} from './practice-damage.mjs?v=dojo-1';
-import {Scenery} from './scenery.mjs?v=execution-guards-1';
+import {Scenery} from './scenery.mjs?v=tribunal-fixtures-1';
 import {OnlinePlayer} from './online-player.mjs';
 import {PlayerUI} from './player-ui.mjs';
 import {ActiveRunClock} from './challenge-records.mjs';

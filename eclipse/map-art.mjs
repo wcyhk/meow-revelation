@@ -78,7 +78,19 @@ function floorShade(view,root,radius) {
   root.add(shade);
 }
 
-export function monument(view,prop,tone,{tall=false,stone=0x918178}={}) {
+function monumentFinish(view,tone,stone,tall) {
+  const tint=new T.Color(tone);
+  return {
+    rock:new T.MeshStandardMaterial({color:new T.Color(stone).lerp(tint,tall?.13:.19),
+      roughness:.92,map:view.battleTextures.stone,bumpMap:view.battleTextures.stone,bumpScale:.061}),
+    edge:new T.MeshStandardMaterial({color:tint.clone().lerp(new T.Color(0x9c8561),.78),
+      roughness:.52,metalness:.47}),
+    inset:new T.MeshStandardMaterial({color:0x332c30,roughness:.85}),
+    jewel:new T.MeshStandardMaterial({color:tint,emissive:tint,emissiveIntensity:.49,roughness:.30,metalness:.26}),
+  };
+}
+
+export function monument(view,prop,tone,{tall=false,stone=0x918178,finish}={}) {
   const root=new T.Group();
   root.position.set(prop.x,0,prop.z);
   root.rotation.y=prop.angle??(prop.x*.21+prop.z*.29);
@@ -86,13 +98,7 @@ export function monument(view,prop,tone,{tall=false,stone=0x918178}={}) {
   const style=prop.style??2;
   const h=tall?1.76:.80+style*.23;
   const sides=style===2?8:style===1?12:6;
-  const tint=new T.Color(tone);
-  const stoneTint=new T.Color(stone).lerp(tint,tall?.13:.19);
-  const rock=new T.MeshStandardMaterial({color:stoneTint,roughness:.92,map:view.battleTextures.stone,
-    bumpMap:view.battleTextures.stone,bumpScale:.061});
-  const edge=new T.MeshStandardMaterial({color:tint.clone().lerp(new T.Color(0x9c8561),.78),
-    roughness:.52,metalness:.47});
-  const inset=new T.MeshStandardMaterial({color:0x332c30,roughness:.85});
+  const {rock,edge,inset,jewel}=finish??monumentFinish(view,tone,stone,tall);
   const lit=new T.MeshBasicMaterial({color:tone,opacity:.83,...glow});
   const base=lathe([[0,.01],[r*.94,.01],[r,.055],[r,.14],[r*.92,.19],[r*.73,.23],
     [r*.70,.29],[r*.61,.32],[r*.58,.40],[r*.48,h-.15],[r*.54,h-.10],[r*.59,h-.025],[0,h]],sides);
@@ -121,11 +127,30 @@ export function monument(view,prop,tone,{tall=false,stone=0x918178}={}) {
   piece(root,combine(staves),edge);
   piece(root,combine(runes),lit);
   const tip=style===0?new T.IcosahedronGeometry(r*.25,0):new T.OctahedronGeometry(r*.22);
-  const gem=piece(root,tip,new T.MeshStandardMaterial({color:tint,emissive:tint,emissiveIntensity:.49,roughness:.30,metalness:.26}),0,h+.10,0);
+  const gem=piece(root,tip,jewel,0,h+.10,0);
   gem.scale.y=style===3?1.36:.80;
   gem.rotation.y=Math.PI/4;
   floorShade(view,root,r);
   return root;
+}
+
+export function mountStaticMonuments(view,parent,props,tone) {
+  if(!props.length)return;
+  const finish=monumentFinish(view,tone,0x918178,false);
+  const surfaces=new Map(Object.values(finish).map(material=>[material,[]]));
+  for(const prop of props){
+    const model=monument(view,prop,tone,{finish});
+    model.updateMatrixWorld(true);
+    // Keep translucent runes and contact shadows individually sorted.
+    for(const part of model.children.slice()){
+      const geometries=surfaces.get(part.material);
+      if(!geometries)continue;
+      geometries.push(part.geometry.applyMatrix4(part.matrixWorld));
+      part.removeFromParent();
+    }
+    parent.add(model);
+  }
+  for(const [material,geometries] of surfaces)piece(parent,combine(geometries),material);
 }
 
 export function lantern(view) {

@@ -12,7 +12,7 @@ import {ArenaArt} from './arena-art.mjs?v=forged-arsenal-1';
 import {AdditiveEffectBatch} from './effect-batch.mjs';
 import {arenaTerrain,bossArenas} from './arena-layouts.mjs?v=bestiary-1';
 import {bossWeaknesses} from './boss-weaknesses.mjs?v=counter-1';
-import {counterMirrorSurface,lantern,lightLantern,monument} from './map-art.mjs?v=forged-arsenal-1';
+import {counterMirrorSurface,lantern,lightLantern,monument,mountStaticMonuments} from './map-art.mjs?v=tribunal-fixtures-1';
 import {MotionArt} from './motion-art.mjs?v=forged-arsenal-1';
 import {mountEffigy,poseEffigy} from './nightfall-art.mjs?v=practice-1';
 import {LanternArt} from './lantern-art.mjs?v=clear-sight-1';
@@ -750,7 +750,8 @@ export class Scenery {
       parent.add(mesh);
       return mesh;
     };
-    for (const prop of stage.props) fixtures.add(monument(this,prop,tone));
+    if(stage.floor===95)mountStaticMonuments(this,fixtures,stage.props,tone);
+    else for(const prop of stage.props)fixtures.add(monument(this,prop,tone));
     const glyph=new T.Group();
     const radius=(stage.boss?3.75:1.8+stage.room*.10);
     glyph.position.set((stage.room%3-1)*.72,.016,stage.boss?-2.1:-2.65);

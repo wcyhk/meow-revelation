@@ -2707,7 +2707,7 @@ export class Game {
       preparation.encounter.phases=phases;
     }
     if(bosses.length)await this.view.prepareBossEntrances(bosses,stage,valid);
-    if(stage.floor===85&&valid()){
+    if(isTwinFloor(stage.floor)&&valid()){
       await this.warmPhaseHud(stage,bosses,preparation.encounter.layout.first,valid);
     }
   }

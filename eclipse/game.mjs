@@ -2383,12 +2383,13 @@ export class Game {
       :this.branchCombat.skills.has('medic')?(this.branchCombat.reviveReady?'✚ 急救可用':'✚ 急救已用')
       :this.branchCombat.skills.has('radar')?'◉ 雷達運作中':'';
     const boon=wardenBoon(h,this.t);
-    if(boon)support+=(support?' · ':'')+'殘影增傷 +'+boon*15+'% · '+Math.ceil(h.wardenBoonUntil-this.t)+'秒';
+    if(boon)support+=(support?' · ':'')+format('殘影增傷 +《0》% · 《1》 秒',boon*15,Math.ceil(h.wardenBoonUntil-this.t));
     const form=activeAwakening(this);
     const nextMove=form?.deck.moves[form.deck.index%form.deck.moves.length];
     const unit=form&&(form.host??form.figure.unit);
     const moveName=nextMove&&(unit.spec.moveLabels?.[nextMove]??bossMoveNames[nextMove]??patterns[nextMove]
-      ??(nextMove===moonSlashPattern?'月蝕連斬':nextMove===moonPincerPreview?'月蝕合圍':nextMove===wardenSummonPattern?'斷冠召影':'神器追討'));
+      ??(nextMove===moonSlashPattern?'月蝕連斬':nextMove===moonPincerPreview?'月蝕合圍':nextMove===wardenSummonPattern?'斷冠召影'
+        :nextMove==='relic-signature'?unit.spec.relicWeapon?.skill??'神器追討':nextMove));
     if(form)support=format('《0》 · 《1》 秒 · 下一招 《2》',textForLocale(unit.spec.name),
       Math.ceil(form.until-this.t),textForLocale(moveName??''));
     const badge=this.ui['field-support'];
@@ -2403,8 +2404,10 @@ export class Game {
       this.meter.setAttribute('aria-valuemax',h.maxHp);
       this.meter.setAttribute('aria-valuenow',hp);
     }
-    const boss=this.enemies.find(unit=>unit.kind==='boss'&&!unit.spec.secondary);
-    const echo=this.enemies.find(unit=>unit.kind==='boss'&&unit.spec.secondary&&!unit.summoner);
+    const arena=this.bossArena;
+    const independentBoss=unit=>unit.kind==='boss'&&unit.hp>0&&!unit.summoner;
+    const boss=arena?.boss?.hp>0?arena.boss:this.enemies.find(unit=>independentBoss(unit)&&!unit.spec.secondary);
+    const echo=this.enemies.find(unit=>unit!==boss&&independentBoss(unit));
     let summons=0,echoHp=0,echoMax=0;
     for(const unit of this.enemies)if(unit.summoner&&unit.hp>0){
       summons++;
@@ -2416,17 +2419,20 @@ export class Game {
     this.ui['boss-primary'].hidden=!boss;
     this.ui['boss-echo'].hidden=!echo&&!summons;
     if(echo||summons){
-      const name=summons?'殘影頭目 ×'+summons:echo.spec.name;
-      if(this.ui['boss-echo-name'].textContent!==textForLocale(name))this.ui['boss-echo-name'].textContent=textForLocale(name);
-      const ratio=summons?echoHp/echoMax:echo.hp/echo.spec.hp;
+      const name=echo?textForLocale(echo.spec.name):format('殘影頭目 ×《0》',summons);
+      if(this.ui['boss-echo-name'].textContent!==name)this.ui['boss-echo-name'].textContent=name;
+      const ratio=echo?echo.hp/echo.spec.hp:echoHp/echoMax;
       this.ui['boss-echo-fill'].style.transform='scaleX('+clamp(ratio,0,1)+')';
     }
     const kills=String(this.kills),clock=formatTime(this.elapsed),gold=String(this.runGold??0);
     if(this.ui['run-kills'].textContent!==textForLocale(kills))this.ui['run-kills'].textContent=textForLocale(kills);
     if(this.ui['run-time'].textContent!==textForLocale(clock))this.ui['run-time'].textContent=textForLocale(clock);
     if(this.ui['run-gold'].textContent!==textForLocale(gold))this.ui['run-gold'].textContent=textForLocale(gold);
-    if (boss) this.ui['boss-fill'].style.transform='scaleX('+clamp(boss.hp/boss.spec.hp,0,1)+')';
-    const arena=this.bossArena;
+    if (boss) {
+      const name=textForLocale(boss.spec.name);
+      if(this.ui['boss-name'].textContent!==name)this.ui['boss-name'].textContent=name;
+      this.ui['boss-fill'].style.transform='scaleX('+clamp(boss.hp/boss.spec.hp,0,1)+')';
+    }
     const arenaHint=this.ui['boss-arena-hint'];
     arenaHint.hidden=!boss||!arena?.phase||!!boss.phaseChange;
     arenaHint.classList.toggle('tactic',!!boss&&arena?.tactics.cueTime>0);
@@ -2472,7 +2478,8 @@ export class Game {
     const disabled=String(hideSpell||seconds>0);
     const countdown=this.ui['spell-cooldown'];
     const count=seconds?String(seconds):'';
-    const spellLabel=form?moveName:ready?'接技：'+name:this.weapon.skill+(seconds?'，冷卻 '+seconds+' 秒':'');
+    const spellLabel=form?moveName:ready?'接技：'+name
+      :seconds?format('《0》，冷卻 《1》 秒',this.weapon.skill,seconds):this.weapon.skill;
     if(spell.hidden!==hideSpell) spell.hidden=hideSpell;
     if(spell.getAttribute('aria-disabled')!==disabled) spell.setAttribute('aria-disabled',disabled);
     if(spell.getAttribute('aria-label')!==textForLocale(spellLabel)) spell.setAttribute('aria-label',textForLocale(spellLabel));
@@ -3148,16 +3155,17 @@ export class Game {
     const results=document.createElement('div');
     results.className='results';
     const record=this.progress.data.records[this.difficulty.id];
-    const best=record.cleared?'第 '+record.cleared+' 關':'—';
-    const lines=['擊倒 '+this.kills,'用時 '+formatTime(this.elapsed),'本次金幣 +'+this.runGold,'最高通過 '+best];
+    const best=record.cleared?format('第 《0》 關',record.cleared):'—';
+    const lines=[format('擊倒 《0》',this.kills),format('用時 《0》',formatTime(this.elapsed)),
+      format('本次金幣 +《0》',this.runGold),format('最高通過 《0》',best)];
     if (includeClues) {
       const hiddenClues=this.journal.filter(entry=>entry.hiddenClue).length;
-      lines.unshift(this.weapon.name);
-      lines.push('主線 '+(this.journal.length-hiddenClues)+'/10','隱藏 '+hiddenClues+'/10');
+      lines.unshift(textForLocale(this.weapon.name));
+      lines.push(format('主線線索 《0》/10',this.journal.length-hiddenClues),format('隱藏線索 《0》/10',hiddenClues));
     }
     for (const line of lines) {
       const item=document.createElement('span');
-      item.textContent=textForLocale(line);
+      item.textContent=line;
       results.append(item);
     }
     return results;
@@ -3178,7 +3186,7 @@ export class Game {
     const event=reason==='lantern'?'祭燈熄咗。':reason==='leave'?'呢段挑戰到此為止。':'呢一輪時間碎咗。';
     const scene={cast:['keeper'],intro:[{speaker:'keeper',
       text:'螢幕前嗰位，我見到你。'+event+'我只夠把守燈貓帶返入口。破印金幣、訓練同紀錄存喺圈外，下一輪可以再嚟。'}]};
-    this.openDialogue('GM 司刻',this.difficulty.name+' · 第 '+this.stage.floor+' 關',scene,
+    this.openDialogue('GM 司刻',format('《0》 · 第 《1》 關',this.difficulty.name,this.stage.floor),scene,
       '立即返回入口',()=>this.showCover(),this.runResults());
   }
 

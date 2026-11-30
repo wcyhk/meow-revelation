@@ -73,8 +73,6 @@ export class RelicHunt {
     boss.phaseGuard=.93;
     boss.recover=1.08;
     boss.cool=1.14;
-    game.ui['boss-name'].textContent=spec.name;
-    game.ui['boss-hud'].hidden=false;
     game.audio.danger=true;
     game.audio.boss(spec.effect);
     game.audio.relicRoar(weapon);

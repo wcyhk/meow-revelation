@@ -1,3 +1,5 @@
+import {format} from './locale.mjs';
+
 const relics=[
   [
     "一張分糧票",
@@ -150,6 +152,6 @@ export class RoomObjective {
 
   status() {
     const {maxLight}=this.plan;
-    return {text:'祭燈 '+Math.ceil(this.light)+' / '+maxLight+' · '+Math.ceil(this.remaining)+' 秒',fill:this.light/maxLight};
+    return {text:format('祭燈 《0》 / 《1》 · 《2》 秒',Math.ceil(this.light),maxLight,Math.ceil(this.remaining)),fill:this.light/maxLight};
   }
 }

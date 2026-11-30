@@ -58,6 +58,7 @@ export const catalogue = Object.freeze({
   "封蠟走廊":["封蜡走廊","Sealing Wax Corridor","封蝋の回廊"],
   "歸名王座":["归名王座","Throne of Returned Names","名還しの玉座"],
   "頭目鎖定機關 · 離開紅線":["首领已锁定机关 · 离开红线","Boss is targeting the device. Leave the red line.","ボスが仕掛けを狙っている。赤い予兆から離れよう。"],
+  "石柱已鎖定 · 向紅線兩側翻滾":["已锁定石柱 · 向红线任一侧翻滚","Pillar locked · Roll to either side of the red line","石柱をロック · 赤いラインの左右に回避"],
   "場地機關重新蓄力":["场地机关正在蓄力","Arena devices are recharging.","仕掛けを再充填中。"],
   "用石柱或銅鏡引頭目擊碎封印":["用石柱或铜镜引首领击碎封印","Use a pillar or mirror to turn the boss's attack against the seals.","石柱や銅鏡を使い、ボスの攻撃で封印を壊そう。"],
   "踏入光環，借石柱或銅鏡反制頭目":["踏入光环，借石柱或铜镜反制首领","Step into a glowing ring to bait the boss into a pillar or mirror.","光る輪に入り、石柱か銅鏡にボスの攻撃を誘導しよう。"],

@@ -5,6 +5,7 @@ const radius = reversalRadius;
 const impact = .35;
 const stone = 0xa3ffcf;
 const mirror = 0x84d9ff;
+const pillarLessonKey = 'meow-revelation.pillar-counter-learned';
 const gap = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const along = (start,dx,dz,length) => ({x:start.x+dx*length,z:start.z+dz*length});
 
@@ -49,6 +50,11 @@ export class BossReversal {
     this.game = game;
     this.sites = placements(game);
     this.readyAt = 0;
+    this.pillarLesson=game.stage.floor===5&&!game.testRun&&!game.practiceRun&&!game.duelMonster;
+    if(this.pillarLesson){
+      try{this.pillarLesson=globalThis.localStorage?.getItem(pillarLessonKey)!=='yes';}
+      catch{ /* Keep the lesson available when local storage is blocked. */ }
+    }
   }
 
   blocks(unit,margin,previous) {
@@ -57,6 +63,9 @@ export class BossReversal {
   }
 
   get cue() {
+    if(this.pillarLesson&&(this.windup??this.dash)?.attack.site.kind==='pillar'){
+      return '石柱已鎖定 · 向紅線兩側翻滾';
+    }
     if(this.windup||this.dash)return '頭目鎖定機關 · 離開紅線';
     if(this.game.t<this.readyAt)return '場地機關重新蓄力';
     const arena=this.game.bossArena;
@@ -143,7 +152,14 @@ export class BossReversal {
     dash.travel=next;
     if(next<contact)return;
     this.dash=null;
-    if(game.state==='play')this.impact(unit,site);
+    if(game.state==='play'){
+      if(this.pillarLesson&&!dash.hitHero){
+        this.pillarLesson=false;
+        try{globalThis.localStorage?.setItem(pillarLessonKey,'yes');}
+        catch{ /* Still close the lesson for this encounter. */ }
+      }
+      this.impact(unit,site);
+    }
   }
 
   impact(unit,site) {

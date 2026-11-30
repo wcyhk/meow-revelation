@@ -26,7 +26,7 @@ import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedAr
 import {RoomObjective,fieldNotes} from './objectives.mjs?v=expedition-beats-1';
 import {invokeSchool} from './schools.mjs?v=nightforge-1';
 import {BossArena} from './boss-arena.mjs?v=expedition-beats-1';
-import {BossReversal,bossDamageScale} from './boss-reversal.mjs?v=opening-pace-1';
+import {BossReversal,bossDamageScale} from './boss-reversal.mjs?v=pillar-lesson-1';
 import {drawBossEncounter} from './arena-draw.mjs?v=shifting-2';
 import {bossArenas} from './arena-layouts.mjs?v=bestiary-1';
 import {advanceReaction, blendPose, enemyPose, heroAction, heroPose, reactionPose, reactionTime, recoil} from './combat-motion.mjs?v=artisan-skills-1';
@@ -2675,7 +2675,9 @@ export class Game {
     const visitor=visitorFor(stage,this.routeSeed);
     if(visitor)bosses.push(monsterBattle(visitor,stage.floor,this.difficulty));
     const summons=bosses.some(spec=>spec.finalWarden)?wardenReinforcementSpecs(stage.difficulty):[];
-    const frameBosses=new Set([...bosses,...summons]);
+    // The reserve evicts its oldest rigs. Keep the active boss newer than its
+    // future reinforcements so the opening and transformation use the same rig.
+    const frameBosses=new Set([...summons,...bosses]);
     await this.view.prepareEncounters([...specs,...frameBosses],valid,frameBosses);
     if(!valid())return;
     const fixtures=await this.view.prepareFixtures(stage,valid);

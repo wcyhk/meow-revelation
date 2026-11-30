@@ -133,14 +133,19 @@ export function heroPose(hero) {
   const side=directionX(dx,dz,face);
   const turn=sweepMoves.has(name)||sweepMoves.has(release)?sweep*.19:sweep*.10;
   const draw=bowDraw[name]??0;
+  const isCast=action.kind==='cast'||action.kind==='link';
+  const load=isCast&&age<first?Math.sin(age/first*PI):0;
+  const rebound=isCast&&age>last?Math.sin(clamp((age-last)/(timing.cycle-last))*PI)*fade((age-last)/(timing.cycle-last)):0;
   return {
     face,
     bend:weight*side*.25+turn*.28,
     offsetX:dx*weight*.34,offsetZ:dz*weight*.34,
-    tilt:-side*weight*.30+turn,
-    squash:1+Math.min(0,weight)*.13+Math.max(0,raise)*.09,
+    tilt:-side*weight*.30+turn+side*load*.075,
+    squash:1+Math.min(0,weight)*.13+Math.max(0,raise)*.09-load*.065,
     stretch:1+Math.max(0,weight)*.13,
     bob:Math.max(0,raise)*.21+Math.max(0,weight)*.054,
+    lag:side*(rebound*.14-load*.058),
+    compression:load*.031,
     grip:{dx,dz,reach,raise,sweep,pitch,roll,pointed:pointed.has(age<first?name:release),projectile:action.projectile,
       contact:timing.hits.some(hit=>Math.abs(age-hit.at)<.042),
       draw:age<first?draw*ease(age/Math.max(.001,backswing)):0,

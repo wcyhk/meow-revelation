@@ -1,5 +1,5 @@
 import * as T from '../three.min.mjs';
-import {floorRing, lightLantern, monument, piece as mesh, ritualFixture} from './map-art.mjs?v=forge-1';
+import {floorRing, lightLantern, monument, piece as mesh, ritualFixture} from './map-art.mjs?v=forged-arsenal-1';
 import {reversalRadius} from './boss-reversal.mjs';
 
 const PI=Math.PI;

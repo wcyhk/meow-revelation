@@ -66,6 +66,7 @@ function normalizeSpellIndicatorOptions(spec, options = {}) {
 			fillMode: options.fillMode === "center-out" ? "center-out" : "forward"
 		} : {},
 		detail: finite(options.detail, 1, .25, 2),
+		innerRadius: finite(options.innerRadius, 0, 0, 1),
 		angleDeg: spec.indicatorShape !== "sector" ? 360 : finite(options.angleDeg, 90, 5, 360),
 		warningDuration: finite(options.warningDuration, 2, .1, 30),
 		progressMode: options.progressMode === "manual" ? "manual" : "auto",
@@ -84,6 +85,7 @@ function createSpellIndicatorEffect(THREE, spec, options = {}) {
 		uTime: { value: 0 },
 		uProgress: { value: 0 },
 		uHalfAngle: { value: Math.PI },
+		uInnerRadius: { value: 0 },
 		uDetail: { value: 1 },
 		uOpacity: { value: 1 },
 		uFlash: { value: 0 },
@@ -105,7 +107,7 @@ function createSpellIndicatorEffect(THREE, spec, options = {}) {
 		vertexShader: `varying vec2 vPoint;
       void main(){vPoint=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
 		fragmentShader: `
-      uniform float uTime,uProgress,uHalfAngle,uDetail,uOpacity,uFlash;
+      uniform float uTime,uProgress,uHalfAngle,uInnerRadius,uDetail,uOpacity,uFlash;
       uniform vec3 uColor,uEdgeColor;
       uniform vec2 uRectangleSize;
       uniform float uCenterOut;
@@ -134,24 +136,29 @@ function createSpellIndicatorEffect(THREE, spec, options = {}) {
         float aa=max(length(fwidth(p))*.65,.00015);
         float angle=atan(p.y,abs(p.x)+abs(p.y)<.000001?.000001:p.x);
         float boundary=1.0-radius;
+        if(uInnerRadius>0.0)boundary=min(boundary,radius-uInnerRadius);
         if(uHalfAngle<PI-.00001){
           vec2 ray=vec2(cos(uHalfAngle),sin(uHalfAngle));
           float side=min(rayDistance(p,ray),rayDistance(p,vec2(ray.x,-ray.y)));
           boundary=min(boundary,abs(angle)<=uHalfAngle?side:-side);
         }
-        float filled=(1.0-smoothstep(uProgress-aa,uProgress+aa,radius))*step(.000001,uProgress);
-        float front=(1.0-smoothstep(.006,.020+aa,abs(radius-uProgress)))*step(.000001,uProgress)*(1.0-step(.99999,uProgress));
+        float threshold=mix(uInnerRadius,1.0,uProgress);
+        float filled=(1.0-smoothstep(threshold-aa,threshold+aa,radius))*step(.000001,uProgress);
+        float front=(1.0-smoothstep(.006,.020+aa,abs(radius-threshold)))*step(.000001,uProgress)*(1.0-step(.99999,uProgress));
         // Sparse moving bands live inside the shape. They never displace a border.
         float wave=pow(.5+.5*sin(radius*28.0-angle*2.0-uTime*2.6),8.0);
         #endif
         float coverage=smoothstep(-aa,aa,boundary);
         float edge=1.0-smoothstep(.007,.014+aa,boundary);
-        float halo=1.0-smoothstep(.014,.075,boundary);
+        float halo=1.0-smoothstep(.014,.075+aa,boundary);
+        float seam=smoothstep(.018,.027,boundary)*(1.0-smoothstep(.039,.061+aa,boundary));
+        float closing=smoothstep(.66,.97,uProgress);
         float flow=wave*(.35+.65*filled)*(.018*uDetail);
-        float alpha=(.115+.19*filled+.12*halo+flow+.20*front+.54*edge)*coverage*uOpacity;
+        float alpha=(.105+.17*filled+.12*halo+flow+.22*front+(.57+.12*closing)*edge+.16*seam)*coverage*uOpacity;
         vec3 color=uColor*(.65+.20*filled);
         color=mix(color,uEdgeColor,clamp(.30*halo+.75*edge+.44*front,0.0,1.0));
-        color=mix(color,vec3(.055,.018,.023),.22*(1.0-edge)*halo);
+        color=mix(color,vec3(.026,.013,.019),seam*.77);
+        color=mix(color,mix(uEdgeColor,vec3(1.,.94,.83),.53),closing*(.47*edge+.40*front));
         color=mix(color,mix(uEdgeColor,vec3(1.0),.35),uFlash*edge);
         alpha=min(1.0,alpha+uFlash*edge*.18*coverage*uOpacity);
         if(alpha<.001)discard;
@@ -171,6 +178,7 @@ function createSpellIndicatorEffect(THREE, spec, options = {}) {
 			uniforms.uCenterOut.value = settings.fillMode === "center-out" ? 1 : 0;
 		} else mesh.scale.set(settings.size, 1, settings.size);
 		uniforms.uHalfAngle.value = settings.angleDeg * Math.PI / 360;
+		uniforms.uInnerRadius.value = settings.innerRadius;
 		uniforms.uDetail.value = settings.detail;
 		uniforms.uColor.value.set(settings.color);
 		const hsl = {};

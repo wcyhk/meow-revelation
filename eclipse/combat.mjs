@@ -1,9 +1,9 @@
 import {comboMove} from './weapon-combos.mjs?v=weapon-audit-1';
 import {linkResonances} from './link-blessings.mjs?v=resonance-1';
-import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=relic-sculpt-1';
-import {awakeningFootprint} from './relic-awakenings.mjs?v=relic-sculpt-1';
-import {nativeRelicSignature} from './relic-signature-fx.mjs?v=relic-sculpt-1';
-import {companionSpawn} from './relic-companion-skills.mjs?v=relic-sculpt-1';
+import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=forged-arsenal-1';
+import {awakeningFootprint} from './relic-awakenings.mjs?v=forged-arsenal-1';
+import {dragonRelicSeal,flameRelicDescent,nativeRelicSignature} from './relic-signature-fx.mjs?v=forged-arsenal-1';
+import {companionSpawn} from './relic-companion-skills.mjs?v=forged-arsenal-1';
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const hitMargin=(unit,boss,other=0)=>unit.kind==='boss'?boss*(unit.bodyScale??1):other;
@@ -365,6 +365,7 @@ export function invokeArm(game,input,aim=null) {
           const focus=closest(enemies.filter(foe=>!struck.has(foe)),landing,range*.68)
             || closest(enemies,landing,range*.68) || landing;
           struck.add(focus);
+          dragonRelicSeal(view,arm,focus,pulse);
           view.bolt(point(focus,7.0),point(focus,.28),arm.tone,2.45);
           view.shock(focus.x,focus.z,arm.tone,range*.31,.84);
           view.sealFx(focus.x,focus.z,arm.tone,range*.28,.56);
@@ -420,8 +421,10 @@ export function invokeArm(game,input,aim=null) {
       for (let pulse=0;pulse<3;pulse++) {
         const angle=pulse*Math.PI*2/3;
         const point={x:center.x+Math.cos(angle)*.8,z:center.z+Math.sin(angle)*.8};
-        view.motion.bladefall(point.x,point.z,arm.tone,.12+pulse*.24,pulse);
-        game.schedule(.12+pulse*.24,()=>{
+        const fallTime=.12+pulse*.24;
+        view.motion.bladefall(point.x,point.z,arm.tone,fallTime,pulse);
+        flameRelicDescent(view,arm,point,fallTime,pulse);
+        game.schedule(fallTime,()=>{
           view.threatImpact({...point,kind:'circle',radius:2.52,tint:arm.tone,effect:'fire',pattern:'burst'});
           for (const enemy of active(game)) if (distance(enemy,point)<2.52+hitMargin(enemy,.17,.17)) strike(enemy,power,point,.87);
         });
@@ -685,6 +688,7 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
     case 'dragon':
       for (let pulse=0;pulse<3;pulse++) release(()=>{
         const center=focus();
+        dragonRelicSeal(view,arm,center,pulse);
         view.bolt(point(center,7),point(center,.28),tone,2.42);
         view.shock(center.x,center.z,tone,1.93,.82);
         area(center,1.95,foe=>hit(foe,foe===primary.unit?1.12:.64,center,.69));
@@ -771,6 +775,7 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
       fires.forEach((center,index)=>release(()=>{
         const radius=index===0?2.79:2.27;
         view.motion.bladefall(center.x,center.z,tone,.06,index);
+        flameRelicDescent(view,arm,center,.06,index);
         impact(center,radius,'fire','burst');
         if (index===0&&fusion?.id==='emberbolt') connect?.(center.unit,center);
         area(center,radius,foe=>{

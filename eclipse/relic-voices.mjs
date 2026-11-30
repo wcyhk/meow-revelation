@@ -1,4 +1,4 @@
-import {relicPerformances} from './relic-performances.mjs?v=relic-sculpt-1';
+import {relicPerformances} from './relic-performances.mjs?v=forged-arsenal-1';
 
 // Voice notes are [oscillator, start ratio, end ratio, beat, duration, gain, attack].
 // The attack and the contact are separate cues, so a whiff still reads as a cast.
@@ -27,6 +27,12 @@ const timbres={
   paperShot:{open:[['sine',3.84,2.67,0,.092,.062,.023],['triangle',2.31,1.03,.69,.103,.104,.003]],hit:[['square',1.67,.43,0,.042,.085,.002],['triangle',1.29,.35,.11,.14,.15,.004]],noise:[4180,.13,.105,2430,.085,.148]},
   lockBell:{open:[['triangle',2.59,1.64,0,.114,.096,.004],['sine',.72,.70,.41,.39,.19,.005]],hit:[['triangle',1.2,.55,0,.26,.205,.003],['sine',2.83,2.77,.26,.27,.111,.004]],noise:[1900,.095,.085,510,.12,.144]},
   siphon:{open:[['sine',2.1,.72,0,.32,.149,.032],['triangle',.57,1.13,.60,.37,.114,.10]],hit:[['sawtooth',1.18,.51,0,.24,.092,.025],['sine',1.03,.34,.34,.30,.165,.018]],noise:[480,.231,.11,630,.193,.126]},
+  arcBow:{open:[['sine',.44,1.03,0,.12,.089,.037],['square',1.97,.62,.83,.047,.047,.002],['triangle',2.72,.31,1.12,.13,.116,.003]],hit:[['triangle',1.13,.38,0,.17,.17,.004],['square',2.98,.74,.62,.069,.048,.002]],noise:[2550,.098,.083,4130,.076,.103]},
+  shear:{open:[['triangle',1.31,.61,0,.19,.086,.030],['sine',2.12,2.03,.62,.26,.075,.016]],hit:[['triangle',2.54,.72,0,.10,.115,.003],['sine',3.04,2.69,.45,.143,.076,.019]],noise:[1330,.21,.12,2090,.111,.10]},
+  coldStrings:{open:[['sine',1,1,0,.33,.128,.004],['triangle',1.335,1.331,1.06,.24,.10,.004],['sine',1.79,1.77,2.1,.27,.09,.006]],hit:[['sine',2.68,2.64,0,.16,.12,.002],['triangle',1.34,1.29,.81,.26,.107,.005]],noise:[5600,.036,.046,3950,.048,.086]},
+  relaySpark:{open:[['sawtooth',.52,1.61,0,.098,.081,.008],['square',1.83,1.17,.84,.049,.067,.002],['square',2.37,1.52,1.65,.072,.051,.003]],hit:[['triangle',.93,.44,0,.14,.136,.007],['square',1.95,.71,.51,.041,.060,.002]],noise:[3100,.082,.071,4780,.041,.081]},
+  palimpsest:{open:[['triangle',.7,1.28,0,.24,.126,.050],['sine',2.84,1.89,.96,.31,.091,.014]],hit:[['sine',.99,.56,0,.32,.128,.013],['triangle',2.79,.88,1.15,.13,.077,.004]],noise:[3310,.20,.068,1920,.128,.116]},
+  crownDrone:{open:[['sine',.67,1.02,0,.46,.178,.049],['triangle',1.29,1.63,.43,.34,.109,.062],['sawtooth',3.11,2.89,1.08,.21,.047,.044]],hit:[['triangle',1.95,.51,0,.29,.17,.007],['sine',.61,.36,.39,.29,.104,.012]],noise:[450,.28,.118,720,.19,.13]},
 };
 
 export function playRelicVoice(audio,id,stage,linked=false){

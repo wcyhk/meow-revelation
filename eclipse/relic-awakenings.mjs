@@ -1,7 +1,7 @@
-import {awakeningFx} from './relic-awakening-fx.mjs?v=relic-sculpt-1';
+import {awakeningFx} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
 import {chaseSummon,clearSummonShot,focusSummon} from './summon-combat.mjs?v=boss-borrow-1';
-import {castMiracle,miracleFootprint} from './relic-miracles.mjs?v=relic-sculpt-1';
-import {blendPose,enemyPose} from './combat-motion.mjs?v=weapon-audit-1';
+import {castMiracle,miracleFootprint} from './relic-miracles.mjs?v=forged-arsenal-1';
+import {blendPose,enemyPose} from './combat-motion.mjs?v=forged-arsenal-1';
 import {telegraph} from './threats.mjs?v=skill-finish-1';
 import {hunterSignature} from './relic-hunt.mjs?v=skill-finish-1';
 import {moonSlashPattern} from './warden-moon-slash.mjs';
@@ -219,14 +219,14 @@ function echoDeck(spec,damage,credit,heal=false,depth=0){
   return {moves:bossEchoMoves(spec),index:0,damage,credit,heal,depth,summons:0,pincers:0,next:0};
 }
 
-function summonEcho(game,{spec,phase},point,damage,credit,{boss=true,depth=0,life=9}={}){
+function summonEcho(game,{spec,phase},point,damage,credit,{boss=true,depth=0,life=9,relic}={}){
   const spawn={x:point.x,z:point.z};
   game.bound(spawn);
   const entry=figure(game,game.isBlocked(spawn,.38)?game.hero:spawn,life,{spec,phase,scale:2,boss});
   const deck=echoDeck(spec,damage,credit,false,depth),tracker={};
   entry.echo=true;
   entry.tint=spec.tint;
-  awakeningFx(game.view,'crown',spawn,spec.tint,{size:2.16,y:.32,life:1,lift:2});
+  awakeningFx(game.view,'crown',spawn,spec.tint,{size:2.16,y:.32,life:1,lift:2},relic);
   deck.next=game.t+(boss?0:.22);
   entry.update=(unit,dt)=>{
     stepEchoAttack(game,unit,dt);
@@ -257,7 +257,7 @@ export function startBossForm(game,{spec,phase=0},damage,credit='skill',heal=fal
     stepEchoAttack(game,unit,dt);
     if(game.state==='preview'&&game.t>=deck.next)castAwakeningMove(game,{x:1,z:0});
   };
-  awakeningFx(view,'crown',hero,spec.tint,{size:1.62,y:2.5,lift:1.4,life:.67,spin:3});
+  awakeningFx(view,'crown',hero,spec.tint,{size:1.62,y:2.5,lift:1.4,life:.67,spin:3},heal?game.weapon?.id:undefined);
   if(game.state!=='preview')game.announce?.('頭目化',spec.name,'用攻擊或技能掣輪流出招。',1.65);
 }
 
@@ -338,6 +338,7 @@ export function castAwakening(game,context){
 
   switch(kind){
     case 'clones': {
+      fx('shadowWing',hero,{y:1.1,size:1.4,life:.60,angle:-bearing,lift:.74,growth:.37});
       for(const side of [-1,1]){
         const ghost=figure(game,ahead(hero,bearing+side*1.92,1.9),5,{weapon,scale:2,fade:.63});
         ghost.follow=true;ghost.tint=tint;
@@ -424,6 +425,7 @@ export function castAwakening(game,context){
       for(let i=0;i<4;i++)schedule(.04+i*.115,()=>{
         const a=bearing+i*Math.PI/2;
         view.slash(hero.x,hero.z,Math.cos(a),Math.sin(a),tint,4,true,i%2?1:-1,1.03);
+        if(i===0)fx('reapingEdge',hero,{y:.52,size:2.48,growth:.67,life:.26,angle:-a,spin:6});
         for(const u of [...game.enemies,...game.breakables(),...(game.bossArena?.targets??[])]){
           if(u.hp<=0||seen.has(u)||gap(hero,u)>3.95+(u.kind==='boss'?.70:0))continue;
           const turn=angle(hero,u)-a;
@@ -443,12 +445,12 @@ export function castAwakening(game,context){
     }
     case 'boss': {
       const memory=game.latestBoss??{spec:game.awakeningBossSpec('goat'),phase:0};
-      summonEcho(game,memory,center,damage,credit);
+      summonEcho(game,memory,center,damage,credit,{relic:weapon.id});
       break;
     }
     case 'possession': {
       const host=nearest(game,center,radius+1.45,new Set(),true);
-      if(!host){fx('rift',center,{size:2.2,life:.8});burst(center,2.2,1.22,1.04);break;}
+      if(!host){fx('crown',center,{size:1.34,y:.42,lift:.46,life:.68});burst(center,2.2,1.22,1.04);break;}
       trace(hero,host,'toxin',.26,1.2);
       game.releaseEnemyForAwakening(host);
       Object.assign(hero,{x:host.x,z:host.z,vx:0,vz:0,snared:0});
@@ -466,7 +468,7 @@ export function castAwakening(game,context){
       const unit=nearest(game,center,radius+1.50,new Set(),true);
       const p=unit??center;
       view.bolt(height(hero,1.1),height(p,1.35),tint,1.72);
-      if(!unit){fx('trap',p,{size:2.1,life:.7});burst(p,2.08,1.12);break;}
+      if(!unit){fx('crown',p,{size:1.12,y:.50,lift:.52,life:.7});burst(p,2.08,1.12);break;}
       game.releaseEnemyForAwakening(unit);
       Object.assign(unit,{turnedUntil:game.t+5,turnedPower:damage*.88,turnedWeapon:weapon,turnedCredit:credit,
         turnedAttack:game.t+.08,turnedFocus:{}});
@@ -591,7 +593,7 @@ export function castAwakening(game,context){
     }
     case 'siphon': {
       const victim=nearest(game,center,radius+1.20);
-      if(!victim){fx('fang',center,{size:1.4,y:.9,life:.52});break;}
+      if(!victim){fx('toxin',center,{size:1.1,y:.9,life:.52});break;}
       let connected=true;
       for(let i=0;i<5;i++)schedule(.08+i*.37,()=>{
         connected=connected&&eligible(victim,game.t)&&gap(hero,victim)<range+.9;

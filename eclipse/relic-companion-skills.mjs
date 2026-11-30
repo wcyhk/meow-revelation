@@ -1,4 +1,4 @@
-import {awakeningFx} from './relic-awakening-fx.mjs?v=relic-sculpt-1';
+import {awakeningFx} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
 import {chaseSummon,clearSummonShot,focusSummon,summonEnemy,summonGap as distance} from './summon-combat.mjs';
 
 const offset=(point,angle,reach)=>({x:point.x+Math.cos(angle)*reach,z:point.z+Math.sin(angle)*reach});

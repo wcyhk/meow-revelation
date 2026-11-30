@@ -3,16 +3,16 @@ import {ModelReserve} from './model-reserve.mjs';
 import {format, t as textForLocale} from './locale.mjs';
 import {shapeAura} from './boss-aura.mjs?v=emberlight-1';
 import * as T from '../three.min.mjs';
-import {CombatFeedback,addHitSurface} from './combat-feedback.mjs?v=combat-pace-1';
+import {CombatFeedback,addHitSurface} from './combat-feedback.mjs?v=forged-arsenal-1';
 import {armLighting, arms, borrowForge, disposeForge, forge, recycleForge, shapeBow} from './armory.mjs?v=emberlight-1';
 import {stages,enemySpec} from './expedition.mjs?v=world-3d-1';
 import {battleTextures, disposeForm, nightmareForm, particleShapes} from './battle-effects.mjs?v=practice-1';
-import {ArenaArt} from './arena-art.mjs?v=forge-1';
+import {ArenaArt} from './arena-art.mjs?v=forged-arsenal-1';
 import {AdditiveEffectBatch} from './effect-batch.mjs';
 import {arenaTerrain,bossArenas} from './arena-layouts.mjs?v=bestiary-1';
 import {bossWeaknesses} from './boss-weaknesses.mjs?v=counter-1';
-import {lantern, lightLantern, monument} from './map-art.mjs?v=forge-1';
-import {MotionArt} from './motion-art.mjs?v=clear-sight-1';
+import {counterMirrorSurface,lantern,lightLantern,monument} from './map-art.mjs?v=forged-arsenal-1';
+import {MotionArt} from './motion-art.mjs?v=forged-arsenal-1';
 import {mountEffigy,poseEffigy} from './nightfall-art.mjs?v=practice-1';
 import {LanternArt} from './lantern-art.mjs?v=clear-sight-1';
 import {RoomCutaway} from './room-cutaway.mjs?v=world-3d-1';
@@ -22,8 +22,8 @@ import {loadPaintedActors} from './actor-art.mjs?v=ascendant-1';
 import {GroveLight} from './grove-light.mjs?v=emberlight-1';
 import {skillSigil} from './skill-sigils.mjs?v=weapon-audit-1';
 import {summonModel,summonMuzzle} from './relic-summons.mjs?v=relic-awakenings-1';
-import {awakeningFx} from './relic-awakening-fx.mjs?v=relic-sculpt-1';
-import {hasRelicSkillSculpt,relicSkillSculpt} from './relic-skill-sculpts.mjs';
+import {awakeningFx} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
+import {hasRelicSkillSculpt,relicSkillSculpt} from './relic-skill-sculpts.mjs?v=forged-arsenal-1';
 import {relicGrip} from './relic-models.mjs?v=armory-art-1';
 import {huntById} from './relic-arsenal.mjs?v=weapon-audit-1';
 import {pawPositions,weaponGrips} from './weapon-grips.mjs?v=armory-art-1';
@@ -35,10 +35,10 @@ import {loadSculptMaterials} from './sculpt-material.mjs?v=sculpted-1';
 import {frameWardenShot,wardenShotMix} from './warden-transformation.mjs';
 import {WardenGround,wardenStrikeLook} from './warden-ground.mjs?v=warden-echo-1';
 import {wardenThreatPhase} from './threats.mjs?v=world-3d-1';
-import {AttackWarnings} from './attack-warnings.mjs';
+import {AttackWarnings} from './attack-warnings.mjs?v=forged-arsenal-1';
 import {CombatSpellFx,fieldEffects,guardEffects} from './combat-spell-fx.mjs';
-import {relicPerformances} from './relic-performances.mjs?v=relic-sculpt-1';
-import {relicGestureFx} from './relic-performance-fx.mjs?v=relic-sculpt-1';
+import {relicPerformances} from './relic-performances.mjs?v=forged-arsenal-1';
+import {relicGestureFx} from './relic-performance-fx.mjs?v=forged-arsenal-1';
 
 const PI = Math.PI;
 const baseCastLooks={
@@ -443,6 +443,7 @@ export class Scenery {
     this.warning('circle',0,0,1,1);
     this.warning('line',0,0,4,1,0,.55);
     this.warning('ring',0,0,2,1,0,.5);
+    this.warning('ring',0,0,22,1,0,3);
     this.sealFx(0,0,tint,2);
     this.motion.ribbon(this.motion.cut,point,tint,.3);
     this.motion.impactLight(point,tint,1,0);
@@ -619,6 +620,7 @@ export class Scenery {
     Object.assign(scratch,{scene:group,stage,effects:[],feedback:{subdued:this.feedback.subdued,kick(){},surge(){}},
       spellLighting:{emit(){}},spark(){},elementBurst(){}});
     scratch.motion=Object.assign(Object.create(this.motion),{view:scratch,budget:0});
+    let mirror;
     let ready=false;
     try{
       for(const spec of specs)scratch.bossCue({x:0,z:0,spec},'entrance');
@@ -627,6 +629,10 @@ export class Scenery {
       if(stage.boss){
         scratch.motion.budget=0;
         const spec=specs[0];
+        // A reversal mirror can first appear after the phase cinematic.
+        // Keep its exact cutaway program resident until that encounter.
+        mirror=counterMirrorSurface(group,spec.tint);
+        this.cutaway.material(mirror.material);
         if(specs.some(guard=>guard.finalWarden)){
           this.wardenGround??=new WardenGround(this.scene,this.mobile);
           this.wardenGround.warmup(group);
@@ -647,6 +653,10 @@ export class Scenery {
           materials.push(fx.mesh.material);
           if(fx.owned)fx.mesh.geometry.dispose();
         }
+      }
+      if(mirror){
+        if(ready)materials.push(mirror.material);
+        else mirror.material.dispose();
       }
       group.clear();
       if(ready){
@@ -846,7 +856,7 @@ export class Scenery {
           paint=mix(paint,mix(vec3(1.,.78,.53),vec3(.71,.97,1.),guard),flash);
           paint=mix(paint,rim*.75+vec3(.085),outline);
           paint+=min(spellFill,vec3(.78))*(paint*.63+vec3(.14+min(outline,.6)*.44));
-          paint=mix(paint*(1.+hitFlash*.38),vec3(1.65,1.57,1.48),hitFlash*.89);
+          paint=paint*(1.+hitFlash*.62)+vec3(.57,.48,.41)*hitFlash;
           if(goldEyes>0.){
             vec2 a=(artUV-eyeCenters.xy)/vec2(.021,.016),b=(artUV-eyeCenters.zw)/vec2(.014,.015);
             float bloom=exp(-dot(a,a)*.38)+exp(-dot(b,b)*.40);

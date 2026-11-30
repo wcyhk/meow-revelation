@@ -1,4 +1,4 @@
-import {awakeningFx} from './relic-awakening-fx.mjs?v=relic-sculpt-1';
+import {awakeningFx} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
 import {strongestSummonTarget,summonEnemy,summonGap as distance} from './summon-combat.mjs';
 
 const PI=Math.PI;

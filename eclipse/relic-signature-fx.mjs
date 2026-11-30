@@ -1,13 +1,11 @@
-import {awakeningFx} from './relic-awakening-fx.mjs?v=relic-sculpt-1';
+import {awakeningFx} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
 
 const wave=(o,a,d)=>({x:o.x+Math.cos(a)*d,z:o.z+Math.sin(a)*d});
 const releases={
   tiger:['galeKnife','dash'],
-  dragon:['stormCrown','crown'],
   phoenix:['emberPinion','wing'],
   turtle:['icePlate','shell'],
   qilin:['gravityDial','anchor'],
-  flameblade:['fallingSword','triad'],
   stormbow:['stormArrow','sight'],
   windhalberd:['windSickle','sweep'],
   frostlute:['harpString','strings'],
@@ -18,17 +16,28 @@ const releases={
   cannon:['slagShell','fuse'],
 };
 
+export function dragonRelicSeal(view,weapon,center,index){
+  awakeningFx(view,'stormCrown',center,weapon.tone,{
+    y:.20,lift:.76,life:.36+index*.05,size:.71+index*.12,spin:2.5,
+  },weapon.id);
+}
+
+export function flameRelicDescent(view,weapon,center,wait,index){
+  const side=index*2.4+.6;
+  const blade=awakeningFx(view,'fallingSword',center,weapon.tone,{
+    y:4.95,lift:-4.22,life:wait+.075,size:1.27,angle:side,opacity:.77,
+  },weapon.id);
+  blade.vertical.duration=Math.max(.075,wait);
+}
+
 export function nativeRelicSignature(view,weapon,origin,center,bearing,linked=false){
   const design=releases[weapon.id];
   if(!design)return;
   const [shape,layout]=design,palette=linked?0xfff1d5:weapon.tone;
-  const fx=(form,where,settings,color=palette)=>awakeningFx(view,form,where,color,settings);
+  const fx=(form,where,settings,color=palette)=>awakeningFx(view,form,where,color,settings,weapon.id);
   switch(layout){
     case 'dash':
       for(let i=0;i<3;i++)fx(shape,wave(origin,bearing,.48+i*.64),{y:.42+i*.18,life:.21+i*.07,size:.58+i*.21,angle:-bearing,dx:Math.cos(bearing)*(1+i*.28),dz:Math.sin(bearing)*(1+i*.28)});
-      break;
-    case 'crown':
-      for(let i=0;i<3;i++)fx(shape,wave(center,i*Math.PI*2/3,.77),{y:2.8-i*.34,lift:-2.0,life:.4+i*.12,size:.62});
       break;
     case 'wing':
       for(const side of [-1,1])for(let i=0;i<3;i++){
@@ -43,9 +52,6 @@ export function nativeRelicSignature(view,weapon,origin,center,bearing,linked=fa
     case 'anchor':
       fx(shape,center,{life:.67,y:2.85,lift:-2.44,size:1.44,spin:5,growth:.65});
       fx('trap',center,{life:1.33,size:2.20,spin:-1.4});
-      break;
-    case 'triad':
-      for(let i=0;i<3;i++)fx(shape,wave(center,bearing+i*2*Math.PI/3,.80),{y:3.2,life:.34+i*.17,size:1.10,lift:-2.75,angle:-bearing+i*2.09});
       break;
     case 'sight':
       for(let i=0;i<4;i++)fx(shape,wave(origin,bearing,2.0+i*1.30),{y:.48,life:.38+i*.12,size:.62,angle:-bearing,lift:.78});

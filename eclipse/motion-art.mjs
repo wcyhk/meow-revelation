@@ -450,12 +450,17 @@ export class MotionArt {
       burst.mesh.rotateZ(angle+.51);
       this.flash(point,0xe4fcff,1.11);
       this.impactLight(point,0x9ee6ff,1.36,angle);
-    } else if (kind==='heavy'||kind==='fall') {
-      this.flash(point,tint,kind==='fall'?.86:.76);
+    } else if (kind==='fall') {
+      const sweep=this.ribbon(this.cut,{...point,y:.14},tint,.38,
+        {kind:2,scale:.62,angle:-angle,growth:.49,opacity:.70,order:74});
+      sweep.stretchZ=.54;
+      this.impactLight({...point,y:point.y*.53},tint,.71,angle);
+    } else if (kind==='heavy') {
+      this.flash(point,tint,.76);
       const strike=this.ribbon(this.cut,{...point,y:point.y*.83},tint,.25,
         {kind:2,scale:.42,angle:-angle,growth:.17,opacity:.65,order:93});
       strike.stretchZ=.59;
-      this.impactLight(point,tint,kind==='fall'?1.06:.88,angle);
+      this.impactLight(point,tint,.88,angle);
     } else if (kind==='block') {
       const flash=this.view.addEffect(this.shards,point,tint,.21,{scale:.50,growth:.25,opacity:.57,fade:true,order:97});
       flash.mesh.quaternion.copy(this.view.camera.quaternion);

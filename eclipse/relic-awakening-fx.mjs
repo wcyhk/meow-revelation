@@ -1,5 +1,5 @@
 import * as T from '../three.min.mjs';
-import {relicSkillSculpt} from './relic-skill-sculpts.mjs';
+import {relicSkillSculpt} from './relic-skill-sculpts.mjs?v=forged-arsenal-1';
 
 const ring=(sides,red=.045)=>new T.TorusGeometry(1,red,4,sides).rotateX(-Math.PI/2);
 const silhouette=(points,depth=.035)=>{
@@ -100,7 +100,7 @@ function facetedEnergy(sculpted=false){
   });
 }
 
-const sculptedEnergy=()=>facetedEnergy(true);
+export const sculptedEnergy=()=>facetedEnergy(true);
 
 export function awakeningFx(view,shape,p,tint,{size=1,life=.5,y=.14,angle=0,dx=0,dz=0,lift=0,spin=0,stretchZ,stretchY,growth=0,opacity=.88}={},relic){
   const sculpt=relic&&relicSkillSculpt(relic,shape);

@@ -1,4 +1,4 @@
-import {awakeningFx} from './relic-awakening-fx.mjs?v=relic-sculpt-1';
+import {awakeningFx} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
 
 // Starting and ending coordinates relative to the direction of the cast.
 // Each pair also specifies its vertical motion, opening size and spin.

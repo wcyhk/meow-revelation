@@ -31,8 +31,8 @@ export function addHitSurface(material,uniform){
     shader.uniforms.contactFlash=uniform;
     shader.fragmentShader='uniform float contactFlash;\n'+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',`
-      outgoingLight=mix(outgoingLight* (1.0+contactFlash*.42),
-        vec3(3.0,2.96,2.86),contactFlash*.91);
+      outgoingLight=outgoingLight*(1.0+contactFlash*.82)
+        +vec3(.74,.61,.49)*contactFlash;
       gl_FragColor.rgb=outgoingLight;
       #include <tonemapping_fragment>
     `);

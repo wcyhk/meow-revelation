@@ -5,10 +5,11 @@ import {awakeningShapes} from '../eclipse/relic-awakening-fx.mjs';
 import {relicPerformances} from '../eclipse/relic-performances.mjs';
 import {relicGestureFx,trajectories} from '../eclipse/relic-performance-fx.mjs';
 import {playRelicVoice} from '../eclipse/relic-voices.mjs';
+import {relicSkillSculpt} from '../eclipse/relic-skill-sculpts.mjs';
 
 assert.equal(arms.length,73);
 assert.deepEqual(Object.keys(relicPerformances).sort(),arms.map(arm=>arm.id).sort());
-const fingerprints={pose:new Set(),opening:new Set(),contact:new Set(),castSound:new Set(),hitSound:new Set()};
+const fingerprints={sculpt:new Set(),pose:new Set(),opening:new Set(),contact:new Set(),castSound:new Set(),hitSound:new Set()};
 function distinct(key,value,id){
   const mark=JSON.stringify(value);
   assert(!fingerprints[key].has(mark),id+' shares '+key);
@@ -16,6 +17,12 @@ function distinct(key,value,id){
 }
 
 for(const {id,tone} of arms){
+  const sculpt=relicSkillSculpt(id);
+  assert.equal(sculpt?.name,'relic-skill:'+id,id+' has its own battle geometry');
+  assert.equal(relicSkillSculpt(id),sculpt,id+' reuses the same GPU geometry');
+  assert.ok(sculpt.attributes.position.count<=2200,id+' stays within one low-poly silhouette');
+  const vertices=sculpt.attributes.position.array;
+  distinct('sculpt',Array.from(vertices),id);
   const profile=relicPerformances[id];
   assert(gestures[profile.prepare]&&gestures[profile.release],id);
   const hero={face:1,dx:0,dz:1,attackAge:0};

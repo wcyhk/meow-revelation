@@ -1,16 +1,17 @@
 import {t as textForLocale} from './locale.mjs';
 import * as T from '../three.min.mjs';
 import {armLighting,borrowForge,recycleForge,retainedForge} from './armory.mjs?v=emberlight-1';
-import {MotionArt} from './motion-art.mjs?v=clear-sight-1';
+import {MotionArt} from './motion-art.mjs?v=forged-arsenal-1';
 import {mountBestiary,poseBestiary,removeBestiary} from './bestiary-models.mjs?v=boss-foundry-1';
-import {ArenaArt} from './arena-art.mjs?v=forge-1';
+import {ArenaArt} from './arena-art.mjs?v=forged-arsenal-1';
 import {RoomCutaway} from './room-cutaway.mjs?v=world-3d-1';
 import {RoomLandscape} from './room-landscapes.mjs?v=clear-sight-1';
 import {CombatSpellFx} from './combat-spell-fx.mjs';
-import {CombatFeedback} from './combat-feedback.mjs?v=afterglow-1';
+import {CombatFeedback} from './combat-feedback.mjs?v=forged-arsenal-1';
 import {SpellLighting} from './spell-lighting.mjs?v=forgeburst-1';
-import {relicSkillSculpt} from './relic-skill-sculpts.mjs';
-import {monument} from './map-art.mjs?v=forge-1';
+import {relicSkillSculpt} from './relic-skill-sculpts.mjs?v=forged-arsenal-1';
+import {sculptedEnergy} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
+import {monument} from './map-art.mjs?v=forged-arsenal-1';
 import {lightPaoDisplay} from './pao-materials.mjs?v=nightforge-1';
 import {frameWardenShot,wardenShotMix} from './warden-transformation.mjs';
 import {moonSlashPattern} from './warden-moon-slash.mjs';
@@ -18,7 +19,9 @@ import {moonPincerPreview} from './warden-moon-assist.mjs';
 import {wardenReinforcementSpecs,wardenSummonPattern} from './warden-reinforcements.mjs';
 import {local,weaponDetailRows,weaponSummary,weaponTheme,weaponThemeInk} from './journey-copy.mjs';
 const paoForms=new Set();
-const skillBufferPrimer=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+const skillBufferPrimer=sculptedEnergy();
+skillBufferPrimer.uniforms.opacity.value=0;
+skillBufferPrimer.colorWrite=false;
 
 function node(tag,kind,text){
   const element=document.createElement(tag);
@@ -90,7 +93,6 @@ export class WeaponViewer {
     this.image=node('img','weapon-viewer-fallback');
     this.image.alt='';
     this.hint=node('p','weapon-viewer-hint');
-    this.hint.setAttribute('aria-live','polite');
     this.hint.setAttribute('aria-live','polite');
     this.canvas=node('canvas','weapon-viewer-canvas');
     this.canvas.tabIndex=0;
@@ -516,9 +518,11 @@ export class WeaponViewer {
       this.closeUp?1.57:pao?1.98:2.24);
     const arena=!!this.view?.arenaArt;
     const vault=this.boss?.model?.artId==='forest-5';
-    const battleWidth=arena?23:vault?17.2:pao?16.4:this.boss?14.4:Math.min(15.1,Math.max(10.8,7.2+this.weapon.range*.61));
+    const skillFraming=this.mode==='skill'?1.35:0;
+    const battleWidth=arena?23:vault?17.2:pao?16.4:this.boss?14.4:this.tallSkill?16.2:
+      Math.min(15.1,Math.max(10.8,7.2+this.weapon.range*.61))+skillFraming;
     const jade=this.boss?.bestiary?.id==='m133';
-    const battleHeight=arena?13:pao?10.3:jade?9.9:this.boss?8.4:7.6;
+    const battleHeight=arena?13:pao?10.3:jade?9.9:this.boss?8.4:this.tallSkill?10.8:7.6;
     const bossHeight=this.chapterPreviewHeight;
     fit(battleCamera,width,height,battleWidth,Math.max(battleHeight,bossHeight?bossHeight*2+(arena?10.3:2.9):0));
     if(this.mode==='model')this.requestModelFrame();
@@ -676,6 +680,10 @@ export class WeaponViewer {
     return this.boss&&this.dossier?.entry.floor&&this.dossier.stage.chapterBoss?this.boss.height:0;
   }
 
+  get tallSkill(){
+    return this.mode==='skill'&&['boss','form','giant'].includes(this.weapon?.awakening?.kind);
+  }
+
   makeStage(arena=false){
     const source=this.main;
     const view=Object.create(Object.getPrototypeOf(source));
@@ -689,6 +697,8 @@ export class WeaponViewer {
     const bossHeight=this.chapterPreviewHeight;
     if(arena)battleCamera.lookAt(0,.3+bossHeight*.56,1.25);
     else if(bossHeight)battleCamera.lookAt(0,bossHeight*.68,.51);
+    else if(this.tallSkill)battleCamera.lookAt(.35,1.55,.15);
+    else if(this.mode==='skill')battleCamera.lookAt(aim.x,.75,aim.z);
     else battleCamera.lookAt(aim);
     battleCamera.updateMatrixWorld(true);
     const axis=new T.Vector3(0,1,0).applyQuaternion(battleCamera.quaternion);

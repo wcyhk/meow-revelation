@@ -3,6 +3,23 @@ import {BossReversal,bossDamageScale} from '../eclipse/boss-reversal.mjs';
 import {drawBossEncounter} from '../eclipse/arena-draw.mjs';
 import {bossArenas} from '../eclipse/arena-layouts.mjs';
 import {stages} from '../eclipse/expedition.mjs';
+import {AttackWarnings} from '../eclipse/attack-warnings.mjs';
+import {Scene} from '../three.min.mjs';
+
+const warnings=new AttackWarnings(new Scene());
+assert.equal(warnings.show('ring',2,-3,5,1,0,1.25,0xff303e),true);
+const ring=warnings.active[0].indicator;
+assert.equal(ring.settings.innerRadius,.75);
+assert.equal(ring.group.children.length,1);
+warnings.update(.25,false,true);
+assert.equal(ring.progress,0,'impact freeze preserves the dodge window');
+warnings.update(.50,false,false);
+assert.equal(ring.progress,.5);
+warnings.clear();
+assert.equal(warnings.show('circle',0,0,3,1,0,0,0xff303e),true);
+assert.equal(warnings.active[0].indicator,ring,'ring and circle reuse a single pooled surface');
+assert.equal(ring.settings.innerRadius,0,'reusing a ring as a circle restores the center');
+warnings.clear();
 
 const noop=()=>{};
 const makeGame=(stage,routeSeed)=>({

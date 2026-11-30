@@ -1,6 +1,6 @@
-import {createWarningIndicator} from './vendor/00gamedevs/spell-indicator.mjs';
+import {createWarningIndicator} from './vendor/00gamedevs/spell-indicator.mjs?v=forged-arsenal-1';
 
-const shapes={circle:'circle',cone:'sector',line:'rectangle'};
+const shapes={circle:'circle',cone:'sector',line:'rectangle',ring:'circle'};
 const freeLimit=12;
 const fits=value=>value>=.25&&value<=20;
 
@@ -14,13 +14,14 @@ export class AttackWarnings {
   show(kind,x,z,radius,duration,angle,width,ink,active,elapsed,subdued) {
     const shape=shapes[kind];
     const angleDeg=width*360/Math.PI;
-    if(!shape||!fits(radius)||(kind==='line'&&!fits(width*2))||
+    if(!shape||!fits(radius)||(kind==='line'&&!fits(width*2))||(kind==='ring'&&!(width>0&&width<radius))||
       (kind==='cone'&&(angleDeg<5||angleDeg>360)))return false;
 
     const indicator=this.free[shape].pop()??createWarningIndicator(shape);
     const color=`#${(ink??0xff303e).toString(16).padStart(6,'0')}`;
     indicator.reset();
     indicator.setOptions({color,size:radius,length:radius,width:width*2,angleDeg,
+      innerRadius:kind==='ring'?1-width/radius:0,
       fillMode:'center-out',detail:subdued?.25:1});
     // The imported surface adds .01 units above its group.
     indicator.group.position.set(x,.039,z);

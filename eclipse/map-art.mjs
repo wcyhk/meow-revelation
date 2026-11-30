@@ -2,12 +2,22 @@ import * as T from '../three.min.mjs';
 
 const TAU=Math.PI*2;
 const glow={transparent:true,depthWrite:false,blending:T.AdditiveBlending};
+const counterMirrorGeometry=new T.CircleGeometry(.429,20);
 
 export function piece(root,geometry,material,x=0,y=0,z=0) {
   const mesh=new T.Mesh(geometry,material);
   mesh.position.set(x,y,z);
   root.add(mesh);
   return mesh;
+}
+
+export function counterMirrorSurface(root,ink) {
+  const mirror=piece(root,counterMirrorGeometry,new T.MeshStandardMaterial({color:0x756d65,
+    emissive:ink,emissiveIntensity:.22,roughness:.22,metalness:.48,side:T.DoubleSide}),0,0,.014);
+  mirror.name='reversal-mirror';
+  mirror.scale.y=1.17;
+  mirror.userData.sharedGeometry=true;
+  return mirror;
 }
 
 export function floorRing(inner,outer,sides=48) {
@@ -209,9 +219,7 @@ export function ritualFixture(view,root,point,mode,ink,stone) {
     const rim=new T.MeshStandardMaterial({color:0xbf996b,metalness:.64,roughness:.32});
     const frame=piece(gem,new T.TorusGeometry(.46,.061,6,20),rim);
     frame.scale.y=1.16;
-    const mirror=piece(gem,new T.CircleGeometry(.429,20),new T.MeshStandardMaterial({color:0x756d65,
-      emissive:ink,emissiveIntensity:.22,roughness:.22,metalness:.48,side:T.DoubleSide}),0,0,.014);
-    mirror.scale.y=1.17;
+    counterMirrorSurface(gem,ink);
     piece(gem,crest([[-.32,-.31],[-.28,-.38],[.32,.34],[.27,.41]],.008,0),light,0,0,.024);
   } else {
     gem=piece(stand,combine([floorRing(.36,.405,4),floorRing(.47,.497,4).rotateY(Math.PI/4),

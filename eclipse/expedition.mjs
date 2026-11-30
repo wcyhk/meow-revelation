@@ -232,7 +232,7 @@ export function enemySpec(stage, kind) {
   }
   const type = enemies[kind];
   return {
-    ...type, model:forestModel(kind), hp:Math.round(type.hp*stage.pressure), speed:type.speed*Math.sqrt(stage.pace),
+    ...type,rigBatches:stage.floor===95,model:forestModel(kind),hp:Math.round(type.hp*stage.pressure),speed:type.speed*Math.sqrt(stage.pace),
     time:type.time/stage.pace, hurt:Math.round(type.hurt*stage.damage), radius:type.radius*(1+stage.room*.025),
   };
 }

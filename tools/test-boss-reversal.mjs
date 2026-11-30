@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {BossReversal,bossDamageScale} from '../eclipse/boss-reversal.mjs';
+import {BossArena} from '../eclipse/boss-arena.mjs';
 import {drawBossEncounter} from '../eclipse/arena-draw.mjs';
 import {bossArenas} from '../eclipse/arena-layouts.mjs';
 import {stages} from '../eclipse/expedition.mjs';
@@ -47,6 +48,25 @@ for(const stage of stages){
       'floor '+stage.floor+' seed '+seed+' should have both reusable devices');
   }
 }
+
+const executionStage=stages[94];
+const executionGame=makeGame(executionStage,238);
+Object.assign(executionGame,{hazards:[],objective:noop,announce:noop,setupMissionPins:noop});
+Object.assign(executionGame.view,{fallingShard:noop,transformBossArena:noop});
+const executionBoss=boss(0,-3.2);
+const executionArena=new BossArena(executionGame,bossArenas.get(95),executionBoss,238);
+executionGame.bossArena=executionArena;
+executionArena.transform(1);
+const tablet=executionArena.points[0];
+Object.assign(executionGame.hero,{x:tablet.x,z:tablet.z,rolling:0});
+executionArena.grace=0;
+executionArena.tick(.2);
+executionArena.tick(.2);
+const {attack}=executionBoss;
+assert.equal(attack.pattern,'arenaBait');
+const reach=Math.hypot(tablet.x-executionBoss.x,tablet.z-executionBoss.z);
+assert.ok(Math.abs(attack.dx-(tablet.x-executionBoss.x)/reach)<1e-9&&
+  Math.abs(attack.dz-(tablet.z-executionBoss.z)/reach)<1e-9,'tablet attack supplies the actual bearing for release particles and camera shake');
 
 const game=makeGame({floor:5,props:[],spawn:{x:0,z:7}},8);
 const encounter=game.roomReversal=new BossReversal(game);

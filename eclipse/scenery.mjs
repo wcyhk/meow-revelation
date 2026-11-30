@@ -5,7 +5,7 @@ import {shapeAura} from './boss-aura.mjs?v=emberlight-1';
 import * as T from '../three.min.mjs';
 import {CombatFeedback,addHitSurface} from './combat-feedback.mjs?v=forged-arsenal-1';
 import {armLighting, arms, borrowForge, disposeForge, forge, recycleForge, shapeBow} from './armory.mjs?v=emberlight-1';
-import {stages,enemySpec} from './expedition.mjs?v=twin-rig-2';
+import {stages,enemySpec} from './expedition.mjs?v=execution-guards-1';
 import {isTwinFloor} from './lantern-route.mjs?v=twin-rig-2';
 import {battleTextures, disposeForm, nightmareForm, particleShapes} from './battle-effects.mjs?v=practice-1';
 import {ArenaArt} from './arena-art.mjs?v=forged-arsenal-1';
@@ -504,7 +504,8 @@ export class Scenery {
     for(const spec of specs){
       const entry=spec.bestiary??spec.model;
       if(!entry)continue;
-      const key=this.bossModelReserve(spec).key(entry,spec);
+      const frameBoss=frameBosses.has(spec)||!!spec.relicWeapon;
+      const key=this.bossModelReserve(spec,frameBoss).key(entry,spec);
       if(!batches.has(key))batches.set(key,[]);
       batches.get(key).push(spec);
     }
@@ -924,9 +925,9 @@ export class Scenery {
     this.heroOutline=mark;
   }
 
-  bossModelReserve(spec){
-    // Protect warmed guards from eviction while preparing the twins or Warden's echoes.
-    const key=spec.rigBatches||spec.reinforcement?'encounterReserve':'modelReserve';
+  bossModelReserve(spec,frameBoss){
+    // Keep the two reserves separate even when arena guards use batched rigs.
+    const key=spec.reinforcement||(frameBoss&&spec.rigBatches)?'encounterReserve':'modelReserve';
     return this[key]??=new ModelReserve(this.scene,mountBestiary,removeBestiary,this.mobile);
   }
 
@@ -939,7 +940,7 @@ export class Scenery {
   prepareBoss(visual,spec,frameBoss=false) {
     const model=spec.bestiary??spec.model;
     if(model){
-      const reserve=visual.bestiaryReserve=this.bossModelReserve(spec);
+      const reserve=visual.bestiaryReserve=this.bossModelReserve(spec,frameBoss);
       visual.bestiary=reserve.take(model,spec.height,this.mobile,spec);
       const rig=visual.bestiary;
       if(!rig.hitFlash){

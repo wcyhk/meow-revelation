@@ -193,7 +193,8 @@ export class BossArena {
       this.baitCooldown=1.75;
       const {x,z}=hero;
       const radius=1.76, delay=1.10;
-      this.boss.attack={pattern:'arenaBait',time:delay};
+      const range=Math.max(.05,distance(hero,this.boss));
+      this.boss.attack={pattern:'arenaBait',time:delay,dx:(x-this.boss.x)/range,dz:(z-this.boss.z)/range};
       this.game.hazards.push({kind:'circle',x,z,radius,delay,owner:this.boss,damage:this.boss.spec.hurt*.85,
         tint:this.terrain.ink,effect:this.boss.spec.effect,pattern:'burst',arena:this,arenaPhase:this.phase});
       view.warning('circle',x,z,radius,delay,0,0,this.terrain.ink);

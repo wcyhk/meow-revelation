@@ -12,6 +12,9 @@ for(const mode of Object.values(difficulties)){
     const twin=twinSpec(stage);
     assert.equal(!!twin,twinFloor&&(stage.floor!==75||mode.id==='abyss'));
     if(twin)assert.equal(twin.rigBatches,true,'pack twin on floor '+stage.floor);
+    for(const kind of new Set(stage.waves.flat())){
+      if(kind!=='boss')assert.equal(!!enemySpec(stage,kind).rigBatches,stage.floor===95,'pack guards on floor '+stage.floor);
+    }
     for(const [index,kinds] of stage.waves.entries()){
       const omen=eliteOmen(stage,index,9,kinds.some(kind=>kind!=='boss'));
       const {opening,reserves}=waveBeats(kinds,omen,stage.floor>1);

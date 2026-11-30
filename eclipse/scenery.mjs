@@ -1,5 +1,5 @@
-import {mountBestiary,poseBestiary,removeBestiary} from './bestiary-models.mjs?v=boss-foundry-1';
-import {ModelReserve} from './model-reserve.mjs';
+import {mountBestiary,poseBestiary,removeBestiary} from './bestiary-models.mjs?v=warden-rig-1';
+import {ModelReserve} from './model-reserve.mjs?v=warden-rig-1';
 import {format, t as textForLocale} from './locale.mjs';
 import {shapeAura} from './boss-aura.mjs?v=emberlight-1';
 import * as T from '../three.min.mjs';

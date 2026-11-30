@@ -2,7 +2,7 @@ import {t as textForLocale} from './locale.mjs';
 import * as T from '../three.min.mjs';
 import {armLighting,borrowForge,recycleForge,retainedForge} from './armory.mjs?v=emberlight-1';
 import {MotionArt} from './motion-art.mjs?v=forged-arsenal-1';
-import {mountBestiary,poseBestiary,removeBestiary} from './bestiary-models.mjs?v=boss-foundry-1';
+import {mountBestiary,poseBestiary,removeBestiary} from './bestiary-models.mjs?v=warden-rig-1';
 import {ArenaArt} from './arena-art.mjs?v=forged-arsenal-1';
 import {RoomCutaway} from './room-cutaway.mjs?v=world-3d-1';
 import {RoomLandscape} from './room-landscapes.mjs?v=clear-sight-1';

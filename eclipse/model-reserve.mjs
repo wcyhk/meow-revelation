@@ -9,7 +9,7 @@ export class ModelReserve {
     this.hits=0;this.misses=0;this.evictions=0;
   }
 
-  key(entry,spec){return JSON.stringify([entry,spec.relicWeapon?.id,spec.effect]);}
+  key(entry,spec){return JSON.stringify([entry,spec.relicWeapon?.id,spec.effect,!!spec.finalWarden,!!spec.reinforcement]);}
 
   has(entry,spec){const key=this.key(entry,spec);return [...this.idle.values()].some(meta=>meta.key===key);}
 
@@ -33,7 +33,7 @@ export class ModelReserve {
     this.misses++;
     rig=this.build(this.scene,entry,height,mobile,spec);
     const geometries=new Set(),pose=[];
-    let bytes=0;
+    let bytes=rig.batches?.bytes??0;
     rig.root.traverse(node=>{
       pose.push({node,position:node.position.clone(),quaternion:node.quaternion.clone(),scale:node.scale.clone(),visible:node.visible});
       if(node.geometry)geometries.add(node.geometry);

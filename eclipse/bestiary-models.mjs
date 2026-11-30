@@ -7,6 +7,7 @@ import {creatureFace,detailCreature,poseCreatureDetail} from './creature-detail.
 import {enemyCurrent} from './enemy-current.mjs?v=boss-foundry-1';
 import {aimEnemyWeapons,enemyWeapons,markEnemyWeapon,restoreWeaponPose} from './enemy-weapon-pose.mjs?v=boss-foundry-1';
 import {armWeaponEmission} from './enemy-weapon-energy.mjs?v=boss-foundry-1';
+import {packRigidRig} from './rigid-rig-batches.mjs';
 import {poseWardenStrike,tintWardenEnergy,wardenMoonGlow} from './warden-combat-pose.mjs';
 import {carveEggGhost,carveImperialTurtle,carveJadeEmperor,carveRoyalPair,carveVaruna} from './giant-boss-sculpt.mjs?v=boss-foundry-1';
 import {sculptPao} from './pao-sculpt.mjs?v=chiaroscuro-1';
@@ -288,6 +289,7 @@ function buildMaterials(entry){
 
 function kit(root,materials){
   const lists=new Map();
+  const rigidMeshes=[];
   const identity=new T.Matrix4();
   function geometry(part,finish,geo){
     if(!lists.has(part))lists.set(part,new Map());
@@ -371,11 +373,13 @@ function kit(root,materials){
         geo.setAttribute('normal',new T.BufferAttribute(normals,3));
         geo.setAttribute('uv',new T.BufferAttribute(uv,2));
         if(pigment)geo.setAttribute('color',new T.BufferAttribute(pigment,3));
-        part.add(new T.Mesh(geo,material));
+        const mesh=new T.Mesh(geo,material);
+        part.add(mesh);
+        rigidMeshes.push(mesh);
       }
     }
   }
-  return {root,mesh,rod,bone,finish,geometry,materials};
+  return {root,mesh,rod,bone,finish,geometry,materials,rigidMeshes};
 }
 
 function face(k,joint,options={}){
@@ -1606,13 +1610,16 @@ export function mountBestiary(scene,entry,height,mobile=false,spec={}){
   const weaponEmission=entry.field||parts.rangedRelic||parts.polearmRelic?null:armWeaponEmission(weapons,materials,tint);
   const aura=enemyCurrent(root,box,{tint,shape:parts.polishEnergy?.shape,profile:parts.polishEnergy,
     body:parts.body,effect:spec.effect??entry.tone,field:!!entry.field,pao:!!parts.pao,mobile,weapons});
+  const batches=spec.finalWarden||spec.reinforcement
+    ?packRigidRig(root,k.rigidMeshes,materials,[parts.openingForm?.root,parts.armouredForm]):null;
+  k.rigidMeshes.length=0;
   const dimensions=entry.proportions??[1,1,1];
   scene.add(root);
   const pattern=parts.pao?'hover':parts.mount?'gallop':entry.id==='m005'?'slam':entry.crest==='scarab'||entry.id==='m154'?'crawl':
     entry.id==='m106'?'coil':['m114','m115','m133','m155'].includes(entry.id)?'hover':poses[entry.family];
   const footed=!!(parts.legs?.length||parts.feet?.length||parts.grounded);
   const floor=footed?T.MathUtils.clamp(box.min.y,0,.36):0;
-  return {root,materials,entry,crest,dimensions,palette:currentPalette,bounce:0,
+  return {root,materials,entry,crest,dimensions,palette:currentPalette,bounce:0,batches,
     scale:height*.87/Math.max(1.7,box.max.y*dimensions[1]),pattern,detail,aura,skin,weapons,weaponEmission,footed,floor,...parts};
 }
 
@@ -1854,6 +1861,7 @@ export function poseBestiary(model,unit,spec,time,x,z){
 const white=new T.Color(0xfff4e0);
 export function removeBestiary(scene,model){
   scene.remove(model.root);
+  model.batches?.dispose();
   model.pao?.energy.dispose();
   model.aura?.dispose();
   model.skin?.dispose();

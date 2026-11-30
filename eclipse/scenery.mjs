@@ -621,10 +621,15 @@ export class Scenery {
     Object.assign(scratch,{scene:group,stage,effects:[],feedback:{subdued:this.feedback.subdued,kick(){},surge(){}},
       spellLighting:{emit(){}},spark(){},elementBurst(){}});
     scratch.motion=Object.assign(Object.create(this.motion),{view:scratch,budget:0});
-    let mirror;
+    const samples=[];
     let ready=false;
     try{
       for(const spec of specs)scratch.bossCue({x:0,z:0,spec},'entrance');
+      // Draw a real feather to warm both sides of its translucent trail.
+      const featherCaster=specs.find(spec=>spec.attacks?.includes('feathers'));
+      if(featherCaster){
+        samples.push(scratch.makeProjectile(0,0,featherCaster.tint,featherCaster.effect,'feathers'));
+      }
       // Use the same effects and lighting as a live release, behind the reward.
       // Distinct shapes exercise the ranks, ribbons and impact shader variants.
       if(stage.boss){
@@ -632,8 +637,9 @@ export class Scenery {
         const spec=specs[0];
         // A reversal mirror can first appear after the phase cinematic.
         // Keep its exact cutaway program resident until that encounter.
-        mirror=counterMirrorSurface(group,spec.tint);
+        const mirror=counterMirrorSurface(group,spec.tint);
         this.cutaway.material(mirror.material);
+        samples.push(mirror);
         if(specs.some(guard=>guard.finalWarden)){
           this.wardenGround??=new WardenGround(this.scene,this.mobile);
           this.wardenGround.warmup(group);
@@ -655,10 +661,11 @@ export class Scenery {
           if(fx.owned)fx.mesh.geometry.dispose();
         }
       }
-      if(mirror){
-        if(ready)materials.push(mirror.material);
-        else mirror.material.dispose();
-      }
+      for(const sample of samples)sample.traverse(({material})=>{
+        if(!material)return;
+        if(ready)materials.push(material);
+        else material.dispose();
+      });
       group.clear();
       if(ready){
         for(const mat of this.preparedEntranceMaterials??[])mat.dispose();

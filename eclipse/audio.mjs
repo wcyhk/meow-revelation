@@ -1,7 +1,7 @@
 import {huntById} from './relic-arsenal.mjs?v=weapon-audit-1';
 import {PulseScore} from './score.mjs?v=opening-pace-1';
 import {playWardenVoice} from './warden-voices.mjs';
-import {playRelicVoice} from './relic-voices.mjs?v=artisan-skills-1';
+import {playRelicVoice} from './relic-voices.mjs?v=relic-sculpt-1';
 
 const attackVoices={
   tiger:{noise:2160,pitch:219,shape:'triangle'},

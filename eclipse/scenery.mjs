@@ -22,7 +22,8 @@ import {loadPaintedActors} from './actor-art.mjs?v=ascendant-1';
 import {GroveLight} from './grove-light.mjs?v=emberlight-1';
 import {skillSigil} from './skill-sigils.mjs?v=weapon-audit-1';
 import {summonModel,summonMuzzle} from './relic-summons.mjs?v=relic-awakenings-1';
-import {awakeningFx} from './relic-awakening-fx.mjs';
+import {awakeningFx} from './relic-awakening-fx.mjs?v=relic-sculpt-1';
+import {hasRelicSkillSculpt,relicSkillSculpt} from './relic-skill-sculpts.mjs';
 import {relicGrip} from './relic-models.mjs?v=armory-art-1';
 import {huntById} from './relic-arsenal.mjs?v=weapon-audit-1';
 import {pawPositions,weaponGrips} from './weapon-grips.mjs?v=armory-art-1';
@@ -36,8 +37,8 @@ import {WardenGround,wardenStrikeLook} from './warden-ground.mjs?v=warden-echo-1
 import {wardenThreatPhase} from './threats.mjs?v=world-3d-1';
 import {AttackWarnings} from './attack-warnings.mjs';
 import {CombatSpellFx,fieldEffects,guardEffects} from './combat-spell-fx.mjs';
-import {relicPerformances} from './relic-performances.mjs?v=artisan-skills-1';
-import {relicGestureFx} from './relic-performance-fx.mjs?v=artisan-skills-1';
+import {relicPerformances} from './relic-performances.mjs?v=relic-sculpt-1';
+import {relicGestureFx} from './relic-performance-fx.mjs?v=relic-sculpt-1';
 
 const PI = Math.PI;
 const baseCastLooks={
@@ -448,6 +449,7 @@ export class Scenery {
     ornamentSpell(this,point,{action:'line',element:'lightning',tint,radius:2});
     ornamentSpell(this,point,{action:'entrance',element:'stone',tint,radius:2});
     awakeningFx(this,'lens',point,tint,{y:.75,life:.5});
+    awakeningFx(this,'hourglass',point,tint,{y:.75,life:.5},'ice-orb');
     const group=new T.Group();
     const samples=this.effects.splice(0);
     for(const {mesh} of samples)group.add(mesh);
@@ -1736,7 +1738,7 @@ export class Scenery {
     const performance=relicPerformances[weapon.id];
     if(performance){
       this.spellLighting.emit(point,{action:'weapon-release',element,tint:weapon.tone,radius:1.88,power:.76,sourceHeight:true});
-      relicGestureFx(this,performance.opening,point,weapon.tone,angle);
+      relicGestureFx(this,performance.opening,point,weapon.tone,angle,false,hasRelicSkillSculpt(weapon.id));
     }else if(!weapon.awakening){
       this.spellAccent({x:hero.x,y:.15,z:hero.z},{action:weapon.spell?.action??baseCastLooks[weapon.id],element,
         tint:weapon.tone,radius:weapon.spell?.action==='minion'?1.64:2.06,angle,
@@ -1759,7 +1761,7 @@ export class Scenery {
     this.spellLighting.emit(point,{action:'weapon-release',element,tint:weapon.tone,radius:linked?2.25:1.55,power:linked?.93:.76,sourceHeight:true});
     this.elementBurst(point.x,point.y,point.z,weapon.tone,element,this.mobile?6:10,.92,angle);
     const performance=relicPerformances[weapon.id];
-    if(performance)relicGestureFx(this,performance.contact,point,weapon.tone,angle,true);
+    if(performance)relicGestureFx(this,performance.contact,point,weapon.tone,angle,true,hasRelicSkillSculpt(weapon.id));
   }
 
   effectMaterial(key,create) {
@@ -2324,6 +2326,20 @@ export class Scenery {
     if(weapon?.id==='flameblade'&&!this.bladePrepared){
       this.bladePrepared=await this.warmMesh(this.motion.preloadBlade(),valid);
       if(!this.bladePrepared)return;
+    }
+    const sculpt=weapon&&relicSkillSculpt(weapon.id);
+    if(sculpt){
+      this.warmedSkillSculpts??=new WeakSet();
+      if(!this.warmedSkillSculpts.has(sculpt)){
+        const sample=awakeningFx(this,undefined,hero,weapon.tone,{},weapon.id);
+        this.effects.pop();
+        try{
+          this.warmGeometry(sample.mesh);
+          this.warmedSkillSculpts.add(sculpt);
+        }finally{
+          this.release(sample);
+        }
+      }
     }
     this.updateFrame(0,hero,true,false,enemies);
     await this.renderer.compileAsync(this.scene,this.camera);

@@ -1,5 +1,5 @@
-import {castAwakening} from './relic-awakenings.mjs?v=skill-finish-1';
-import {castCompanion} from './relic-companion-skills.mjs';
+import {castAwakening} from './relic-awakenings.mjs?v=relic-sculpt-1';
+import {castCompanion} from './relic-companion-skills.mjs?v=relic-sculpt-1';
 
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const TAU=Math.PI*2;

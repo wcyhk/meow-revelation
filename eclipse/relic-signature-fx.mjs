@@ -1,4 +1,4 @@
-import {awakeningFx} from './relic-awakening-fx.mjs';
+import {awakeningFx} from './relic-awakening-fx.mjs?v=relic-sculpt-1';
 
 const wave=(o,a,d)=>({x:o.x+Math.cos(a)*d,z:o.z+Math.sin(a)*d});
 const releases={

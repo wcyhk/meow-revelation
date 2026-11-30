@@ -1,6 +1,6 @@
-import {awakeningFx} from './relic-awakening-fx.mjs';
+import {awakeningFx} from './relic-awakening-fx.mjs?v=relic-sculpt-1';
 import {chaseSummon,clearSummonShot,focusSummon} from './summon-combat.mjs?v=boss-borrow-1';
-import {castMiracle,miracleFootprint} from './relic-miracles.mjs';
+import {castMiracle,miracleFootprint} from './relic-miracles.mjs?v=relic-sculpt-1';
 import {blendPose,enemyPose} from './combat-motion.mjs?v=weapon-audit-1';
 import {telegraph} from './threats.mjs?v=skill-finish-1';
 import {hunterSignature} from './relic-hunt.mjs?v=skill-finish-1';
@@ -322,7 +322,7 @@ export function castAwakening(game,context){
   const {kind}=weapon.awakening;
   const tint=weapon.tone;
   const ahead=(p,a,d)=>{const q=point(p,a,d);game.bound(q);return q;};
-  const fx=(shape,p,options={})=>awakeningFx(view,shape,p,tint,options);
+  const fx=(shape,p,options={})=>awakeningFx(view,shape,p,tint,options,weapon.id);
   const burst=(p,r,power=1,force=.8)=>context.burst(p,r,power,0,false,force);
   const line=(a,b,width,scale,force,visited=new Set())=>{
     for(const foe of [...game.enemies,...game.breakables(),...(game.bossArena?.targets??[])]){

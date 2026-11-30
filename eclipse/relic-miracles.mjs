@@ -1,4 +1,4 @@
-import {awakeningFx} from './relic-awakening-fx.mjs';
+import {awakeningFx} from './relic-awakening-fx.mjs?v=relic-sculpt-1';
 import {strongestSummonTarget,summonEnemy,summonGap as distance} from './summon-combat.mjs';
 
 const PI=Math.PI;
@@ -31,7 +31,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
   const inside=(p,a,d)=>{const q=at(p,a,d);game.bound(q);return q;};
   const ring=(p,count,r,start=bearing)=>Array.from({length:count},(_,i)=>inside(p,start+2*PI*i/count,r));
   const circle=(p,size,power,force=.86)=>burst(p,size,power,0,false,force);
-  const fx=(shape,p,options,color=tint)=>awakeningFx(view,shape,p,color,options);
+  const fx=(shape,p,options,color=tint)=>awakeningFx(view,shape,p,color,options,weapon.id);
   const trace=(shape,a,b,life,size=.65,y=.66)=>fx(shape,a,{y,size,life,angle:-angle(a,b)+PI/2,dx:b.x-a.x,dz:b.z-a.z});
   const ray=(a,b,size=.68,y=.46,life=.27)=>fx('thread',a,{y,size,life,angle:PI/2-angle(a,b),stretchZ:distance(a,b)/size});
   const foes=(p,r)=>game.enemies.filter(foe=>summonEnemy(game,foe)&&distance(p,foe)<=r);
@@ -214,7 +214,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
       break;
     case 'paused-shots':
       fx('hourglass',center,{y:.22,size:2.26,life:1.57,spin:1.18});
-      fx('frost',center,{size:3.25,life:1.55});
+      fx('frost',center,{size:3.25,life:1.55,opacity:.35});
       for(const delay of [0,.24,.48])schedule(delay,()=>{
         for(const shot of game.hazards??[]){
           if(shot.kind==='projectile'&&distance(shot,center)<=3.25)shot.frozenUntil=Math.max(shot.frozenUntil??0,game.t+.85);
@@ -293,7 +293,8 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
       for(const side of [-1,1]){
         for(let i=0;i<4;i++){
           const p=inside(center,bearing+side*(PI*.5+.26),i*.72);
-          wall(p,.48,.90);fx('glass',p,{size:.90,y:.74,angle:-bearing,life:.93});
+          wall(p,.48,.90);
+          if(i||side===1)fx('glass',p,{size:.90,y:.74,angle:-bearing,life:.93});
         }
       }
       schedule(.89,()=>{

@@ -58,6 +58,7 @@ assert.ok(reflection.hits.some(({target})=>target===reflection.boss),'the prism 
 const emptyPrism=fixture('lotus-beads');
 emptyPrism.cast();emptyPrism.stepTo(1.38);
 assert.ok(emptyPrism.hits.length>0,'prism retains a fallback when no shots can be reflected');
+assert.equal(reflection.visuals[0].name,'relic-skill:lotus-beads','prism refraction uses its own suspended glass');
 
 const terrain=fixture('earth-beads');
 terrain.props.push(...[.78,-.92,1.50,1.63,3.8].map(z=>unit(3,z,'breakable')));
@@ -66,6 +67,7 @@ terrain.cast();terrain.stepTo(.34);
 assert.ok(terrain.props.every((prop,i)=>prop.hp===originalPropHealth[i]),'borrowing the obstacle shadows preserves the props');
 terrain.stepTo(1.24);
 assert.equal(terrain.hits.filter(hit=>hit.target===terrain.boss).length,3,'at most three nearby obstacles feed the meteors');
+assert.equal(terrain.visuals[0].name,'relic-skill:earth-beads','borrowed stones have an individually sculpted silhouette');
 const emptyGround=fixture('earth-beads');
 emptyGround.cast();emptyGround.stepTo(1.24);
 assert.equal(emptyGround.hits.filter(hit=>hit.target===emptyGround.boss).length,1);
@@ -75,6 +77,7 @@ reel.boss.x=4;
 Object.assign(reel.hero,{x:1.5,rolling:.25});
 reel.cast();reel.stepTo(.14);
 assert.equal(reel.hero.rollCool,0,'a roll inside the reel refreshes dodge');
+assert.equal(reel.visuals[0].name,'relic-skill:vritra-spear','the placed reel uses its dedicated copper winding');
 assert.ok(reel.hits.some(({target})=>target===reel.boss),'roll direction reaches the boss');
 const firstPower=reel.hits.reduce((total,hit)=>total+hit.amount,0);
 reel.stepTo(1.9);
@@ -90,7 +93,10 @@ for(const id of ['oni-bow','turtle-bow','zhurong-axe','snake','western-rifle']){
   if(id==='turtle-bow')props.push(barricade);
   cast();stepTo(1.55);
   assert.ok(hits.filter(hit=>hit.target===boss).length>=2,id+' attacks the highest threat repeatedly');
-  familiars.add(visuals[0]);
+  const silhouette=visuals[0];
+  assert.equal(silhouette.name,'relic-skill:'+id,id+' uses its dedicated summon effect');
+  assert.ok(silhouette.attributes.position.count<=3*700,id+' keeps its silhouette in one low-cost mesh');
+  familiars.add(silhouette);
   if(id==='oni-bow')assert.ok(hero.hp>45,'crossing shots heal');
   if(id==='turtle-bow')assert.ok(lesser.stun>.4&&barricade.hp<900,'the charge hits obstacles and stuns lesser foes');
   if(id==='zhurong-axe')assert.ok(hits.some(hit=>hit.target===lesser&&hit.force===1.18),'fire marks detonate around their target');

@@ -9,6 +9,7 @@ import {RoomLandscape} from './room-landscapes.mjs?v=clear-sight-1';
 import {CombatSpellFx} from './combat-spell-fx.mjs';
 import {CombatFeedback} from './combat-feedback.mjs?v=afterglow-1';
 import {SpellLighting} from './spell-lighting.mjs?v=forgeburst-1';
+import {relicSkillSculpt} from './relic-skill-sculpts.mjs';
 import {monument} from './map-art.mjs?v=forge-1';
 import {lightPaoDisplay} from './pao-materials.mjs?v=nightforge-1';
 import {frameWardenShot,wardenShotMix} from './warden-transformation.mjs';
@@ -17,6 +18,7 @@ import {moonPincerPreview} from './warden-moon-assist.mjs';
 import {wardenReinforcementSpecs,wardenSummonPattern} from './warden-reinforcements.mjs';
 import {local,weaponDetailRows,weaponSummary,weaponTheme,weaponThemeInk} from './journey-copy.mjs';
 const paoForms=new Set();
+const skillBufferPrimer=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false});
 
 function node(tag,kind,text){
   const element=document.createElement(tag);
@@ -470,6 +472,9 @@ export class WeaponViewer {
       if(part.geometry&&!part.geometry.boundingBox)part.geometry.computeBoundingBox();
     });
     scene.add(item);
+    const sculpt=relicSkillSculpt(job.weapon.id);
+    // Upload the skill buffer during the existing hidden preview draw.
+    if(sculpt)scene.add(new T.Mesh(sculpt,skillBufferPrimer));
     try{
       await renderer.compileAsync(scene,studioCamera);
       if(this.modelLoading?.weapon!==job.weapon&&(this.open||this.selection!==selection))return;

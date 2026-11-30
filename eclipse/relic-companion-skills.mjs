@@ -1,4 +1,4 @@
-import {awakeningFx} from './relic-awakening-fx.mjs';
+import {awakeningFx} from './relic-awakening-fx.mjs?v=relic-sculpt-1';
 import {chaseSummon,clearSummonShot,focusSummon,summonEnemy,summonGap as distance} from './summon-combat.mjs';
 
 const offset=(point,angle,reach)=>({x:point.x+Math.cos(angle)*reach,z:point.z+Math.sin(angle)*reach});
@@ -28,7 +28,7 @@ export function castCompanion(game,{origin,center,heading,strike,burst,schedule,
   const familiar=view.relicCompanion(weapon,point,lifetime);
   const tracker={};
   const memory=new WeakMap();
-  const fx=(shape,p,settings,color=tint)=>awakeningFx(view,shape,p,color,settings);
+  const fx=(shape,p,settings,color=tint)=>awakeningFx(view,shape,p,color,settings,id);
   const line=(from,to,width,hit)=>{
     const length=distance(from,to);
     if(length<.05)return;

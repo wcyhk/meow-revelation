@@ -1,4 +1,4 @@
-import {awakeningFx} from './relic-awakening-fx.mjs';
+import {awakeningFx} from './relic-awakening-fx.mjs?v=relic-sculpt-1';
 
 // Starting and ending coordinates relative to the direction of the cast.
 // Each pair also specifies its vertical motion, opening size and spin.
@@ -21,7 +21,7 @@ export const trajectories={
   stamp:  [[.44,0,.56,.48,0,-.04,.95,0],[.59,.15,.25,.62,-.13,.01,.68,-1.1]],
 };
 
-export function relicGestureFx(view,profile,point,tint,angle,contact=false){
+export function relicGestureFx(view,profile,point,tint,angle,contact=false,sculpted=false){
   const [style,...shapes]=profile;
   const x=Math.cos(angle),z=Math.sin(angle);
   for(const [index,shape] of shapes.entries()){
@@ -30,11 +30,12 @@ export function relicGestureFx(view,profile,point,tint,angle,contact=false){
     const forward=to-from, strafe=endSide-side;
     const life=(index?.33:.38)+(style==='orbit'||style==='pulse'?.14:0);
     const height=contact?Math.max(.20,point.y-.19):point.y;
-    awakeningFx(view,shape,{x:point.x+x*from-z*side,z:point.z+z*from+x*side},
-      index?tint:((tint&0xfefefe)>>>1)+0x796e60,{
+    const color=index||sculpted?tint:((tint&0xfefefe)>>>1)+0x796e60;
+    const opacity=sculpted?(index?.39:.49):(index?.51:.78);
+    awakeningFx(view,shape,{x:point.x+x*from-z*side,z:point.z+z*from+x*side},color,{
         y:Math.max(.10,height+y),dx:x*forward-z*strafe,dz:z*forward+x*strafe,lift:endY-y,
         angle:-angle+(index?-.35:.11),size:size*(contact?1.16:1),life,spin,
-        growth:style==='drawIn'?-.48:style==='pulse'?.82:.27,opacity:index?.51:.78,
+        growth:style==='drawIn'?-.48:style==='pulse'?.82:.27,opacity,
       });
   }
 }

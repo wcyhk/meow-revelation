@@ -1,4 +1,5 @@
 import * as T from '../three.min.mjs';
+import {relicSkillSculpt} from './relic-skill-sculpts.mjs';
 
 const ring=(sides,red=.045)=>new T.TorusGeometry(1,red,4,sides).rotateX(-Math.PI/2);
 const silhouette=(points,depth=.035)=>{
@@ -59,9 +60,11 @@ const faceted=new Set(['shadowWing','cartWake','forgeBrand','inkTooth','paperSea
 
 export const awakeningShapes=new Set([...Object.keys(art),...Object.keys(nativeArt)]);
 const materialKey='relic-faceted-energy';
-function facetedEnergy(){
+const sculptMaterialKey='relic-sculpted-energy';
+function facetedEnergy(sculpted=false){
   return new T.ShaderMaterial({
     uniforms:{life:{value:0},opacity:{value:1},tint:{value:new T.Color()}},
+    defines:sculpted?{SCULPTED_ENERGY:1}:{},
     vertexShader:`
       varying vec3 facetPosition, facetNormal;
       void main(){
@@ -74,28 +77,42 @@ function facetedEnergy(){
       uniform vec3 tint;
       varying vec3 facetPosition,facetNormal;
       void main(){
-        float edge=pow(1.-abs(normalize(facetNormal).z),2.2);
+        vec3 normal=normalize(facetNormal);
+        float edge=pow(1.-abs(normal.z),2.2);
         float travel=dot(facetPosition,vec3(.64,.36,.31));
         float flash=exp(-abs(travel+1.1-life*3.2)*6.0);
         vec3 p=facetPosition*vec3(8.0,13.0,10.0);
         float veins=pow(.5+.5*sin(p.x+p.y*1.71+p.z+sin(p.z*.92)*1.16-life*4.5),8.);
-        vec3 lit=mix(tint,vec3(1.,.92,.82),clamp(.62*edge+.47*flash+.28*veins,0.,.82));
-        gl_FragColor=vec4(lit,opacity*(.28+.27*edge+.48*flash+.27*veins));
+        #ifdef SCULPTED_ENERGY
+          float light=max(0.,dot(normal,vec3(-.33,.58,.74)));
+          float trim=clamp(.27*edge+.35*flash+.24*veins,0.,.73);
+          vec3 body=tint*(.24+.49*light+.17*veins);
+          vec3 gleam=mix(tint,vec3(1.,.93,.80),.40);
+          gl_FragColor=vec4(mix(body,gleam,trim),opacity*(.57+.22*edge+.15*light));
+        #else
+          vec3 lit=mix(tint,vec3(1.,.92,.82),clamp(.62*edge+.47*flash+.28*veins,0.,.82));
+          gl_FragColor=vec4(lit,opacity*(.28+.27*edge+.48*flash+.27*veins));
+        #endif
         #include <colorspace_fragment>
       }`,
-    transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,blending:T.AdditiveBlending,
+    transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+    blending:sculpted?T.NormalBlending:T.AdditiveBlending,
   });
 }
 
-export function awakeningFx(view,shape,p,tint,{size=1,life=.5,y=.14,angle=0,dx=0,dz=0,lift=0,spin=0,stretchZ,stretchY,growth=0,opacity=.88}={}){
-  const material=faceted.has(shape)?view.effectMaterial(materialKey,facetedEnergy):undefined;
+const sculptedEnergy=()=>facetedEnergy(true);
+
+export function awakeningFx(view,shape,p,tint,{size=1,life=.5,y=.14,angle=0,dx=0,dz=0,lift=0,spin=0,stretchZ,stretchY,growth=0,opacity=.88}={},relic){
+  const sculpt=relic&&relicSkillSculpt(relic,shape);
+  const key=sculpt?sculptMaterialKey:materialKey;
+  const material=sculpt||faceted.has(shape)?view.effectMaterial(key,sculpt?sculptedEnergy:facetedEnergy):undefined;
   if(material){
     material.uniforms.tint.value.setHex(tint);
     material.uniforms.life.value=0;
     material.uniforms.opacity.value=opacity;
   }
-  const fx=view.addEffect(art[shape]??nativeArt[shape],{x:p.x,y,z:p.z},tint,life,
-    {material,materialKey,scale:size,growth,opacity,fade:true,angle,order:76});
+  const fx=view.addEffect(sculpt??art[shape]??nativeArt[shape],{x:p.x,y,z:p.z},tint,life,
+    {material,materialKey:key,scale:size,growth,opacity,fade:true,angle,order:76});
   fx.combatClock=true;
   if(dx||dz)fx.travel={x:dx/life,z:dz/life};
   if(lift)fx.vertical={from:y,to:y+lift,duration:life};

@@ -1,9 +1,9 @@
 import {comboMove} from './weapon-combos.mjs?v=weapon-audit-1';
 import {linkResonances} from './link-blessings.mjs?v=resonance-1';
-import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=skill-finish-1';
-import {awakeningFootprint} from './relic-awakenings.mjs?v=skill-finish-1';
-import {nativeRelicSignature} from './relic-signature-fx.mjs';
-import {companionSpawn} from './relic-companion-skills.mjs';
+import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=relic-sculpt-1';
+import {awakeningFootprint} from './relic-awakenings.mjs?v=relic-sculpt-1';
+import {nativeRelicSignature} from './relic-signature-fx.mjs?v=relic-sculpt-1';
+import {companionSpawn} from './relic-companion-skills.mjs?v=relic-sculpt-1';
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const hitMargin=(unit,boss,other=0)=>unit.kind==='boss'?boss*(unit.bodyScale??1):other;

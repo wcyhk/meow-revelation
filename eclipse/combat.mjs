@@ -630,7 +630,7 @@ function linkedResonance(game,power,tier,fusion) {
   };
 }
 
-export function invokeLinkedArm(game,link,wind,fusion) {
+export function invokeLinkedArm(game,link,wind,fusion,perform) {
   const {hero:h,view,weapon:arm}=game;
   const {tone}=arm;
   const marks=link.contacts;
@@ -644,7 +644,8 @@ export function invokeLinkedArm(game,link,wind,fusion) {
     return d>.09?[(to.x-from.x)/d,(to.z-from.z)/d]:[link.dx,link.dz];
   };
   const [dx,dz]=toward(origin,focus());
-  view.castElements?.(h,arm,[dx,dz]);
+  if(arm.id==='tiger')perform([dx,dz]);
+  else game.schedule(wind,()=>perform([dx,dz]));
   h.dx=dx; h.dz=dz;
   if (Math.abs(dx)>.12) h.face=Math.sign(dx);
   h.attackAge=0;

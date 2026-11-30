@@ -5,7 +5,7 @@ import {bossDossier,bossDossiers,drillEncounter} from './boss-dossiers.mjs?v=bos
 import {practiceLoadout} from './catalogue.mjs?v=ascendant-1';
 import {WeaponViewer} from './weapon-viewer.mjs?v=clear-sight-1';
 import {damageHud,damageReport,PracticeDamage} from './practice-damage.mjs?v=dojo-1';
-import {Scenery} from './scenery.mjs?v=skill-finish-1';
+import {Scenery} from './scenery.mjs?v=artisan-skills-1';
 import {OnlinePlayer} from './online-player.mjs';
 import {PlayerUI} from './player-ui.mjs';
 import {ActiveRunClock} from './challenge-records.mjs';
@@ -14,7 +14,7 @@ import {InterfaceMotion} from './interface-motion.mjs?v=lantern-ui-1';
 import {StoryDepth} from './story-depth.mjs?v=afterglow-1';
 import {titleFlare} from './title-flare.mjs?v=golden-veil-1';
 import {heroFrames} from './actor-art.mjs?v=ascendant-1';
-import {Audio} from './audio.mjs?v=skill-finish-1';
+import {Audio} from './audio.mjs?v=artisan-skills-1';
 import {Input} from './input.mjs?v=desktop-controls-1';
 import {Soundtrack} from './soundtrack.mjs?v=opening-pace-1';
 import {arms} from './armory.mjs?v=emberlight-1';
@@ -22,14 +22,15 @@ import {ending,storyPrimer} from './campaign.mjs?v=story-repair-1';
 import {enemySpec, patterns, stages} from './expedition.mjs?v=story-repair-1';
 import {blessingRankCap, blessings, buildStats, relicBlessingCast, relicBlessingHit, schoolProgress, schools} from './blessings.mjs?v=boss-borrow-1';
 import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=skill-finish-1';
-import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith} from './combat.mjs?v=skill-finish-1';
+import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith} from './combat.mjs?v=artisan-skills-1';
 import {RoomObjective,fieldNotes} from './objectives.mjs?v=expedition-beats-1';
 import {invokeSchool} from './schools.mjs?v=nightforge-1';
 import {BossArena} from './boss-arena.mjs?v=expedition-beats-1';
 import {BossReversal,bossDamageScale} from './boss-reversal.mjs?v=opening-pace-1';
 import {drawBossEncounter} from './arena-draw.mjs?v=shifting-2';
 import {bossArenas} from './arena-layouts.mjs?v=bestiary-1';
-import {advanceReaction, blendPose, enemyPose, heroAction, heroPose, reactionPose, reactionTime, recoil} from './combat-motion.mjs?v=weapon-audit-1';
+import {advanceReaction, blendPose, enemyPose, heroAction, heroPose, reactionPose, reactionTime, recoil} from './combat-motion.mjs?v=artisan-skills-1';
+import {relicPerformances} from './relic-performances.mjs?v=artisan-skills-1';
 import {comboMove, comboNames, comboTiming, linkWindow, skillLinks} from './weapon-combos.mjs?v=weapon-audit-1';
 import {linkResonances, linkTier, resonanceMarks, resonancePreview, resonanceText} from './link-blessings.mjs?v=resonance-1';
 import {fusionChoices, pickFusion} from './link-fusions.mjs?v=nightfall-1';
@@ -125,7 +126,7 @@ export class Game {
     this.difficulty=difficulties.vigil;
     this.progress=new Progression();
     this.branchCombat=new BranchCombat(view);
-    this.weaponViewer=new WeaponViewer(view,makeWeaponPractice);
+    this.weaponViewer=new WeaponViewer(view,(preview,weapon,kind)=>makeWeaponPractice(preview,weapon,kind,this.audio));
     this.practiceDraft={boss:bossDossiers[0],weapon:arms[0],ranks:new Map(),phase:0,seed:null};
     this.practiceRun=null;
     this.testMode=false;
@@ -1375,6 +1376,7 @@ export class Game {
 
   cast(input,link=this.readyLink()) {
     const h = this.hero;
+    const weapon=this.weapon, performance=relicPerformances[weapon.id];
     const aim=input.spellAim&&!link?this.skillAim(input.spellAim.drag):null;
     this.view.releaseSigil(h);
     if(castAwakeningMove(this,input,aim))return;
@@ -1384,26 +1386,35 @@ export class Game {
       relicBlessingCast(this,{x:landing.x,z:landing.z},this.weapon);
     }
     const direction=aim?[aim.dx,aim.dz]:this.aim(input,Math.max(h.reach+.8,h.spellRadius+.55));
-    if(!link||hunter)this.view.castElements(h,this.weapon,direction);
     h.spellCool = h.spellTime;
     h.link=null;
-    h.skillContact=hunter?null:{weapon:this.weapon,source:link?'link':'skill',until:this.t+4.6};
+    const sustained=['boss','form','berserk','mirror','convert','summon'].includes(weapon.awakening?.kind);
+    h.skillContact=hunter?null:{weapon,source:link?'link':'skill',until:this.t+(sustained||weapon.spell?.action==='minion'?8:4.6)};
     if(hunter){
+      this.view.castElements(h,weapon,direction);
       const spec=relicHunterSpec(this.weapon,this.stage.floor,this.difficulty);
       startBossForm(this,{spec,phase:1},h.spellDamage,link?'link':'skill');
       h.atk=Math.max(h.atk,.16);
       this.audio.arm(this.weapon.id);
     }else if (link) {
-      const profile=skillLinks[this.weapon.id];
+      const profile=skillLinks[weapon.id];
       const fusion=this.fusionForLink(link);
       const wind=profile.wind+(fusion?.ultimate?.065:0);
       const recovery=.22-linkResonances.wind.recovery[h.resonance.wind];
+      const perform=direction=>{
+        this.view.castElements(h,weapon,direction);
+        this.audio.link(weapon.id,true);
+      };
       if (fusion?.ultimate) {
-        this.view.castElements(h,this.weapon,[link.dx,link.dz]);
+        h.dx=link.dx;h.dz=link.dz;
+        if(Math.abs(h.dx)>.12)h.face=Math.sign(h.dx);
+        h.attackAge=0;
+        this.schedule(wind,()=>perform([link.dx,link.dz]));
         launchUltimate(this,link,wind,fusion);
+      } else {
+        invokeLinkedArm(this,link,wind,fusion,perform);
       }
-      else invokeLinkedArm(this,link,wind,fusion);
-      if (!h.rush) heroAction(h,'link',profile,{cycle:wind+recovery,hits:[{at:wind}]});
+      if (!h.rush) heroAction(h,'link',profile,{cycle:wind+recovery,hits:[{at:wind}]},performance);
       h.atk=h.rush ? .26 : wind+recovery;
       h.atkTotal=h.atk;
       h.combo=h.comboLeft=0;
@@ -1413,11 +1424,11 @@ export class Game {
         h.linkGuard={left:2.8,scale:1-linkResonances.ward.guard[h.resonance.ward],fusion:fusion?.id==='counter'?fusion:null};
         this.view.sealFx(h.x,h.z,0xa9eee0,1.10,.46);
       }
-      this.audio.link(this.weapon.id,true);
       giftCast(this,link);
     } else {
+      this.view.castElements(h,weapon,direction);
       invokeArm(this,input,aim);
-      if (!h.rush) heroAction(h,'cast');
+      heroAction(h,'cast',null,null,performance);
       h.atk=Math.max(h.atk,.16);
       this.audio.arm(this.weapon.id);
     }
@@ -1547,7 +1558,7 @@ export class Game {
     if(!cue||cue.source!==source||cue.until<=this.t)return;
     this.hero.skillContact=null;
     this.view.skillContact?.(unit,cue.weapon,source==='link',origin);
-    this.audio.skillContact?.(cue.weapon.element??cue.weapon.effect,source==='link');
+    this.audio.skillContact?.(cue.weapon.id,source==='link');
   }
 
   hit(unit,amount,origin,knock,tint=this.weapon.tone,weight,report,source) {
@@ -3221,12 +3232,14 @@ export class Game {
   }
 }
 
-function makeWeaponPractice(view,weapon,kind) {
+function makeWeaponPractice(view,weapon,kind,sound) {
   const practice=Object.create(Game.prototype);
   const hero=makeHero();
   Object.assign(hero,{x:-3.2,z:.5,dx:1,dz:0});
+  if(kind==='skill')void sound.start().catch(()=>{});
   Object.assign(practice,{view,weapon,hero,t:0,state:'preview',rituals:[],relicWalls:[],learned:new Set(),autoReady:new Map(),
-    branchCombat:{},audio:{attack(){},arm(){},ghostRifle(){},link(){}},enemies:[],
+    branchCombat:{},audio:{attack(){},arm:id=>sound.arm(id),ghostRifle(){},link(){},
+      skillContact:(id,linked)=>sound.skillContact(id,linked)},enemies:[],
     stage:{...modeStage(stages[0],difficulties.vigil),props:[]}});
   practice.ranks=buildStats(hero,weapon,1,[]);
   practice.hazards=[];

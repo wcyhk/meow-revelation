@@ -1,6 +1,7 @@
 import {huntById} from './relic-arsenal.mjs?v=weapon-audit-1';
 import {PulseScore} from './score.mjs?v=opening-pace-1';
 import {playWardenVoice} from './warden-voices.mjs';
+import {playRelicVoice} from './relic-voices.mjs?v=artisan-skills-1';
 
 const attackVoices={
   tiger:{noise:2160,pitch:219,shape:'triangle'},
@@ -16,12 +17,6 @@ const attackVoices={
   reaper:{noise:1770,pitch:123,shape:'triangle'},bell:{noise:910,pitch:313,shape:'sine'},
   fangs:{noise:2680,pitch:240,shape:'triangle'},cannon:{noise:620,pitch:105,shape:'sawtooth'},
 };
-const skillVoices={
-  fire:[165,58,1250],ice:[790,386,3600],lightning:[515,147,4800],
-  wind:[376,116,2200],water:[254,87,1650],poison:[152,68,910],void:[190,49,1120],
-  stone:[124,34,770],gold:[620,174,2480],blood:[134,54,970],
-};
-
 export class Audio {
   constructor() {
     this.muted = false;
@@ -279,19 +274,10 @@ export class Audio {
   }
 
   link(id,cast) {
-    if (!this.context||this.muted) return;
-    const now=this.context.currentTime;
-    const {noise,pitch,shape}=attackVoices[id]??attackVoices[huntById.get(id)?.combo]??attackVoices.tiger;
-    if (!cast) {
-      this.note(pitch*1.8,pitch*2.32,now,.095,.075,'sine',.008);
-      return;
-    }
-    this.note(pitch*1.12,pitch*1.64,now,.13,.084,'triangle',.012);
-    this.rasp(now+.075,.13,.20,noise*1.13);
-    this.note(pitch*.88,pitch*.33,now+.085,.22,.14,shape,.009);
-    if (id==='flameblade'||id==='qilin') this.note(100,42,now+.10,.27,.15,'triangle',.008);
-    if (id==='stormbow') [1,1.36,1.62].forEach((factor,i)=>this.note(415*factor,170*factor,now+.10+i*.09,.12,.086,'triangle',.007));
-    if (id==='frostlute') this.note(622,610,now+.34,.33,.11,'sine',.01);
+    if(cast){playRelicVoice(this,id,'open',true);return;}
+    if(!this.context||this.muted)return;
+    const {pitch}=attackVoices[id]??attackVoices[huntById.get(id)?.combo]??attackVoices.tiger;
+    this.note(pitch*1.8,pitch*2.32,this.context.currentTime,.095,.075,'sine',.008);
   }
 
   weave(id,pulse=0) {
@@ -331,52 +317,7 @@ export class Audio {
   }
 
   arm(id) {
-    if (!this.context) return;
-    const now=this.context.currentTime;
-    const relic=huntById.get(id);
-    if(relic){
-      const voice=attackVoices[relic.combo];
-      const count=Math.min(4,relic.spell.hits+1);
-      for(let i=0;i<count;i++){
-        const pitch=voice.pitch*(1+(relic.sigil%7)*.033+i*.12);
-        this.note(pitch,pitch*(relic.element==='light'?.95:.42),now+i*.078,.24,.095,voice.shape,.012);
-      }
-      this.rasp(now,.12,.13,voice.noise);
-      return;
-    }
-    if (['reaper','bell','fangs','cannon'].includes(id)) {
-      const {pitch,noise,shape}=attackVoices[id];
-      for(let i=0;i<(id==='bell'?3:2);i++) this.note(pitch*(1+i*.37),pitch*(id==='bell'?.97:.33),now+i*.16,.28,.145,shape,.008);
-      this.rasp(now,.21,.20,noise);
-    } else if (id==='tiger') {
-      this.rasp(now,.18,.25,1570);
-      this.note(375,98,now,.26,.13,'triangle');
-    } else if (id==='dragon') {
-      for (let i=0;i<3;i++) {
-        this.rasp(now+i*.24,.12,.23,2350);
-        this.note(156,65,now+i*.24,.17,.14,'sawtooth');
-      }
-    } else if (id==='phoenix') {
-      for (let i=0;i<3;i++) this.note(390-i*34,80,now+i*.19,.24,.15,'triangle');
-      this.rasp(now,.17,.18,1100);
-    } else if (id==='turtle') {
-      [293,463,587].forEach((pitch,index)=>this.note(pitch,pitch*.96,now+index*.07,.52,.12,'sine',.03));
-    } else if (id==='flameblade') {
-      for (let i=0;i<3;i++) this.rasp(now+i*.22,.17,.17,1070+i*160);
-      this.note(103,41,now,.48,.19,'triangle',.028);
-    } else if (id==='stormbow') {
-      for (let i=0;i<4;i++) this.note(290-i*31,65,now+i*.13,.13,.095,'sawtooth');
-    } else if (id==='windhalberd') {
-      for (let i=0;i<3;i++) this.rasp(now+i*.23,.16,.17,1400+i*340);
-    } else if (id==='frostlute') {
-      [330,392,523,659].forEach((pitch,i)=>this.note(pitch,pitch*.994,now+i*.05,.63,.11,'sine',.014));
-    } else if (id==='chakra') {
-      this.note(540,110,now,.52,.11,'triangle',.022);
-      this.note(680,360,now+.18,.39,.068,'sine',.021);
-    } else {
-      this.note(92,32,now,1.08,.20,'triangle',.065);
-      this.rasp(now,.19,.16,610);
-    }
+    playRelicVoice(this,id,'open');
   }
 
   relicRoar(weapon){
@@ -412,13 +353,8 @@ export class Audio {
     this.update();
   }
 
-  skillContact(element,linked){
-    if(!this.context||this.muted)return;
-    const [start,end,filter]=skillVoices[element]??skillVoices.gold;
-    const now=this.context.currentTime;
-    this.rasp(now,.085,linked?.145:.10,filter);
-    this.note(start,end,now,.165,.135,'triangle',.004);
-    if(linked)this.note(start*1.53,end*1.34,now+.025,.14,.08,'sine',.005);
+  skillContact(id,linked){
+    playRelicVoice(this,id,'hit',linked);
   }
 
   update() {

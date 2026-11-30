@@ -36,7 +36,7 @@ export function advanceReaction(unit,dt) {
 
 // Pose components are hand reach, lift, horizontal sweep, tip pitch, grip roll, and body weight.
 const hold=[.12,.04,0,.25,0,0];
-const gestures={
+export const gestures={
   rake:       [[-.20,.14,-1.08,.89,.29,-.44],[.64,.12,1.08,1.29,-.58,.68]],
   return:     [[-.22,.29,1.17,.84,-.30,-.39],[.67,-.04,-1.20,1.43,.51,.73]],
   spin:       [[-.31,.02,-2.11,.97,.41,-.61],[.76,.18,2.30,1.36,-.76,.91]],
@@ -75,18 +75,26 @@ const gestures={
   fangPounce: [[-.49,.13,-.41,1.19,.32,-.56],[1.19,.24,.22,1.61,-.48,1.08]],
   firelock:   [[.22,.29,.04,.91,.09,-.27],[.79,.29,.02,1.56,-.02,.45]],
   firelockHeavy:[[.01,.51,-.21,.82,.31,-.64],[1.05,.37,.02,1.59,-.18,.82]],
+  recoil:     [[.58,.29,.04,1.48,-.05,.52],[-.32,.73,.16,.72,.29,-.77]],
+  stitch:     [[.13,.35,-.57,.86,.56,-.25],[.71,.08,.50,1.29,-.71,.45]],
+  call:       [[-.39,.30,.51,.32,-.46,-.45],[.41,.95,-.69,.12,.41,.54]],
+  count:      [[.39,.06,.22,.91,.52,-.22],[.22,.64,-.21,.49,-.44,.27]],
+  twist:      [[-.12,.62,1.25,.64,-.79,-.42],[.54,.19,-.86,1.37,.90,.69]],
+  folio:      [[.33,.31,-.30,1.06,-.63,-.29],[.78,.39,.63,.73,.69,.44]],
+  fold:       [[.43,.31,-.83,.57,.64,-.46],[.12,.07,.38,1.25,-.28,.30]],
   cast:       [[-.13,.59,-.48,.29,.29,-.38],[.56,.48,.31,.77,-.33,.62]],
 };
-const pointed=new Set(['lift','shell','jab','double','lunge','ember','backfire','overhead','spear','hook','whirl','followLunge','ignite','harvest','bellTap','fangPounce','firelock','firelockHeavy']);
+const pointed=new Set(['lift','shell','jab','double','lunge','ember','backfire','overhead','spear','hook','whirl','followLunge','ignite','harvest','bellTap','fangPounce','firelock','firelockHeavy','recoil','stitch','twist']);
 const bowDraw={draw:.46,splitdraw:.72,fulldraw:1};
 const sweepMoves=new Set(['spin','whirl']);
 const chargedMoves=new Set(['spin','thunder','phoenix','shell','lunge','overhead','fulldraw','whirl','frost','moon','fangPounce','firelockHeavy']);
 
-export function heroAction(hero,kind,move,timing) {
+export function heroAction(hero,kind,move,timing,performance) {
   const casting=kind==='cast';
   hero.motion={
-    kind,projectile:move?.shape==='arrow',name:casting?'cast':move.pose,dx:hero.dx,dz:hero.dz,face:hero.face,
-    timing:casting?{cycle:.32,hits:[{at:.105}]}:timing,
+    kind,projectile:move?.shape==='arrow',name:performance?.prepare??(casting?'cast':move.pose),
+    release:performance?.release,dx:hero.dx,dz:hero.dz,face:hero.face,
+    timing:casting?{cycle:performance?.recovery??.32,hits:[{at:performance?performance.recovery*.21:.105}]}:timing,
   };
 }
 
@@ -102,10 +110,11 @@ function poseBetween(from,to,portion) {
 export function heroPose(hero) {
   const action=hero.motion;
   if (!action||hero.rolling>0) return null;
-  const {name,dx,dz,face,timing}=action;
+  const {name,release=name,dx,dz,face,timing}=action;
   const age=hero.attackAge;
   if (age>=timing.cycle) return null;
-  const [ready,contact]=gestures[name];
+  const [ready]=gestures[name];
+  const [,contact]=gestures[release];
   const first=timing.hits[0].at;
   const last=timing.hits.at(-1).at;
   const backswing=first*(name==='fulldraw'?.91:.72);
@@ -122,7 +131,7 @@ export function heroPose(hero) {
   }
   const [reach,raise,sweep,pitch,roll,weight]=hand;
   const side=directionX(dx,dz,face);
-  const turn=sweepMoves.has(name)?sweep*.19:sweep*.10;
+  const turn=sweepMoves.has(name)||sweepMoves.has(release)?sweep*.19:sweep*.10;
   const draw=bowDraw[name]??0;
   return {
     face,
@@ -132,7 +141,7 @@ export function heroPose(hero) {
     squash:1+Math.min(0,weight)*.13+Math.max(0,raise)*.09,
     stretch:1+Math.max(0,weight)*.13,
     bob:Math.max(0,raise)*.21+Math.max(0,weight)*.054,
-    grip:{dx,dz,reach,raise,sweep,pitch,roll,pointed:pointed.has(name),projectile:action.projectile,
+    grip:{dx,dz,reach,raise,sweep,pitch,roll,pointed:pointed.has(age<first?name:release),projectile:action.projectile,
       contact:timing.hits.some(hit=>Math.abs(age-hit.at)<.042),
       draw:age<first?draw*ease(age/Math.max(.001,backswing)):0,
       charge:age<first&&chargedMoves.has(name)?ease(age/first):0,

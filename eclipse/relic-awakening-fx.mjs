@@ -56,6 +56,8 @@ const nativeArt={
 };
 
 const faceted=new Set(['shadowWing','cartWake','forgeBrand','inkTooth','paperSeal','cairn','lens','spur',...Object.keys(nativeArt)]);
+
+export const awakeningShapes=new Set([...Object.keys(art),...Object.keys(nativeArt)]);
 const materialKey='relic-faceted-energy';
 function facetedEnergy(){
   return new T.ShaderMaterial({

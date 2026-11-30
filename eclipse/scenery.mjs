@@ -36,6 +36,8 @@ import {WardenGround,wardenStrikeLook} from './warden-ground.mjs';
 import {wardenThreatPhase} from './threats.mjs?v=world-3d-1';
 import {AttackWarnings} from './attack-warnings.mjs';
 import {CombatSpellFx,fieldEffects,guardEffects} from './combat-spell-fx.mjs';
+import {relicPerformances} from './relic-performances.mjs?v=artisan-skills-1';
+import {relicGestureFx} from './relic-performance-fx.mjs?v=artisan-skills-1';
 
 const PI = Math.PI;
 const baseCastLooks={
@@ -1706,10 +1708,17 @@ export class Scenery {
     hero.forgeFlareAt=this.time;
     const element=weapon.element??weaponElements[weapon.id]??weapon.effect;
     const angle=Math.atan2(dz,dx);
-    this.elementBurst(hero.x+dx*.24,.34,hero.z+dz*.24,weapon.tone,element,12,1.0,angle);
-    if(!weapon.awakening)this.spellAccent({x:hero.x,y:.15,z:hero.z},{action:weapon.spell?.action??baseCastLooks[weapon.id],element,
-      tint:weapon.tone,radius:weapon.spell?.action==='minion'?1.64:2.06,angle,
-      seed:weapon.sigil??spellIndex(weapon.id),power:.87});
+    const point={x:hero.x+dx*.24,y:.34,z:hero.z+dz*.24};
+    this.elementBurst(point.x,point.y,point.z,weapon.tone,element,12,1.0,angle);
+    const performance=relicPerformances[weapon.id];
+    if(performance){
+      this.spellLighting.emit(point,{action:'weapon-release',element,tint:weapon.tone,radius:1.88,power:.76,sourceHeight:true});
+      relicGestureFx(this,performance.opening,point,weapon.tone,angle);
+    }else if(!weapon.awakening){
+      this.spellAccent({x:hero.x,y:.15,z:hero.z},{action:weapon.spell?.action??baseCastLooks[weapon.id],element,
+        tint:weapon.tone,radius:weapon.spell?.action==='minion'?1.64:2.06,angle,
+        seed:weapon.sigil??spellIndex(weapon.id),power:.87});
+    }
     if(element==='water'||element==='fire')this.feedback.surge(element,hero,.64);
   }
 
@@ -1726,6 +1735,8 @@ export class Scenery {
     const point={x:unit.x,y:Math.max(.42,unit.spec.height*.42),z:unit.z};
     this.spellLighting.emit(point,{action:'weapon-release',element,tint:weapon.tone,radius:linked?2.25:1.55,power:linked?.93:.76,sourceHeight:true});
     this.elementBurst(point.x,point.y,point.z,weapon.tone,element,this.mobile?6:10,.92,angle);
+    const performance=relicPerformances[weapon.id];
+    if(performance)relicGestureFx(this,performance.contact,point,weapon.tone,angle,true);
   }
 
   effectMaterial(key,create) {

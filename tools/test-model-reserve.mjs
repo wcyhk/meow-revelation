@@ -36,6 +36,7 @@ assert.notEqual(twin.hitFlash,second.hitFlash);
 assert.equal(builds,2);
 pool.release(second);pool.release(twin);
 assert.equal(pool.stats.count,2);
+assert.notEqual(pool.key(entry,spec),pool.key(entry,{...spec,rigBatches:true}),'packed and unpacked rig geometry must have different reserve entries');
 const different=pool.take({...entry,palette:[4,3,2,1]},4,true,spec);
 assert.notEqual(different,first,'palette variants must not inherit a cached appearance');
 pool.release(different);

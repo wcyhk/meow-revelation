@@ -1,11 +1,11 @@
-import {mountBestiary,poseBestiary,removeBestiary} from './bestiary-models.mjs?v=warden-rig-1';
-import {ModelReserve} from './model-reserve.mjs?v=warden-rig-1';
+import {mountBestiary,poseBestiary,removeBestiary} from './bestiary-models.mjs?v=twin-rig-1';
+import {ModelReserve} from './model-reserve.mjs?v=twin-rig-1';
 import {format, t as textForLocale} from './locale.mjs';
 import {shapeAura} from './boss-aura.mjs?v=emberlight-1';
 import * as T from '../three.min.mjs';
 import {CombatFeedback,addHitSurface} from './combat-feedback.mjs?v=forged-arsenal-1';
 import {armLighting, arms, borrowForge, disposeForge, forge, recycleForge, shapeBow} from './armory.mjs?v=emberlight-1';
-import {stages,enemySpec} from './expedition.mjs?v=world-3d-1';
+import {stages,enemySpec} from './expedition.mjs?v=twin-rig-1';
 import {battleTextures, disposeForm, nightmareForm, particleShapes} from './battle-effects.mjs?v=practice-1';
 import {ArenaArt} from './arena-art.mjs?v=forged-arsenal-1';
 import {AdditiveEffectBatch} from './effect-batch.mjs';
@@ -503,7 +503,7 @@ export class Scenery {
     for(const spec of specs){
       const entry=spec.bestiary??spec.model;
       if(!entry)continue;
-      const key=(spec.reinforcement?'echo:':'room:')+this.bossModelReserve(spec).key(entry,spec);
+      const key=this.bossModelReserve(spec).key(entry,spec);
       if(!batches.has(key))batches.set(key,[]);
       batches.get(key).push(spec);
     }
@@ -667,7 +667,7 @@ export class Scenery {
   }
 
   setStage(stage,fixtures) {
-    if(!stage.guardian?.finalWarden)this.clearEchoReserve();
+    this.clearEncounterReserve(stage);
     this.stage = stage;
     this.bossFrame={zoom:1,x:0,y:0};
     this.feedback.clear();
@@ -917,14 +917,15 @@ export class Scenery {
   }
 
   bossModelReserve(spec){
-    // The four late summons have a separate lifetime from the opening wave.
-    const key=spec.reinforcement?'echoReserve':'modelReserve';
+    // Protect warmed guards from eviction while preparing the twins or Warden's echoes.
+    const key=spec.rigBatches||spec.reinforcement?'encounterReserve':'modelReserve';
     return this[key]??=new ModelReserve(this.scene,mountBestiary,removeBestiary,this.mobile);
   }
 
-  clearEchoReserve(){
-    this.echoReserve?.clear();
-    this.echoReserve=null;
+  clearEncounterReserve(stage){
+    if(stage?.floor===75||stage?.guardian?.finalWarden)return;
+    this.encounterReserve?.clear();
+    this.encounterReserve=null;
   }
 
   prepareBoss(visual,spec,frameBoss=false) {
@@ -1477,7 +1478,7 @@ export class Scenery {
     return {root,energy};
   }
 
-  removeActor(visual) {
+  removeActor(visual,{reuseRig=true}={}) {
     const {art,shade,rim,form,effigy,relicCrest,relicCrown,bestiary,bestiaryReserve}=visual;
     this.feedback.forget(visual);
     this.scene.remove(art, shade, rim);
@@ -1496,7 +1497,7 @@ export class Scenery {
       relicCrown.material.dispose();
     }
     if(bestiary){
-      if(bestiaryReserve===this.modelReserve||bestiaryReserve===this.echoReserve)bestiaryReserve.release(bestiary);
+      if(reuseRig&&(bestiaryReserve===this.modelReserve||bestiaryReserve===this.encounterReserve))bestiaryReserve.release(bestiary);
       else removeBestiary(this.scene,bestiary);
     }
     if(effigy){

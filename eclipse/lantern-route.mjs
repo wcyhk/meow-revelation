@@ -64,7 +64,7 @@ export function routeLayout(stage,seed) {
 }
 
 const twins={
-  75:{name:'青喪骨皇',effigy:'hound',frame:37,tint:0x9affb2,effect:'root',form:'萬根出殯',attacks:['roots','jaws','pounce','gravity']},
+  75:{name:'青喪骨皇',effigy:'hound',frame:37,tint:0x9affb2,effect:'root',form:'萬根出殯',attacks:['roots','jaws','pounce','gravity'],rigBatches:true},
   85:{name:'照屍孿影',effigy:'eyes',frame:38,tint:0xefb2ff,effect:'void',form:'百目翻相',attacks:['gravefan','blink','toll','jaws']},
   95:{name:'斷燈孿王',effigy:'coffin',frame:39,tint:0xffa87e,effect:'blood',form:'暗火開棺',attacks:['jaws','cleave','toll','sweep']},
 };

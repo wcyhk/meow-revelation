@@ -222,7 +222,8 @@ export function enemySpec(stage, kind) {
     const {chapter,chapterBoss,guardian}=stage;
     const mode=stage.difficulty;
     return {
-      ...guardian,sourceFloor:stage.floor,model:forestModel(kind,guardian.frame),height:chapterBoss?(chapter===9?5.9:4.6+chapter*.10):3.7+chapter*.12,
+      ...guardian,sourceFloor:stage.floor,rigBatches:stage.floor===75,
+      model:forestModel(kind,guardian.frame),height:chapterBoss?(chapter===9?5.9:4.6+chapter*.10):3.7+chapter*.12,
       hp:Math.round((chapterBoss?540+chapter*210:320+chapter*142)*(mode?.hp??1)), speed:(2.43+chapter*.13)*Math.sqrt(mode?.pace??1), reach:6+chapter*.18,
       radius:(chapterBoss?2.85:2.42)+chapter*.12, time:(1.08-chapter*.022)/Math.sqrt(mode?.pace??1), hurt:((chapterBoss?23:18)+chapter*3.2)*(mode?.damage??1),
       mass:4.7+chapter*.28, phases:chapterBoss&&chapter>=2?[.58,.25]:[.54],

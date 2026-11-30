@@ -9,7 +9,7 @@ export class ModelReserve {
     this.hits=0;this.misses=0;this.evictions=0;
   }
 
-  key(entry,spec){return JSON.stringify([entry,spec.relicWeapon?.id,spec.effect,!!spec.finalWarden,!!spec.reinforcement]);}
+  key(entry,spec){return JSON.stringify([entry,spec.relicWeapon?.id,spec.effect,!!spec.finalWarden,!!spec.reinforcement,!!spec.rigBatches]);}
 
   has(entry,spec){const key=this.key(entry,spec);return [...this.idle.values()].some(meta=>meta.key===key);}
 

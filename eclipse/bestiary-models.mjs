@@ -1610,7 +1610,7 @@ export function mountBestiary(scene,entry,height,mobile=false,spec={}){
   const weaponEmission=entry.field||parts.rangedRelic||parts.polearmRelic?null:armWeaponEmission(weapons,materials,tint);
   const aura=enemyCurrent(root,box,{tint,shape:parts.polishEnergy?.shape,profile:parts.polishEnergy,
     body:parts.body,effect:spec.effect??entry.tone,field:!!entry.field,pao:!!parts.pao,mobile,weapons});
-  const batches=spec.finalWarden||spec.reinforcement
+  const batches=spec.rigBatches||spec.finalWarden||spec.reinforcement
     ?packRigidRig(root,k.rigidMeshes,materials,[parts.openingForm?.root,parts.armouredForm]):null;
   k.rigidMeshes.length=0;
   const dimensions=entry.proportions??[1,1,1];

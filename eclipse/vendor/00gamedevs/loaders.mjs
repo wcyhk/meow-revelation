@@ -84,4 +84,7 @@ export const loaders={
   'lightning-fire-tornado':()=>import('./lightning-fire-tornado.mjs'),
   'thousand-slashes':()=>import('./thousand-slashes.mjs'),
   'dark-lightning':()=>import('./dark-lightning.mjs'),
+  'energy-blade-flying-slash':()=>import('./energy-blade-flying-slash.mjs'),
+  'hyperdimensional-meteor-arrow':()=>import('./hyperdimensional-meteor-arrow.mjs'),
+  'doomsday-meteor':()=>import('./doomsday-meteor.mjs'),
 };

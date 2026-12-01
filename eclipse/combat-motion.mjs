@@ -94,7 +94,7 @@ export function heroAction(hero,kind,move,timing,performance) {
   hero.motion={
     kind,projectile:move?.shape==='arrow',name:performance?.prepare??(casting?'cast':move.pose),
     release:performance?.release,dx:hero.dx,dz:hero.dz,face:hero.face,
-    timing:casting?{cycle:performance?.recovery??.32,hits:[{at:performance?performance.recovery*.21:.105}]}:timing,
+    timing:timing??{cycle:performance?.recovery??.32,hits:[{at:performance?performance.recovery*.21:.105}]},
   };
 }
 

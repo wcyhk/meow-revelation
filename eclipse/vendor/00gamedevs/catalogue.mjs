@@ -1,4 +1,4 @@
-// Generated from 00GameDevs catalogue 16d841b646079ca5af05d99ffcf1f556d9704eee4b6fb8f6aa63bed9cbfee66f.
+// Generated from 00GameDevs catalogue 7a80c5c45dea22a67f723c0737538931e730ef40f569b0919663bd3dc987cc22.
 export const effects=[
   {
     "id": "fireball",
@@ -4589,6 +4589,161 @@ export const effects=[
       }
     },
     "sha256": "b0f35c076f8ccf11efa006871c3a92fe3983535e678a712e27af0aca6adb3507"
+  },
+  {
+    "id": "energy-blade-flying-slash",
+    "name": {
+      "zh": "蒼刃連爆",
+      "en": "Azure Blade Barrage"
+    },
+    "category": "area",
+    "description": {
+      "zh": "藍色月牙劍氣接連飛出，擊中時爆出更多劍光，火花與碎石四散。",
+      "en": "Blue crescent blades fly in quick succession. Each hit bursts into smaller slashes, sparks, and flying stone."
+    },
+    "type": "scene-object",
+    "playback": "single-shot",
+    "level": "medium",
+    "methods": [
+      "update",
+      "reset",
+      "dispose",
+      "setOptions",
+      "seek"
+    ],
+    "parameters": {
+      "color": {
+        "type": "color",
+        "default": "#0095ff",
+        "format": "#RRGGBB"
+      },
+      "size": {
+        "min": 0.25,
+        "max": 2,
+        "default": 1
+      },
+      "speed": {
+        "min": 0.25,
+        "max": 2,
+        "default": 1
+      },
+      "detail": {
+        "min": 0.25,
+        "max": 2,
+        "default": 1,
+        "meaning": "Glow intensity multiplier."
+      },
+      "density": {
+        "min": 0.125,
+        "max": 1,
+        "default": 1,
+        "meaning": "Changes secondary debris and sparks; the primary crescents and their hit count stay intact."
+      },
+      "quantity": {
+        "min": 1,
+        "max": 16,
+        "default": 8
+      }
+    },
+    "sha256": "856bdba61c0a58c0c242868f634f168b187b656bb48f777b9dbbf1f225aed050"
+  },
+  {
+    "id": "hyperdimensional-meteor-arrow",
+    "name": {
+      "zh": "超時空流星箭",
+      "en": "Hyperdimensional Meteor Arrow"
+    },
+    "category": "area",
+    "description": {
+      "zh": "紫藍傳送門射出成串流星箭，落地炸出白光、碎石與發亮裂痕。",
+      "en": "Blue and purple portals fire volleys of meteor arrows that burst on impact, scattering rocks and leaving glowing cracks."
+    },
+    "type": "scene-object",
+    "playback": "single-shot",
+    "level": "medium",
+    "methods": [
+      "update",
+      "reset",
+      "dispose",
+      "setOptions",
+      "seek"
+    ],
+    "parameters": {
+      "size": {
+        "min": 0.25,
+        "max": 2,
+        "default": 1
+      },
+      "speed": {
+        "min": 0.25,
+        "max": 2,
+        "default": 1
+      },
+      "quantity": {
+        "type": "integer",
+        "min": 12,
+        "max": 60,
+        "default": 60,
+        "meaning": "Number of arrows and corresponding impacts, spread across the original cast."
+      },
+      "arrowSize": {
+        "type": "number",
+        "min": 0.5,
+        "max": 1.75,
+        "default": 1,
+        "meaning": "Scale of the arrow and its trail; does not move the landing point."
+      },
+      "blastSize": {
+        "type": "number",
+        "min": 0.5,
+        "max": 1.5,
+        "default": 1,
+        "meaning": "Size and spread of the effects around each landing point."
+      },
+      "blastGlow": {
+        "type": "number",
+        "min": 0,
+        "max": 2,
+        "default": 1,
+        "meaning": "Brightness of the outer impact glow and shock rings; the central flash remains."
+      }
+    },
+    "sha256": "e6470dfc71149acb9b678e115af6378cba924f2b07fcbcb8796e833ca41269b9"
+  },
+  {
+    "id": "doomsday-meteor",
+    "name": {
+      "zh": "極大末日隕石墜落",
+      "en": "Colossal Doomsday Meteor Impact"
+    },
+    "category": "area",
+    "description": {
+      "zh": "巨型隕石撞破雲層，砸裂地面後炸出火柱，碎石和煙塵向外翻湧。",
+      "en": "A giant meteor tears through the clouds and cracks the ground before erupting into a pillar of fire, sending rocks and smoke rolling outward."
+    },
+    "type": "scene-object",
+    "playback": "single-shot",
+    "level": "medium",
+    "methods": [
+      "update",
+      "reset",
+      "dispose",
+      "setOptions",
+      "seek"
+    ],
+    "parameters": {
+      "size": {
+        "min": 0.25,
+        "max": 2,
+        "default": 1
+      },
+      "speed": {
+        "min": 0.25,
+        "max": 2,
+        "default": 1
+      }
+    },
+    "sha256": "776b7763ca6053ff2a7c1054051a781d9f6e5a48c4784731e206711ec6f051ff"
   }
 ];
 export {loaders} from './loaders.mjs';

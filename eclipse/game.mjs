@@ -2,10 +2,10 @@ import './page-locale.mjs';
 import {format, language, t as textForLocale} from './locale.mjs';
 import {bossMoveNames,monsterBattle,monsterCatalogue,visitorFor} from './monster-bestiary.mjs?v=boss-foundry-1';
 import {bossDossier,bossDossiers,drillEncounter} from './boss-dossiers.mjs?v=twin-rig-2';
-import {practiceLoadout} from './catalogue.mjs?v=ascendant-1';
-import {WeaponViewer} from './weapon-viewer.mjs?v=twin-rig-1';
+import {practiceLoadout} from './catalogue.mjs?v=skill-choreography-1';
+import {WeaponViewer} from './weapon-viewer.mjs?v=skill-choreography-1';
 import {damageHud,damageReport,PracticeDamage} from './practice-damage.mjs?v=dojo-1';
-import {Scenery} from './scenery.mjs?v=tribunal-fixtures-1';
+import {Scenery} from './scenery.mjs?v=skill-choreography-1';
 import {OnlinePlayer} from './online-player.mjs';
 import {PlayerUI} from './player-ui.mjs';
 import {ActiveRunClock} from './challenge-records.mjs';
@@ -14,7 +14,7 @@ import {InterfaceMotion} from './interface-motion.mjs?v=lantern-ui-1';
 import {StoryDepth} from './story-depth.mjs?v=afterglow-1';
 import {titleFlare} from './title-flare.mjs?v=golden-veil-1';
 import {heroFrames} from './actor-art.mjs?v=ascendant-1';
-import {Audio} from './audio.mjs?v=forged-arsenal-1';
+import {Audio} from './audio.mjs?v=skill-choreography-1';
 import {Input} from './input.mjs?v=desktop-controls-1';
 import {Soundtrack} from './soundtrack.mjs?v=opening-pace-1';
 import {arms} from './armory.mjs?v=emberlight-1';
@@ -22,7 +22,7 @@ import {ending,storyPrimer} from './campaign.mjs?v=story-repair-1';
 import {enemySpec, patterns, stages} from './expedition.mjs?v=execution-guards-1';
 import {blessingRankCap, blessings, buildStats, relicBlessingCast, relicBlessingHit, schoolProgress, schools} from './blessings.mjs?v=boss-borrow-1';
 import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=skill-finish-1';
-import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith} from './combat.mjs?v=forged-arsenal-1';
+import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith, targetCenter} from './combat.mjs?v=skill-choreography-1';
 import {RoomObjective,fieldNotes} from './objectives.mjs?v=expedition-beats-1';
 import {invokeSchool} from './schools.mjs?v=nightforge-1';
 import {BossArena} from './boss-arena.mjs?v=execution-guards-1';
@@ -30,8 +30,10 @@ import {BossReversal,bossDamageScale} from './boss-reversal.mjs?v=pillar-lesson-
 import {drawBossEncounter} from './arena-draw.mjs?v=shifting-2';
 import {bossArenas} from './arena-layouts.mjs?v=bestiary-1';
 import {bossWeaknesses} from './boss-weaknesses.mjs?v=counter-1';
-import {advanceReaction, blendPose, enemyPose, heroAction, heroPose, reactionPose, reactionTime, recoil} from './combat-motion.mjs?v=forged-arsenal-1';
+import {advanceReaction, blendPose, enemyPose, heroAction, heroPose, reactionPose, reactionTime, recoil} from './combat-motion.mjs?v=skill-choreography-1';
 import {relicPerformances} from './relic-performances.mjs?v=forged-arsenal-1';
+import {relicVfx} from './relic-vfx.mjs';
+import {dailyTrial,dailyLabels,dailyBest,dailyTime,recordDailyBest} from './daily-trial.mjs';
 import {comboMove, comboNames, comboTiming, linkWindow, skillLinks} from './weapon-combos.mjs?v=weapon-audit-1';
 import {linkResonances, linkTier, resonanceMarks, resonancePreview, resonanceText} from './link-blessings.mjs?v=resonance-1';
 import {fusionChoices, pickFusion} from './link-fusions.mjs?v=nightfall-1';
@@ -48,7 +50,7 @@ import {chapterInterlude,openingPayoff,storyDialogue} from './dialogue-scenes.mj
 import {dialoguePanel} from './dialogue.mjs?v=story-repair-1';
 import {endingFor} from './endings.mjs?v=story-repair-1';
 import {RelicHunt,relicHunterSpec} from './relic-hunt.mjs?v=skill-finish-1';
-import {relicCounter,updateRelicCompanions} from './relic-cast.mjs?v=forged-arsenal-1';
+import {relicCounter,updateRelicCompanions} from './relic-cast.mjs?v=skill-choreography-1';
 import {blessingIcon,blessingLedger,bonusPercent,paintBlessingHud,weaponCatalogue,weaponPicker} from './relic-interface.mjs?v=boss-borrow-1';
 import {relicPower} from './relic-arsenal.mjs?v=weapon-audit-1';
 import {activeAwakening,awakeningMoveFootprint,castAwakeningMove,clearAwakenings,hunterFormReady,startBossForm,syncAwakening,updateAwakenings,updateTurnedEnemy} from './relic-awakenings.mjs?v=forged-arsenal-1';
@@ -326,21 +328,36 @@ export class Game {
     this.state='practice-loadout';
     this.audio.active=false;
     const describe=entry=>bossDossier(entry,this.difficulty);
+    const tryWeapon=weapon=>{this.setPracticeWeapon(weapon);this.startPractice();};
+    const daily=dailyTrial(bossDossiers,arms);
     const content=practiceLoadout(this.practiceDraft,{weapons:arms,heads:bossDossiers,icons:this.view.armIcons,
       previewWeapon:weapon=>this.weaponViewer.show(weapon),describe,
       previewBoss:entry=>this.previewPracticeBoss(entry),
-      chooseWeapon:weapon=>this.setPracticeWeapon(weapon),chooseBoss:entry=>this.setPracticeBoss(entry)});
+      chooseWeapon:weapon=>this.setPracticeWeapon(weapon),chooseBoss:entry=>this.setPracticeBoss(entry),tryWeapon,
+      daily,startDaily:()=>this.startPractice(dailyTrial(bossDossiers,arms))});
     this.openModal({kind:'practice-loadout',mark:'◇',kicker:'',title:'練習場',copy:'',content,
       buttons:[makeButton('返回入口',()=>this.showCover()),
         makeButton({ja:'エフェクト試演',en:'Effect Lab','zh-Hans':'特效演练','zh-Hant':'特效演練'}[language],
-          ()=>import('./effect-lab.mjs').then(module=>{if(this.state==='practice-loadout')module.openEffectLab();})),
+          ()=>import('./effect-lab.mjs?v=skill-choreography-1').then(module=>{
+            if(this.state==='practice-loadout')module.openEffectLab(id=>tryWeapon(arms.find(weapon=>weapon.id===id)));
+          })),
         ...(canResume?[makeButton('繼續本場',()=>this.togglePause())]:[]),
         makeButton('開始練習',()=>this.startPractice(),'primary')]});
     this.ui['modal-content'].scrollTop=0;
   }
 
-  startPractice() {
+  startPractice(daily=null) {
     if(!['practice-loadout','practice-result','pause'].includes(this.state))return;
+    if(daily){
+      this.practiceDifficulty??=this.difficulty;
+      this.difficulty=difficulties.vigil;
+      this.duelMonster=daily.boss;
+      this.practiceRun={daily,phase:0,seed:daily.seed,relics:[],damage:new PracticeDamage()};
+      this.audio.start().catch(()=>{});
+      this.start(daily.weapon);
+      return;
+    }
+    this.restorePracticeDifficulty();
     const draft=this.practiceDraft;
     const {weapon,boss,phase,ranks}=draft;
     draft.seed??=Math.floor(Math.random()*0x100000000);
@@ -352,9 +369,15 @@ export class Game {
     this.start(weapon);
   }
 
+  restorePracticeDifficulty(){
+    if(!this.practiceDifficulty)return;
+    this.difficulty=this.practiceDifficulty;
+    this.practiceDifficulty=null;
+  }
+
   startMonsterDuel() {
     const {stage:source,layout,spec}=bossDossier(this.duelMonster,this.difficulty);
-    const title=this.practiceRun?'頭目練習場':'頭目試戰';
+    const title=this.practiceRun?.daily?dailyLabels[0]:this.practiceRun?'頭目練習場':'頭目試戰';
     const stage={...source,name:title,clue:null,objective:null,hazard:null};
     this.stage=stage;
     this.clearActors();
@@ -421,10 +444,19 @@ export class Game {
     this.clearThreats();
     this.rituals.length=0;
     this.ui.announce.classList.remove('visible');
-    this.openModal({kind:'practice-result',mark:'✧',kicker:'頭目練習場',
-      title:won?'已擊敗 '+this.duelMonster.name:'練習結束',copy:'用時 '+formatTime(this.elapsed),
+    const daily=this.practiceRun.daily;
+    let copy='用時 '+formatTime(this.elapsed);
+    if(daily){
+      const ms=Math.round(this.elapsed*1000);
+      const score=won?recordDailyBest(daily.date,ms):{best:dailyBest(daily.date),improved:false};
+      const best=score.best===null?dailyLabels[4]:`${score.improved?dailyLabels[3]:dailyLabels[2]} ${dailyTime(score.best)}`;
+      copy=`${daily.date} · ${dailyTime(ms)} · ${best}`;
+    }
+    this.openModal({kind:'practice-result',mark:'✧',kicker:daily?dailyLabels[0]:'頭目練習場',
+      title:won?'已擊敗 '+this.duelMonster.name:'練習結束',copy,
       content:damageReport(this.practiceRun.damage),
-      buttons:[makeButton('換配搭',()=>this.openPracticeLoadout(),'primary'),makeButton('原配搭再試',()=>this.startPractice()),
+      buttons:[makeButton(daily?dailyLabels[5]:'原配搭再試',()=>this.startPractice(daily),'primary'),
+        makeButton('換配搭',()=>this.openPracticeLoadout()),
         makeButton('返回入口',()=>this.showCover())]});
   }
 
@@ -554,7 +586,7 @@ export class Game {
     if (this.heroVisual) this.view.removeEquippedActor(this.heroVisual);
     this.hero = makeHero();
     this.storyRun=saved?(reprise?'chapter':'resume'):null;
-    this.testRun=!saved&&this.testMode;
+    this.testRun=!saved&&this.testMode&&!this.practiceRun?.daily;
     this.hero.ascendant=this.testRun;
     this.ui.hud.toggleAttribute('data-ascendant',this.testRun);
     this.progress.refresh();
@@ -610,7 +642,7 @@ export class Game {
     this.audio.active = true;
     this.ui.cover.hidden = true;
     this.ui.hud.hidden = false;
-    this.ui['practice-edit'].hidden=!this.practiceRun;
+    this.ui['practice-edit'].hidden=!this.practiceRun||!!this.practiceRun.daily;
     this.paintDamage(this.practiceRun?.damage);
     if(saved)return this.continueAfterReward(this.level);
     this.state = 'play';
@@ -1394,12 +1426,27 @@ export class Game {
       relicBlessingCast(this,{x:landing.x,z:landing.z},this.weapon);
     }
     const direction=aim?[aim.dx,aim.dz]:this.aim(input,Math.max(h.reach+.8,h.spellRadius+.55));
+    const target=aim?.center??targetCenter(this,...direction,h.spellRadius);
+    this.bound(target);
+    const visualAim=aim??{dx:direction[0],dz:direction[1],center:target};
     h.spellCool = h.spellTime;
     h.link=null;
     const sustained=['boss','form','berserk','mirror','convert','summon'].includes(weapon.awakening?.kind);
-    h.skillContact=hunter?null:{weapon,source:link?'link':'skill',until:this.t+(sustained||weapon.spell?.action==='minion'?8:4.6)};
+    const cue=hunter?null:{weapon,aim:visualAim,source:link?'link':'skill',until:this.t+(sustained||weapon.spell?.action==='minion'?8:4.6)};
+    h.skillContact=cue;
+    const release=(heading,look)=>{
+      this.view.castElements(h,weapon,heading);
+      this.view.releaseRelicVfx(h,weapon,look,this.heroVisual,cue);
+      if(cue&&relicVfx[weapon.id]?.[1]==='land'){
+        this.schedule(weapon.id==='red-bow'?.40:.48,()=>{
+          if(this.weapon!==weapon||h.skillContact!==cue||cue.signature)return;
+          this.view.showRelicVfx(weapon,relicVfx[weapon.id][0],look.center,look);
+          cue.signature=true;
+        });
+      }
+    };
     if(hunter){
-      this.view.castElements(h,weapon,direction);
+      release(direction,visualAim);
       const spec=relicHunterSpec(this.weapon,this.stage.floor,this.difficulty);
       startBossForm(this,{spec,phase:1},h.spellDamage,link?'link':'skill');
       h.atk=Math.max(h.atk,.16);
@@ -1409,8 +1456,11 @@ export class Game {
       const fusion=this.fusionForLink(link);
       const wind=profile.wind+(fusion?.ultimate?.065:0);
       const recovery=.22-linkResonances.wind.recovery[h.resonance.wind];
+      const linkAim={dx:link.dx,dz:link.dz,center:link.contacts.at(-1)?.unit??visualAim.center};
+      if(cue)cue.aim=linkAim;
+      this.view.prepareSkill(h,weapon,linkAim,this.heroVisual,wind);
       const perform=direction=>{
-        this.view.castElements(h,weapon,direction);
+        release(direction,linkAim);
         this.audio.link(weapon.id,true);
       };
       if (fusion?.ultimate) {
@@ -1434,11 +1484,24 @@ export class Game {
       }
       giftCast(this,link);
     } else {
-      this.view.castElements(h,weapon,direction);
-      invokeArm(this,input,aim);
-      heroAction(h,'cast',null,null,performance);
-      h.atk=Math.max(h.atk,.16);
-      this.audio.arm(this.weapon.id);
+      const wind=Math.min(.13,Math.max(.067,(performance?.recovery??.36)*.23));
+      h.dx=visualAim.dx;h.dz=visualAim.dz;
+      if(Math.abs(h.dx)>.12)h.face=Math.sign(h.dx);
+      h.attackAge=0;
+      heroAction(h,'cast',null,{cycle:performance?.recovery??.36,hits:[{at:wind}]},performance);
+      h.atk=Math.max(h.atk,.16+wind);
+      this.view.prepareSkill(h,weapon,visualAim,this.heroVisual,wind);
+      this.audio.skillAnticipation(weapon.id,wind);
+      this.schedule(wind,()=>{
+        if(this.weapon!==weapon||this.hero!==h)return;
+        release(direction,visualAim);
+        const age=h.attackAge;
+        invokeArm(this,input,visualAim);
+        if(!h.rolling)h.attackAge=age;
+        this.audio.arm(weapon.id);
+        invokeSchool(this,'fire');
+      });
+      return;
     }
     invokeSchool(this,'fire');
   }
@@ -1566,6 +1629,8 @@ export class Game {
     if(!cue||cue.source!==source||cue.until<=this.t)return;
     this.hero.skillContact=null;
     this.view.skillContact?.(unit,cue.weapon,source==='link',origin);
+    this.view.relicImpactVfx(cue,unit);
+    if(!this.view.feedback.subdued&&this.state==='play')this.hitstop=Math.max(this.hitstop,source==='link'?.047:.030);
     this.audio.skillContact?.(cue.weapon.id,source==='link');
   }
 
@@ -3062,7 +3127,8 @@ export class Game {
     this.state='pause';
     this.audio.active=false;
     const buttons=this.practiceRun?[makeButton('繼續練習',()=>this.togglePause(),'primary'),
-      makeButton('換配搭',()=>this.openPracticeLoadout()),makeButton('原配搭再試',()=>this.startPractice()),
+      makeButton('換配搭',()=>this.openPracticeLoadout()),makeButton(this.practiceRun.daily?dailyLabels[5]:'原配搭再試',
+        ()=>this.startPractice(this.practiceRun?.daily)),
       makeButton('返回入口',()=>this.showCover())]
       :[makeButton('繼續旅程',()=>this.togglePause(),'primary'),this.testRun
         ?makeButton('返回入口',()=>this.showCover())
@@ -3267,6 +3333,7 @@ export class Game {
       this.clearThreats();this.clearActors();this.view.setBossArena(null);this.bossArena=null;
     }
     this.view.clearEncounterReserve();
+    this.restorePracticeDifficulty();
     this.practiceRun=null;
     this.testRun=false;
     this.storyRun=null;
@@ -3306,7 +3373,7 @@ function makeWeaponPractice(view,weapon,kind,sound) {
   Object.assign(hero,{x:-3.2,z:.5,dx:1,dz:0});
   if(kind==='skill')void sound.start().catch(()=>{});
   Object.assign(practice,{view,weapon,hero,t:0,state:'preview',rituals:[],relicWalls:[],learned:new Set(),autoReady:new Map(),
-    branchCombat:{},audio:{attack(){},arm:id=>sound.arm(id),ghostRifle(){},link(){},
+    branchCombat:{},audio:{attack(){},arm:id=>sound.arm(id),ghostRifle(){},link(){},skillAnticipation(){},
       skillContact:(id,linked)=>sound.skillContact(id,linked)},enemies:[],
     stage:{...modeStage(stages[0],difficulties.vigil),props:[]}});
   practice.ranks=buildStats(hero,weapon,1,[]);

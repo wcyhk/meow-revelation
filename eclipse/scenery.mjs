@@ -37,7 +37,8 @@ import {frameWardenShot,wardenShotMix} from './warden-transformation.mjs';
 import {WardenGround,wardenStrikeLook} from './warden-ground.mjs?v=warden-echo-1';
 import {wardenThreatPhase} from './threats.mjs?v=world-3d-1';
 import {AttackWarnings} from './attack-warnings.mjs?v=forged-arsenal-1';
-import {CombatSpellFx,fieldEffects,guardEffects} from './combat-spell-fx.mjs';
+import {CombatSpellFx} from './combat-spell-fx.mjs?v=skill-choreography-1';
+import {relicVfx,relicVfxRadius} from './relic-vfx.mjs';
 import {relicPerformances} from './relic-performances.mjs?v=forged-arsenal-1';
 import {relicGestureFx} from './relic-performance-fx.mjs?v=forged-arsenal-1';
 
@@ -335,7 +336,7 @@ export class Scenery {
     this.leaves = this.createLeaves(this.mobile ? 15 : 28);
     this.effects = [];
     this.attackWarnings = new AttackWarnings(this.scene);
-    this.combatSpellFx = new CombatSpellFx(this.scene,this.mobile);
+    this.combatSpellFx = new CombatSpellFx(this.scene,this.mobile,this.renderer,this.camera);
     this.motion = new MotionArt(this);
     this.clue = this.makeClue();
     this.ward = this.makeWard();
@@ -1023,7 +1024,7 @@ export class Scenery {
 
   equip(actor, weapon) {
     this.unequip(actor);
-    this.combatSpellFx.prepare(weapon.id);
+    this.combatSpellFx.prepare(weapon.id,weapon,this.feedback.subdued);
     const model = borrowForge(weapon);
     const glow = new T.Sprite(new T.SpriteMaterial({map:this.halo,color:weapon.tone,opacity:.08,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
     glow.scale.set(.90,.90,1);
@@ -1182,7 +1183,6 @@ export class Scenery {
   }
 
   relicStorm(weapon,point,radius,duration) {
-    if(this.combatSpellFx.play(fieldEffects[weapon.id],point,radius,duration,weapon.tone,null,this.feedback.subdued))return;
     const {look}=weapon.spell;
     if(look==='blade-wheel'){
       this.motion.spinningDisk(point.x,point.z,1,0,0,weapon.tone,0,true,duration,radius*.82);
@@ -1193,7 +1193,6 @@ export class Scenery {
   }
 
   relicAura(weapon,unit,duration,morph=false) {
-    if(this.combatSpellFx.play(guardEffects[weapon.id],unit,2.25,duration,weapon.tone,unit,this.feedback.subdued))return;
     const seal=this.addEffect(plane,{x:unit.x,y:.095,z:unit.z},weapon.tone,duration,
       {map:this.relicTexture(weapon.id),scale:3.4,growth:.36,opacity:.49,fade:true,order:31});
     seal.follow=unit;
@@ -1750,6 +1749,52 @@ export class Scenery {
     return ornamentSpell(this,point,spec);
   }
 
+  prepareSkill(hero,weapon,aim,visual,wind) {
+    const angle=Math.atan2(aim.dz,aim.dx);
+    const hand=visual?.weapon?.model?.position;
+    const point={x:hand?.x??hero.x+aim.dx*.35,y:Math.max(.55,hand?.y??.87),z:hand?.z??hero.z+aim.dz*.35};
+    const performance=relicPerformances[weapon.id];
+    if(performance&&this.motion.accent())awakeningFx(this,performance.opening[1],point,weapon.tone,
+      {y:point.y,size:.57,growth:-.48,opacity:.81,life:wind+.12,angle:-angle,spin:3.8});
+    const config=relicVfx[weapon.id];
+    if(config?.[1]!=='self')this.addEffect(this.disc,{x:aim.center.x,y:.073,z:aim.center.z},weapon.tone,
+      wind+.18,{scale:.44,growth:.45,opacity:.32,fade:true,order:26});
+  }
+
+  showRelicVfx(weapon,id,point,aim,options={}) {
+    const {primary=true,follow=null,socket=null}=options;
+    const radius=relicVfxRadius(weapon);
+    const duration=id==='rift-arrowfall'?1.35:primary?1.22:.88;
+    const angle=Math.atan2(aim.dz,aim.dx);
+    this.combatSpellFx.cue(id,point,radius,duration,weapon.tone,follow,this.feedback.subdued,
+      {primary,target:{...aim.center,y:.40},angle,socket});
+  }
+
+  releaseRelicVfx(hero,weapon,aim,visual,cue){
+    const config=relicVfx[weapon.id];
+    if(!config||config[1]==='land')return;
+    const [id,location]=config;
+    const target=aim.center;
+    const hand=visual?.weapon?.model?.position;
+    const source=location==='lane'?{x:hand?.x??hero.x+aim.dx*.48,y:Math.max(.54,hand?.y??.81),z:hand?.z??hero.z+aim.dz*.48}:hero;
+    const point=location==='aim'?target:source;
+    this.showRelicVfx(weapon,id,point,aim,{socket:visual?.weapon?.model,follow:location==='self'?hero:null});
+    if(cue)cue.signature=true;
+  }
+
+  relicImpactVfx(cue,point){
+    const {weapon,aim}=cue;
+    const [id,location,extra]=relicVfx[weapon.id]??[];
+    if(location==='land'&&!cue.signature){
+      this.showRelicVfx(weapon,id,point,aim);
+      cue.signature=true;
+    }
+    if(extra&&extra!=='prism-parry'&&!cue.extraPlayed){
+      this.showRelicVfx(weapon,extra,point,aim,{primary:false});
+      cue.extraPlayed=true;
+    }
+  }
+
   castElements(hero,weapon,[dx,dz]) {
     hero.forgeFlareAt=this.time;
     const element=weapon.element??weaponElements[weapon.id]??weapon.effect;
@@ -1782,7 +1827,10 @@ export class Scenery {
     this.spellLighting.emit(point,{action:'weapon-release',element,tint:weapon.tone,radius:linked?2.25:1.55,power:linked?.93:.76,sourceHeight:true});
     this.elementBurst(point.x,point.y,point.z,weapon.tone,element,this.mobile?6:10,.92,angle);
     const performance=relicPerformances[weapon.id];
-    if(performance)relicGestureFx(this,performance.contact,point,weapon.tone,angle,true,hasRelicSkillSculpt(weapon.id));
+    if(performance){
+      relicGestureFx(this,performance.contact,point,weapon.tone,angle,true,hasRelicSkillSculpt(weapon.id));
+      this.spark(point.x,point.y,point.z,0xffeed2,this.mobile?4:7,1.05,'flare',angle);
+    }
   }
 
   effectMaterial(key,create) {
@@ -2435,7 +2483,7 @@ export class Scenery {
 
   render(dt, hero, paused=false, freezeWarnings=false, enemies=[]) {
     this.updateFrame(dt,hero,paused,freezeWarnings,enemies);
-    this.renderer.render(this.scene,this.camera);
+    this.combatSpellFx.render(this.renderer,this.scene,this.camera);
     this.backdropDirty=false;
     this.motion.budget=0;
     this.elementBudget=0;

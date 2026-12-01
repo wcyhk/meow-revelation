@@ -13,6 +13,16 @@ const clean=source=>source.replace(/[\t ]+$/gm,'');
 const shared=new Map();
 const entries=[];
 
+function adaptRuntime(key,runtime){
+  if(key!=='runtime-e31e21da0e96e087')return runtime;
+  // Mobile combat retains the beam, crown and crater without building a flight atlas.
+  return runtime.replace('function createStarbladeEffect(T, spec, options = {}) {',`function createStarbladeEffect(T, spec, options = {}) {
+    const liteLayers = options.liteSweep ? new Set(["petal-membranes", "charge-orb", "beam", "impact-flash", "ground-waves", "branch-cracks"]) : null;`)
+    .replace('layerIndex < 0 || starbladeLayers[layerIndex] === name',
+      'layerIndex < 0 ? (!liteLayers || liteLayers.has(name)) : starbladeLayers[layerIndex] === name')
+    .replace('setObject(null);','if (!liteLayers) setObject(null);');
+}
+
 function localImports(source){
   return source.replace(/(\/\*[\s\S]*?\*\/)|(^import\s+[^;]+?\bfrom\s+)["']([^"']+)["']/gm, (whole,comment,prefix,name)=>{
     if(comment)return whole;
@@ -41,7 +51,7 @@ for(const asset of effects){
     const imports=source.slice(0,bundleStart).match(/^import .+;$/gm)??[];
     const runtime=imports.join('\n')+'\n'+bundle;
     const key=`runtime-${digest(runtime).slice(0,16)}`;
-    if(!shared.has(key))shared.set(key,`${title}\n${runtime}\nexport {__vfxModule};\n`);
+    if(!shared.has(key))shared.set(key,`${title}\n${adaptRuntime(key,runtime)}\nexport {__vfxModule};\n`);
     source=`${source.slice(0,bundleStart)}import {__vfxModule} from './${key}.mjs';\n${source.slice(bundleEnd)}`;
   }
   writeFileSync(new URL(`${id}.mjs`,output),clean(source));

@@ -1,6 +1,7 @@
 import * as T from '../three.min.mjs';
 import {effects,loaders} from './vendor/00gamedevs/catalogue.mjs';
 import {language,t} from './locale.mjs';
+import {practiceRelicForEffect} from './relic-vfx.mjs';
 
 const labels={
   'zh-Hant':['特效演練','搜尋特效','重播','返回練習場','正在準備特效…','無法播放呢款特效。'],
@@ -141,12 +142,17 @@ export class EffectStage {
   }
 }
 
-export function openEffectLab() {
+export function openEffectLab(tryWeapon) {
   const dialog=document.createElement('dialog');
   dialog.className='weapon-viewer fx-lab';
   dialog.setAttribute('aria-label',title);
   dialog.innerHTML='<header class="weapon-viewer-head"><h2></h2><button type="button" class="secondary"></button></header><div class="fx-lab-pick"><input type="search"><select></select></div><canvas></canvas><footer class="weapon-viewer-footer"><p role="status"></p><button type="button" class="secondary"></button></footer>';
   const [back,replay]=dialog.querySelectorAll('button');
+  const tryIt=document.createElement('button');
+  tryIt.type='button';tryIt.className='secondary';
+  tryIt.textContent={ja:'実戦で試す',en:'Try in battle','zh-Hans':'实战试招','zh-Hant':'實戰試招'}[language];
+  tryIt.hidden=true;
+  replay.after(tryIt);
   const query=dialog.querySelector('input'),select=dialog.querySelector('select');
   const canvas=dialog.querySelector('canvas'),status=dialog.querySelector('[role=status]');
   dialog.querySelector('h2').textContent=title;
@@ -168,6 +174,7 @@ export function openEffectLab() {
   async function play(){
     const version=++sequence;
     const entry=effects.find(item=>item.id===select.value);
+    tryIt.hidden=!tryWeapon||!practiceRelicForEffect(entry?.id);
     status.textContent=entry?pending:'';
     replay.disabled=true;
     stage?.clear();
@@ -205,10 +212,17 @@ export function openEffectLab() {
   query.addEventListener('input',options);
   select.addEventListener('change',play);
   replay.addEventListener('click',play);
+  tryIt.addEventListener('click',()=>{
+    const weapon=practiceRelicForEffect(select.value);
+    if(!weapon)return;
+    dialog.close();
+    tryWeapon(weapon);
+  });
   canvas.addEventListener('pointerdown',event=>{drag=event.clientX;canvas.setPointerCapture(event.pointerId);});
   canvas.addEventListener('pointermove',event=>{
     if(drag===undefined||!stage)return;
     stage.azimuth+=(event.clientX-drag)*.012;drag=event.clientX;
+    if(!active)stage.draw(0);
   });
   canvas.addEventListener('lostpointercapture',()=>{drag=undefined;});
   dialog.addEventListener('close',()=>{

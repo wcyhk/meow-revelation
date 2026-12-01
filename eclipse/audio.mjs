@@ -320,6 +320,12 @@ export class Audio {
     playRelicVoice(this,id,'open');
   }
 
+  skillAnticipation(id,duration) {
+    if(!this.context||this.context.state!=='running'||this.muted)return;
+    const root=130+(id.codePointAt(0)%9)*20;
+    this.note(root*.68,root*1.38,this.context.currentTime,duration,.043,'sine',.012);
+  }
+
   relicRoar(weapon){
     if(!this.context||this.muted)return;
     const now=this.context.currentTime;

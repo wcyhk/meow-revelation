@@ -1,6 +1,6 @@
 import {comboMove} from './weapon-combos.mjs?v=weapon-audit-1';
 import {linkResonances} from './link-blessings.mjs?v=resonance-1';
-import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=forged-arsenal-1';
+import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=skill-choreography-1';
 import {awakeningFootprint} from './relic-awakenings.mjs?v=forged-arsenal-1';
 import {dragonRelicSeal,flameRelicDescent,nativeRelicSignature} from './relic-signature-fx.mjs?v=forged-arsenal-1';
 import {companionSpawn} from './relic-companion-skills.mjs?v=forged-arsenal-1';
@@ -206,7 +206,7 @@ export function strikeWith(game,dx,dz,move=comboMove(game.weapon,game.hero.combo
   return hits;
 }
 
-function targetCenter(game,dx,dz,range) {
+export function targetCenter(game,dx,dz,range) {
   const h=game.hero;
   const end={x:h.x+dx*range,z:h.z+dz*range};
   const target=closest(lineTargets(active(game),h,dx,dz,range,1.45),end,range);

@@ -262,6 +262,12 @@ export function relicCounter(game,attacker){
   const counter=game.hero.relicCounter;
   if(!counter)return;
   game.hero.relicCounter=null;
+  if(counter.weapon.id==='sky-dragon-staff'){
+    const {hero,view}=game;
+    const center=attacker??{x:hero.x+hero.dx,z:hero.z+hero.dz};
+    view.showRelicVfx(counter.weapon,'prism-parry',hero,
+      {dx:center.x-hero.x,dz:center.z-hero.z,center},{primary:false,follow:hero});
+  }
   if(counter.fire){counter.fire(attacker);return;}
   const {weapon,power}=counter;
   const point=attacker??game.hero;

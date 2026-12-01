@@ -1,7 +1,9 @@
-import {t as textForLocale} from './locale.mjs';
+import {language,t as textForLocale} from './locale.mjs';
 import {blessingRankCap,blessings,schools} from './blessings.mjs?v=ascendant-1';
 import {blessingIcon} from './relic-interface.mjs?v=codex-1';
 import {seals} from './relic-gifts.mjs?v=ledger-1';
+import {practiceHighlights} from './relic-vfx.mjs';
+import {dailyBest,dailyLabels,dailyTime} from './daily-trial.mjs';
 
 function element(tag,style,content){
   const item=document.createElement(tag);
@@ -10,8 +12,37 @@ function element(tag,style,content){
   return item;
 }
 
-export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,previewBoss,describe,chooseWeapon,chooseBoss}){
+export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,previewBoss,describe,chooseWeapon,chooseBoss,tryWeapon,daily,startDaily}){
   const root=element('div','practice-loadout');
+  if(daily?.boss){
+    const panel=element('section','practice-daily');
+    const info=element('div');
+    const best=dailyBest(daily.date);
+    info.append(element('h3',null,dailyLabels[0]),
+      element('p',null,textForLocale(daily.boss.name)+' · '+textForLocale(daily.weapon.name)),
+      element('small',null,`${daily.date} · ${best===null?dailyLabels[4]:`${dailyLabels[2]} ${dailyTime(best)}`}`));
+    const start=element('button','primary',dailyLabels[1]);
+    start.type='button';start.dataset.dailyTrial=daily.date;
+    start.addEventListener('click',startDaily);
+    panel.append(info,start);root.append(panel);
+  }
+  const featured=element('section','practice-featured');
+  const title={ja:'すぐに技を試す',en:'Quick skill practice','zh-Hans':'快速试招','zh-Hant':'快速試招'}[language];
+  featured.append(element('h3',null,title));
+  const shortcuts=element('div','practice-shortcuts');
+  for(const id of practiceHighlights){
+    const weapon=weapons.find(item=>item.id===id);
+    const button=element('button','secondary');
+    button.type='button';button.dataset.quickRelic=id;
+    const icon=element('img');icon.alt='';icon.src=icons.get(id);
+    const text=element('span');
+    text.append(element('strong',null,weapon.skill),element('small',null,weapon.name));
+    button.append(icon,text);
+    button.addEventListener('click',()=>tryWeapon(weapon));
+    shortcuts.append(button);
+  }
+  featured.append(shortcuts);
+  root.append(featured);
   const setup=element('div','practice-options');
   const formSelect=(parent,label,items,value,change)=>{
     const wrap=element('label');
@@ -165,7 +196,7 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     if(!board.children.length)board.append(element('p','practice-empty','搵唔到符合嘅祝福。'));
   };
   query.addEventListener('input',draw);
-  root.prepend(setup);
+  featured.after(setup);
   root.append(boonHeading,summary,fusion,toolbar,board);
   drawStart();
   draw();

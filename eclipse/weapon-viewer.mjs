@@ -6,7 +6,7 @@ import {mountBestiary,poseBestiary,removeBestiary} from './bestiary-models.mjs?v
 import {ArenaArt} from './arena-art.mjs?v=forged-arsenal-1';
 import {RoomCutaway} from './room-cutaway.mjs?v=world-3d-1';
 import {RoomLandscape} from './room-landscapes.mjs?v=clear-sight-1';
-import {CombatSpellFx} from './combat-spell-fx.mjs';
+import {CombatSpellFx} from './combat-spell-fx.mjs?v=skill-choreography-1';
 import {CombatFeedback} from './combat-feedback.mjs?v=forged-arsenal-1';
 import {SpellLighting} from './spell-lighting.mjs?v=forgeburst-1';
 import {relicSkillSculpt} from './relic-skill-sculpts.mjs?v=forged-arsenal-1';
@@ -707,7 +707,7 @@ export class WeaponViewer {
       sigilTextures:source.sigilTextures,ring:source.ring,disc:source.disc,effects:[],time:0,shake:0,
       projectileShape:source.projectileShape,coinShape:source.coinShape,shardShape:source.shardShape,
       elementBudget:0,elementSeed:857302,stage:room??{dread:this.boss ? .45 : 0}});
-    view.combatSpellFx=new CombatSpellFx(scene,view.mobile);
+    view.combatSpellFx=new CombatSpellFx(scene,view.mobile,this.renderer,battleCamera);
     view.motes=view.createParticleSystem(view.mobile?125:220);
     view.feedback=new CombatFeedback(view);
     view.feedback.reduced=()=>source.feedback.subdued;
@@ -898,10 +898,10 @@ export class WeaponViewer {
       view.landscape.light(darkness);
       view.landscape.tick(view.time,hero,darkness,dt,arena?.crimsonLight??0,arena?.moonMist??0,arena?.eclipseProgress);
     }
-    this.renderer.render(this.scene,battleCamera);
+    view.combatSpellFx.render(this.renderer,this.scene,battleCamera);
     view.motion.budget=0;
     view.elementBudget=0;
-    if(!this.playbackDone||idle)this.raf=requestAnimationFrame(this.animate);
+    if(!this.playbackDone||idle||view.combatSpellFx.active.length||view.combatSpellFx.post?.active)this.raf=requestAnimationFrame(this.animate);
   }
 
   clearScene(){
@@ -929,7 +929,7 @@ export class WeaponViewer {
     if(this.view){
       const {view}=this;
       this.practice?.dispose();
-      view.combatSpellFx.clear();
+      view.combatSpellFx.dispose();
       view.modelReserve?.clear();
       view.clearEncounterReserve();
       for(const fx of view.effects)view.release(fx);

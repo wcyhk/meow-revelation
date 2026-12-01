@@ -300,6 +300,7 @@ Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 		"smoke"
 	]);
 	function createStarbladeEffect(T, spec, options = {}) {
+    const liteLayers = options.liteSweep ? new Set(["petal-membranes", "charge-orb", "beam", "impact-flash", "ground-waves", "branch-cracks"]) : null;
 		const group = new T.Group(), root = new T.Group(), aerial = new T.Group(), ground = new T.Group(), sword = new T.Group();
 		group.name = spec.id;
 		root.name = "starblade-root";
@@ -1719,7 +1720,7 @@ Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 			}
 			sword.visible = time < 1.8;
 			for (const [name, items] of layers) {
-				const enabled = layerIndex < 0 || starbladeLayers[layerIndex] === name;
+				const enabled = layerIndex < 0 ? (!liteLayers || liteLayers.has(name)) : starbladeLayers[layerIndex] === name;
 				for (const o of items) o.visible = enabled;
 			}
 			const active = (o, test) => o.visible = o.visible && test;
@@ -1831,7 +1832,7 @@ Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 			root.clear();
 		}
 		setOptions(options);
-		setObject(null);
+		if (!liteLayers) setObject(null);
 		setSweepPath(pathStart, pathEnd);
 		return {
 			group,

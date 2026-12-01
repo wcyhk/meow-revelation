@@ -337,7 +337,7 @@ export class Scenery {
     this.elementBudget=0;
     this.leaves = this.createLeaves(this.mobile ? 15 : 28);
     this.effects = [];
-    this.attackWarnings = new AttackWarnings(this.scene);
+    this.attackWarnings = new AttackWarnings(this.scene,this.mobile);
     this.combatSpellFx = new CombatSpellFx(this.scene,this.mobile,this.renderer,this.camera);
     this.motion = new MotionArt(this);
     this.clue = this.makeClue();
@@ -2145,7 +2145,7 @@ export class Scenery {
     const material=this.effectMaterial(materialKey,()=>new T.MeshBasicMaterial({color:0x9bf4cf,
       transparent:true,depthTest:false,depthWrite:false,toneMapped:false,side:T.DoubleSide,forceSinglePass:true}));
     const effect=this.addEffect(geometry,{...route.from,y:.070},0x9bf4cf,duration,
-      {angle:-route.angle,opacity:.93,order:48,materialKey,material});
+      {angle:-route.angle,opacity:.93,order:this.mobile?112:48,materialKey,material});
     effect.mesh.name='月蝕合圍 · 閃避方向';
     effect.active=active;
     effect.elapsed=elapsed;
@@ -2449,7 +2449,7 @@ export class Scenery {
     this.outlineHold=veil?.13:Math.max(0,this.outlineHold-dt);
     mark.visible=this.bossFrame.nearBoss||this.outlineHold>0;
     mark.material.depthTest=this.outlineHold<=0;
-    mark.material.uniforms.pixelRatio.value=this.renderer.getPixelRatio();
+    mark.material.uniforms.pixelRatio.value=this.renderer.getPixelRatio()*(this.mobile?1.32:1);
   }
 
   async prepareBattlefield(hero,enemies,valid,draw=false,weapon) {

@@ -2,6 +2,7 @@ import {patterns} from './expedition.mjs?v=execution-guards-1';
 import {bossMoveNames} from './monster-bestiary.mjs?v=boss-foundry-1';
 import {local} from './journey-copy.mjs';
 import {language,t} from './locale.mjs';
+import {rehearsalHazard} from './dodge-rehearsal.mjs';
 
 const labels={
   burst:['Ground Slam','地響き'],
@@ -41,11 +42,11 @@ const special={
   seal:['裂地封路','裂地封路','Path-Sealing Fissure','道をふさぐ地裂'],
 };
 
-export function downingBlow(attacker,pattern){
+export function downingBlow(attacker,pattern,hazard,position){
   const {spec}=attacker??{};
   const move=spec?.moveLabels?.[pattern]??(pattern==='relic-signature'?spec?.relicWeapon?.skill:null);
   return {attacker:spec?.name??null,enemy:!!attacker,pattern,move,
-    bestiary:!!spec?.bestiary};
+    bestiary:!!spec?.bestiary,rehearsal:rehearsalHazard(hazard,attacker,pattern,position)};
 }
 
 export function downingBlowText(blow){

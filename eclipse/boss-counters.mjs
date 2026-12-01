@@ -1,5 +1,6 @@
 import {bossWeaknesses} from './boss-weaknesses.mjs?v=counter-1';
 import {withinThreat} from './threats.mjs?v=counter-1';
+import {rehearsalLane} from './dodge-rehearsal.mjs';
 
 const INK=0x9ff4e4;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -131,7 +132,8 @@ export class BossCounters {
     if (!this.active) return;
     const {boss,weakness}=this;
     if (attack.pattern==='counterCharge') {
-      this.charge={dx:attack.dx,dz:attack.dz,left:attack.length,hitHero:false};
+      this.charge={dx:attack.dx,dz:attack.dz,left:attack.length,hitHero:false,origin:{x:boss.x,z:boss.z},
+        length:attack.length,notice:attack.windup};
       return;
     }
     if (!this.canCounter) return;
@@ -174,7 +176,8 @@ export class BossCounters {
     charge.left-=traveled;
     const heroDistance=contact(start,dx,dz,traveled,game.hero,.76);
     if (!charge.hitHero&&heroDistance<=traveled) {
-      charge.hitHero=game.hurt(boss.spec.hurt*.88,start.x,start.z,boss,'counterCharge');
+      charge.hitHero=game.hurt(boss.spec.hurt*.88,start.x,start.z,boss,'counterCharge',
+        {...rehearsalLane(charge.origin,dx,dz,charge.length,.77,boss.spec.tint,boss.spec.effect),notice:charge.notice});
     }
     if (game.state!=='play'||this.charge!==charge||boss.hp<=0) return true;
     if (anchor) {

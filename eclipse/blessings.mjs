@@ -69,6 +69,23 @@ export function buildStats(hero,weapon,floor,relics,training={}) {
   return ranks;
 }
 
+export function blessingHealing(relic,hero,oldMax){
+  const extra=relic.id==='spring'?hero.maxHp*.31:relic.id==='flower'?hero.maxHp*.19:0;
+  return Math.max(hero.hp>0?Math.min(1,hero.hp):0,Math.min(hero.maxHp,hero.hp+(hero.maxHp-oldMax)+extra));
+}
+
+export function projectBlessing(hero,weapon,floor,relics,training,relic,slot=null){
+  const before={technique:hero.technique},after={technique:hero.technique,hp:hero.hp};
+  const next=[...relics];
+  if(slot===null)next.push(relic);
+  else next[slot]=relic;
+  buildStats(before,weapon,floor,relics,training);
+  const ranks=buildStats(after,weapon,floor,next,training);
+  after.hp=blessingHealing(relic,after,before.maxHp);
+  before.hp=hero.hp;
+  return {before,after,ranks};
+}
+
 export function relicBlessingHit(hero,unit,amount){
   const {drain,expose,stun}=hero.relicAugments??{};
   if(stun&&unit.kind!=='boss')unit.stun=Math.max(unit.stun,.44+.20*stun);

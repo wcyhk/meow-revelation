@@ -19,6 +19,11 @@
 .effect-details > .relic-fusion {color:var(--fusion-ink,#d2bd9c)}
 .relic .blessing-combo {display:block;margin-top:3px;grid-column:2 / -1}
 .blessing-combo small {display:block;color:#f1dbc0;font-size:.96em;font-weight:500}
+.relic .blessing-comparison {display:grid;grid-column:2 / -1;gap:3px;margin-top:4px;padding-top:7px;border-top:1px solid #ddbc8c33}
+.relic .blessing-stat {display:flex;align-items:baseline;justify-content:space-between;gap:.35rem;flex-wrap:wrap}
+.relic .blessing-stat strong {color:#f4ddb1;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#hud[data-rehearsal] :is(#spell,#strike,#journal,.touch-guide) {display:none!important}
+.dodge-rehearsal-entry {min-height:44px;grid-column:1/-1;color:#ffe4ba}
 #mission-pins .exit-pin {width:36px;height:36px;border-color:#ffdd8c;color:#ffe7aa;background:#312313ee;box-shadow:0 0 17px #ffbe658e}
 #mission-pins .exit-pin[hidden] {display:none}
 .boss-briefing {display:grid;gap:10px;max-width:40rem;margin:12px auto}

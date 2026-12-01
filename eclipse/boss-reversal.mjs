@@ -1,4 +1,5 @@
 import {insideArena, onArenaHazard} from './arena-draw.mjs?v=shifting-2';
+import {rehearsalLane} from './dodge-rehearsal.mjs';
 
 export const reversalRadius = 1.72;
 const radius = reversalRadius;
@@ -126,7 +127,8 @@ export class BossReversal {
     const {game}=this;
     const {site}=attack;
     game.view.bolt({...start,y:1.42},{...site,y:.95},site.ink,1.85);
-    if(targetLine(game.hero,start,dx,dz,reach,.73))game.hurt(unit.spec.hurt*.75,start.x,start.z,unit,'lance');
+    if(targetLine(game.hero,start,dx,dz,reach,.73))game.hurt(unit.spec.hurt*.75,start.x,start.z,unit,'lance',
+      {...rehearsalLane(start,dx,dz,reach,.73,site.ink,unit.spec.effect),notice:attack.windup});
     if(game.state==='play')this.impact(unit,site);
   }
 
@@ -150,7 +152,8 @@ export class BossReversal {
     const next=Math.min(contact,dash.travel+25*dt);
     const position=along(start,dx,dz,next);
     if(!dash.hitHero&&targetLine(game.hero,from,dx,dz,next-dash.travel,.77)){
-      dash.hitHero=game.hurt(unit.spec.hurt*.85,from.x,from.z,unit,'counterCharge');
+      dash.hitHero=game.hurt(unit.spec.hurt*.85,from.x,from.z,unit,'counterCharge',
+        {...rehearsalLane(start,dx,dz,contact,.77,site.ink,unit.spec.effect),notice:attack.windup});
     }
     unit.x=position.x;unit.z=position.z;unit.move=1;
     dash.travel=next;

@@ -1,12 +1,14 @@
 import {createWarningIndicator} from './vendor/00gamedevs/spell-indicator.mjs?v=forged-arsenal-1';
+import {friendlyWarningInk} from './threats.mjs?v=world-3d-1';
 
 const shapes={circle:'circle',cone:'sector',line:'rectangle',ring:'circle'};
 const freeLimit=12;
 const fits=value=>value>=.25&&value<=20;
 
 export class AttackWarnings {
-  constructor(scene) {
+  constructor(scene,mobile=false) {
     this.scene=scene;
+    this.mobile=mobile;
     this.active=[];
     this.free={circle:[],sector:[],rectangle:[]};
   }
@@ -26,7 +28,10 @@ export class AttackWarnings {
     // The imported surface adds .01 units above its group.
     indicator.group.position.set(x,.039,z);
     indicator.group.rotation.y=angle;
-    indicator.group.children[0].renderOrder=37;
+    const surface=indicator.group.children[0];
+    const priority=this.mobile&&ink!==friendlyWarningInk;
+    surface.renderOrder=priority?104:37;
+    if(priority)surface.material.uniforms.uEdgeColor.value.setHex(0xffd6aa);
     this.scene.add(indicator.group);
     this.active.push({shape,indicator,duration,active,elapsed,age:0,subdued});
     return true;

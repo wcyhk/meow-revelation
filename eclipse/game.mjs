@@ -22,7 +22,7 @@ import {Soundtrack} from './soundtrack.mjs?v=opening-pace-1';
 import {arms} from './armory.mjs?v=emberlight-1';
 import {ending,storyPrimer} from './campaign.mjs?v=story-repair-1';
 import {enemySpec, patterns, stages} from './expedition.mjs?v=execution-guards-1';
-import {blessingRankCap, blessings, buildStats, relicBlessingCast, relicBlessingHit, schoolProgress, schools} from './blessings.mjs?v=boss-borrow-1';
+import {blessingHealing, blessingRankCap, blessings, buildStats, projectBlessing, relicBlessingCast, relicBlessingHit, schoolProgress, schools} from './blessings.mjs?v=boss-borrow-1';
 import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=boss-skill-cues-1';
 import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith, targetCenter} from './combat.mjs?v=skill-choreography-1';
 import {RoomObjective,fieldNotes} from './objectives.mjs?v=expedition-beats-1';
@@ -37,7 +37,7 @@ import {relicPerformances} from './relic-performances.mjs?v=forged-arsenal-1';
 import {relicVfx} from './relic-vfx.mjs';
 import {dailyTrial,dailyLabels,dailyBest,dailyTime,recordDailyBest,makeDailyShare} from './daily-trial.mjs';
 import {comboMove, comboNames, comboTiming, linkWindow, skillLinks} from './weapon-combos.mjs?v=weapon-audit-1';
-import {linkResonances, linkTier, resonanceMarks, resonancePreview, resonanceText} from './link-blessings.mjs?v=resonance-1';
+import {linkResonances, resonanceMarks, resonancePreview, resonanceText} from './link-blessings.mjs?v=resonance-1';
 import {fusionChoices, pickFusion} from './link-fusions.mjs?v=nightfall-1';
 import {ultimateProgress, ultimateRank} from './ultimate-recipes.mjs?v=nightfall-1';
 import {clearUltimates, launchUltimate, updateUltimates} from './ultimate-combat.mjs?v=afterglow-1';
@@ -53,11 +53,11 @@ import {dialoguePanel} from './dialogue.mjs?v=story-repair-1';
 import {endingFor} from './endings.mjs?v=story-repair-1';
 import {RelicHunt,relicHunterSpec} from './relic-hunt.mjs?v=encounter-plan-1';
 import {relicCounter,updateRelicCompanions} from './relic-cast.mjs?v=skill-choreography-1';
-import {blessingIcon,blessingLedger,bonusPercent,paintBlessingHud,weaponCatalogue,weaponPicker} from './relic-interface.mjs?v=boss-borrow-1';
-import {relicPower} from './relic-arsenal.mjs?v=weapon-audit-1';
+import {blessingComparison,blessingIcon,blessingLedger,paintBlessingHud,weaponCatalogue,weaponPicker} from './relic-interface.mjs?v=boss-borrow-1';
 import {activeAwakening,awakeningMoveFootprint,castAwakeningMove,clearAwakenings,hunterFormReady,startBossForm,syncAwakening,updateAwakenings,updateTurnedEnemy} from './relic-awakenings.mjs?v=forged-arsenal-1';
 import {wardenStrikeLook} from './warden-ground.mjs';
 import {downingBlow,downingBlowText} from './downing-recap.mjs';
+import {dodgeCopy,rehearsalEscape} from './dodge-rehearsal.mjs';
 import {moonSlashDuration,moonSlashPattern,queueMoonSlash} from './warden-moon-slash.mjs';
 import {moonPincerPreview} from './warden-moon-assist.mjs';
 import {RewardedRevive} from './rewarded-revive.mjs';
@@ -382,8 +382,9 @@ export class Game {
   }
 
   startMonsterDuel() {
-    const {stage:source,layout,spec}=bossDossier(this.duelMonster,this.difficulty);
-    const title=this.practiceRun?.daily?dailyLabels[0]:this.practiceRun?'頭目練習場':'頭目試戰';
+    const rehearsal=this.practiceRun?.rehearsal;
+    const {stage:source,layout,spec}=rehearsal?{stage:rehearsal.stage}:bossDossier(this.duelMonster,this.difficulty);
+    const title=rehearsal?dodgeCopy().title:this.practiceRun?.daily?dailyLabels[0]:this.practiceRun?'頭目練習場':'頭目試戰';
     const stage={...source,name:title,clue:null,objective:null,hazard:null};
     this.stage=stage;
     this.clearActors();
@@ -404,6 +405,10 @@ export class Game {
     this.view.lanternArt.set(null);
     this.branchCombat.enter(this);
     this.placeStory(null);
+    if(rehearsal){
+      this.beginDodgeRehearsal(rehearsal,title);
+      return;
+    }
     const boss=this.spawn('boss',0,-3.2,null,spec);
     this.arenaSeed=(this.arenaSeed+0x9e3779b9)>>>0;
     this.bossArena=new BossArena(this,layout,boss,this.practiceRun?.seed??this.arenaSeed);
@@ -429,6 +434,109 @@ export class Game {
       this.announce(title,spec.name,spec.signature,1.9);
     }
     this.renderUI();
+  }
+
+  rehearseDowning(blow,stage=this.stage){
+    if(!blow?.rehearsal)return;
+    this.clearDodgeProjectile();
+    this.practiceRun={rehearsal:{blow,stage},relics:[]};
+    this.duelMonster=null;
+    this.start(this.weapon);
+  }
+
+  beginDodgeRehearsal(rehearsal,title){
+    const {blow}=rehearsal;
+    const {origin,mark,launch,attacker}=blow.rehearsal;
+    const duration=mark.delay;
+    Object.assign(rehearsal,{duration,remaining:duration,mark:{...mark},shot:launch?{...launch}:null});
+    Object.assign(this.hero,origin,{invulnerable:0});
+    if(attacker){
+      const foe=this.spawn(attacker.kind,attacker.x,attacker.z,null,attacker.spec);
+      foe.age=1;
+      foe.bossPhase=attacker.bossPhase;
+      const angle=Math.atan2(origin.z-foe.z,origin.x-foe.x);
+      foe.attack={pattern:mark.pattern,time:duration,windup:duration,dx:Math.cos(angle),dz:Math.sin(angle)};
+      rehearsal.mark.owner=foe;
+      rehearsal.mark.source={x:attacker.x,z:attacker.z};
+    }
+    this.view.warning(mark.kind,mark.x,mark.z,mark.radius,duration,-mark.angle,
+      mark.width+(mark.kind==='line'?.13:0),mark.tint);
+    const route=rehearsalEscape(blow.rehearsal,point=>this.isBlocked(point,.43));
+    if(route)this.view.moonEscapeGuide(route,duration);
+    const instruction=route?dodgeCopy().guide:dodgeCopy().timing;
+    this.objective(instruction);
+    this.ui['route-name'].textContent=title;
+    this.ui['route-floor'].textContent=downingBlowText(blow);
+    this.ui['route-dots'].replaceChildren();
+    this.announce(title,blow.move?textForLocale(blow.move):downingBlowText(blow),instruction,duration);
+    this.audio.play('warning');
+    this.renderUI();
+  }
+
+  stepDodgeRehearsal(drill,dt,input){
+    this.buffered.dodge=input.dodge?.39:this.buffered.dodge-dt;
+    if(input.dodge)this.buffered.dodgeDirection=input.dodgeDirection??null;
+    this.t+=dt;
+    this.updateHero(dt,input);
+    const {mark,shot}=drill;
+    const previous=drill.remaining;
+    drill.remaining-=dt;
+    const owner=mark.owner;
+    if(previous>0){
+      if(owner?.attack)owner.attack.time=drill.remaining;
+      if(drill.remaining<=0){
+        if(owner){
+          const {dx,dz}=owner.attack;
+          owner.motion={pattern:mark.pattern,dx,dz,age:0};
+          owner.attack=null;
+        }
+        if(shot){
+          const {x,z,dx,dz}=shot;
+          shot.visual=this.view.makeProjectile(x,z,mark.tint,mark.effect,mark.pattern);
+          this.view.bossSpell?.({...mark,kind:'release',x,z,angles:[Math.atan2(dz,dx)]});
+        }else{
+          this.view.threatImpact(mark);
+          drill.hit=withinThreat(this.hero,mark)&&this.hero.invulnerable<=0;
+          drill.settle=.32;
+        }
+      }
+    }else if(shot&&!drill.settle){
+      shot.x+=shot.dx*shot.speed*dt;
+      shot.z+=shot.dz*shot.speed*dt;
+      this.view.moveProjectile(shot.visual,shot.x,shot.z,mark.angle);
+      shot.delay-=dt;
+      if(shot.delay<=0||distance(this.hero,shot)<.64&&this.hero.invulnerable<=0){
+        drill.hit=shot.delay>0;
+        this.view.removeProjectile(shot.visual);
+        shot.visual=null;
+        drill.settle=.32;
+      }
+    }
+    if(owner?.motion)owner.motion.age+=dt;
+    if(drill.settle>0){
+      if(drill.hit&&!drill.flinched){
+        this.impact(this.hero,shot??mark,'heavy',mark.tint);
+        drill.flinched=true;
+      }
+      drill.settle-=dt;
+      if(drill.settle<=0)this.finishDodgeRehearsal(drill);
+    }
+    this.animateActors(dt);
+  }
+
+  finishDodgeRehearsal({blow,stage,hit}){
+    this.state='practice-result';
+    const copy=dodgeCopy();
+    this.openModal({kind:'dodge-result',mark:hit?'◇':'✧',kicker:copy.title,title:hit?copy.failure:copy.success,
+      copy:copy.result,buttons:[makeButton(copy.retry,()=>this.rehearseDowning(blow,stage),'primary'),
+        makeButton('返回入口',()=>this.showCover())]});
+  }
+
+  clearDodgeProjectile(){
+    const shot=this.practiceRun?.rehearsal?.shot;
+    if(!shot?.visual)return;
+    this.view.removeProjectile(shot.visual);
+    shot.visual=null;
   }
 
   finishMonsterDuel() {
@@ -464,7 +572,8 @@ export class Game {
     }
     if(gold)copy+=' · '+format('本次金幣 +《0》',gold);
     const report=damageReport(damage);
-    const recap=!won&&downingBlowText(this.hero.downingBlow);
+    const blow=!won&&this.hero.downingBlow;
+    const recap=blow&&downingBlowText(blow);
     if(recap){
       const note=document.createElement('p');
       note.textContent=recap;
@@ -474,6 +583,7 @@ export class Game {
       title:won?format('已擊敗 《0》',this.duelMonster.name):'練習結束',copy,
       content:report,
       buttons:[makeButton(daily?dailyLabels[5]:'原配搭再試',()=>this.startPractice(daily),'primary'),
+        ...(blow?.rehearsal?[makeButton(dodgeCopy().action,()=>this.rehearseDowning(blow))]:[]),
         ...(daily&&won?[makeDailyShare(daily,ms,report)]:[]),
         makeButton('換配搭',()=>this.openPracticeLoadout()),
         makeButton('返回入口',()=>this.showCover())]});
@@ -605,7 +715,7 @@ export class Game {
     if (this.heroVisual) this.view.removeEquippedActor(this.heroVisual);
     this.hero = makeHero();
     this.storyRun=saved?(reprise?'chapter':'resume'):null;
-    this.testRun=!saved&&this.testMode&&!this.practiceRun?.daily;
+    this.testRun=!saved&&this.testMode&&!this.practiceRun?.daily&&!this.practiceRun?.rehearsal;
     this.hero.ascendant=this.testRun;
     this.ui.hud.toggleAttribute('data-ascendant',this.testRun);
     this.progress.refresh();
@@ -663,12 +773,13 @@ export class Game {
     this.audio.active = true;
     this.ui.cover.hidden = true;
     this.ui.hud.hidden = false;
-    this.ui['practice-edit'].hidden=!this.practiceRun||!!this.practiceRun.daily;
+    this.ui.hud.toggleAttribute('data-rehearsal',!!this.practiceRun?.rehearsal);
+    this.ui['practice-edit'].hidden=!this.practiceRun||!!this.practiceRun.daily||!!this.practiceRun.rehearsal;
     this.paintDamage(this.practiceRun?.damage);
     if(saved)return this.continueAfterReward(this.level);
     this.state = 'play';
     this.closeModal();
-    if(this.duelMonster)this.startMonsterDuel();
+    if(this.duelMonster||this.practiceRun?.rehearsal)this.startMonsterDuel();
     else this.enter(this.level);
     if(this.ui.modal.hidden)this.view.canvas.focus({preventScroll:true});
   }
@@ -680,7 +791,7 @@ export class Game {
     this.hero.projectileAim=null;
     this.view.equip(this.heroVisual,weapon);
     this.input.touch.setWeapon(weapon);
-    const floor=this.practiceRun?(this.duelMonster.floor??12):this.level+1;
+    const floor=this.practiceRun?(this.practiceRun.rehearsal?.stage.floor??this.duelMonster?.floor??12):this.level+1;
     this.ranks=buildStats(this.hero,weapon,floor,this.relics,this.training);
     this.ui.equipped.textContent=textForLocale(weapon.name);
     this.ui.equipped.style.color=weaponThemeInk(weapon);
@@ -976,7 +1087,7 @@ export class Game {
   }
 
   showJournal() {
-    if (this.state!=='play') return;
+    if (this.state!=='play'||this.practiceRun?.rehearsal) return;
     this.state='journal';
     const journal=document.createElement('div');
     journal.className='journal-entries';
@@ -1827,7 +1938,7 @@ export class Game {
     this.view.spark(unit.x,.38,unit.z,0xffdfa5,12,.74);
   }
 
-  hurt(amount,x,z,attacker,pattern) {
+  hurt(amount,x,z,attacker,pattern,hazard) {
     const h = this.hero;
     if (h.invulnerable>0 || activeAwakening(this)?.host || this.state!=='play') return false;
     if(this.testRun){
@@ -1849,6 +1960,7 @@ export class Game {
     if (trained) h.trainingWardSpent=true;
     h.hp = Math.max(0,h.hp-amount*(1-h.armor)*(guarded?.24:1)*(barrier?.scale??1)*(trained?.55:1));
     if (h.hp===0&&this.branchCombat.revive(this)) return true;
+    const downedAt=h.hp===0?{x:h.x,z:h.z}:null;
     h.invulnerable = .64;
     if (h.hp>0&&h.snuffCooldown<=0&&pattern==='marked'&&(attacker?.kind==='cultist'||attacker?.kind==='oracle')) {
       h.lanternOut=2.15;
@@ -1877,7 +1989,7 @@ export class Game {
     giftHurt(this,guarded,barrier);
     if (h.hp>0) invokeSchool(this,'ward',attacker);
     if (h.hp===0) {
-      h.downingBlow=downingBlow(attacker,pattern);
+      h.downingBlow=downingBlow(attacker,pattern,hazard,downedAt);
       clearUltimates(this);
       h.rolling=0;
       h.ward=0;
@@ -2092,6 +2204,7 @@ export class Game {
   }
 
   clearThreats() {
+    this.clearDodgeProjectile();
     clearUltimates(this);
     this.relicWalls.length=0;
     for(const unit of this.enemies){
@@ -2454,6 +2567,10 @@ export class Game {
     if (this.state==='falling') {
       this.animateActors(dt);
       if (this.hero.reaction.age>=reactionTime.fall) this.offerRevive();
+      return;
+    }
+    if(this.practiceRun?.rehearsal){
+      this.stepDodgeRehearsal(this.practiceRun.rehearsal,dt,input);
       return;
     }
     this.buffered.dodge = input.dodge ? .39 : this.buffered.dodge-dt;
@@ -2950,15 +3067,19 @@ export class Game {
       const card=document.createElement('article');
       card.className='selection-card';
       card.append(button,details);
+      const projected=projectBlessing(h,this.weapon,this.stage.floor,this.relics,this.training,relic);
+      const numbers=blessingComparison(projected,this.weapon);
+      if(numbers)button.append(numbers);
       if(relic.weaponId){
-        const bonus=bonusPercent(relicPower(rank+1)-1);
-        resonance.textContent=local(`神器技能傷害 ${bonus}`,`神器技能伤害 ${bonus}`,`Relic skill damage ${bonus}`,`神器スキルのダメージ ${bonus}`);
-        details.append(resonance);
         grid.append(card);
         continue;
       }
-      details.append(resonance,branch);
-      const loadout={...h.resonance,[relic.school]:linkTier(total+1)};
+      details.append(resonance);
+      if(count<3&&next===3){
+        branch.classList.add('blessing-combo');
+        button.append(branch);
+      }else details.append(branch);
+      const loadout=projected.after.resonance;
       const future=fusionChoices(this.weapon,loadout);
       const active=pickFusion(future,this.fusionPin);
       const changed=future.filter(fusion=>fusion.rank>(this.fusions.find(old=>old.id===fusion.id)?.rank??0));
@@ -2968,7 +3089,7 @@ export class Game {
         const weave=document.createElement('small');
         weave.className='relic-fusion'+(lead.ultimate?' ultimate-clue':'');
         weave.style.setProperty('--fusion-ink',lead.ink);
-        if(this.openingPace()&&unlock&&lead.id===active?.id){
+        if(unlock){
           weave.classList.add('blessing-combo');
           weave.textContent=format('解鎖合招 · 《0》',textForLocale(lead.name));
           const effect=document.createElement('small');
@@ -2989,9 +3110,10 @@ export class Game {
       for(const seal of seals){
         if(h.seals.has(seal.id)||!seal.needs.includes(relic.id)||!seal.needs.some(id=>id!==relic.id&&this.ranks.has(id)))continue;
         const clue=document.createElement('small');
-        clue.className='relic-fusion ultimate-clue';clue.style.setProperty('--fusion-ink',seal.ink);
-        clue.textContent=textForLocale('秘印 '+seal.name+'｜'+seal.detail);
-        details.append(clue);
+        clue.className='relic-fusion ultimate-clue blessing-combo';clue.style.setProperty('--fusion-ink',seal.ink);
+        clue.textContent=local('解鎖秘印','解锁秘印','Unlocks seal','秘印を解放')+' · '+textForLocale(seal.name);
+        clue.title=textForLocale(seal.detail);
+        button.append(clue);
       }
       grid.append(card);
     }
@@ -3014,7 +3136,7 @@ export class Game {
     content.append(grid);
     const buttons=[];
     if (!bonus&&this.redraws>0) {
-      const redraw=makeButton('重抽祝福 · 剩 '+this.redraws+' 次',()=>this.redrawBlessings());
+      const redraw=makeButton(format('重抽祝福 · 剩 《0》 次',this.redraws),()=>this.redrawBlessings());
       redraw.id='blessing-redraw';
       buttons.push(redraw);
     }
@@ -3044,8 +3166,7 @@ export class Game {
     const knownUltimate=this.fusions.some(fusion=>fusion.ultimate);
     this.ranks=buildStats(h,this.weapon,this.stage.floor,this.relics,this.training);
     this.refreshFusion();
-    const extra=relic.id==='spring'?h.maxHp*.31:relic.id==='flower'?h.maxHp*.19:0;
-    h.hp=Math.min(h.maxHp,h.hp+(h.maxHp-oldMax)+extra);
+    h.hp=blessingHealing(relic,h,oldMax);
     const branch=relic.school;
     const activeSchools=new Set(Object.keys(schools).filter(school=>schoolProgress(this.ranks,school).distinct>=3));
     const learned=!this.learned.has(branch)&&activeSchools.has(branch);
@@ -3128,6 +3249,9 @@ export class Game {
       school.textContent=textForLocale(schools[relic.school].name);
       school.style.color=schools[relic.school].ink;
       card.append(blessingIcon(relic),name,detail,school);
+      const projected=projectBlessing(this.hero,this.weapon,this.stage.floor,this.relics,this.training,relic,slot);
+      const numbers=blessingComparison(projected,this.weapon);
+      if(numbers)card.append(numbers);
       list.append(card);
     }
     this.openModal({kind:'twin-reward',mark:'✶',kicker:'雙頭目遺贈',title:'換入另一流派',copy:'將會換走 '+previous.name+' ×1。',content:list,
@@ -3219,7 +3343,10 @@ export class Game {
     if (this.state!=='play') return;
     this.state='pause';
     this.audio.active=false;
-    const buttons=this.practiceRun?[makeButton('繼續練習',()=>this.togglePause(),'primary'),
+    const rehearsal=this.practiceRun?.rehearsal;
+    const buttons=rehearsal?[makeButton('繼續練習',()=>this.togglePause(),'primary'),
+      makeButton(dodgeCopy().retry,()=>this.rehearseDowning(rehearsal.blow,rehearsal.stage)),makeButton('返回入口',()=>this.showCover())]
+      :this.practiceRun?[makeButton('繼續練習',()=>this.togglePause(),'primary'),
       makeButton('換配搭',()=>this.openPracticeLoadout()),makeButton(this.practiceRun.daily?dailyLabels[5]:'原配搭再試',
         ()=>this.startPractice(this.practiceRun?.daily)),
       makeButton('返回入口',()=>this.showCover())]
@@ -3242,7 +3369,7 @@ export class Game {
     if(content)pauseContent.append(content);
     pauseContent.append(setting);
     this.openModal({kind:'pause',mark:'☾',kicker:'月蝕之夜',title:'稍作休息',
-      copy:this.input.touchMode?'拖住畫面移動，點一下普攻，快撥翻滾。移動時可用另一隻手指點畫面普攻。點紋章自動瞄準，拖住紋章瞄準後放手施技。'
+      copy:rehearsal?dodgeCopy().timing:this.input.touchMode?'拖住畫面移動，點一下普攻，快撥翻滾。移動時可用另一隻手指點畫面普攻。點紋章自動瞄準，拖住紋章瞄準後放手施技。'
         :'WASD 移動，J 普通攻擊，空白鍵翻滾，Q 放神器技能，E 調查。',
       content:pauseContent,
       buttons});
@@ -3398,8 +3525,8 @@ export class Game {
     }
     this.ui['time-fracture'].hidden=true;
     this.state='gm';
-    this.failure.remaining=10;
     const {reason,blow}=this.failure;
+    this.failure.remaining=blow?.rehearsal?25:10;
     const event=reason==='lantern'?'祭燈熄咗。':reason==='leave'?'呢段挑戰到此為止。':'呢一輪時間碎咗。';
     const scene={cast:['keeper'],intro:[{speaker:'keeper',
       text:'螢幕前嗰位，我見到你。'+event+'我只夠把守燈貓帶返入口。破印金幣、訓練同紀錄存喺圈外，下一輪可以再嚟。'}]};
@@ -3409,6 +3536,7 @@ export class Game {
       recap.className='downing-recap';
       recap.textContent=downingBlowText(blow);
       results.prepend(recap);
+      if(blow.rehearsal)recap.after(makeButton(dodgeCopy().action,()=>this.rehearseDowning(blow),'dodge-rehearsal-entry'));
     }
     this.openDialogue('GM 司刻',format('《0》 · 第 《1》 關',this.difficulty.name,this.stage.floor),scene,
       '立即返回入口',()=>this.showCover(),results);
@@ -3440,6 +3568,7 @@ export class Game {
     this.storyRun=null;
     this.titleTaps.length=0;
     this.ui.hud.removeAttribute('data-ascendant');
+    this.ui.hud.removeAttribute('data-rehearsal');
     this.ui['practice-edit'].hidden=true;
     this.paintDamage(null);
     this.duelMonster=null;

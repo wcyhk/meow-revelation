@@ -1,4 +1,4 @@
-import {t as textForLocale} from './locale.mjs';
+import {language,t as textForLocale} from './locale.mjs';
 import {skillSigilMarkup} from './skill-sigils.mjs?v=weapon-audit-1';
 import {schools,buildStats} from './blessings.mjs?v=heirlooms-1';
 import {relicPower} from './relic-arsenal.mjs?v=weapon-audit-1';
@@ -87,6 +87,44 @@ function tally(relics){
 export function bonusPercent(value){
   const rounded=Math.round(value*1000)/10;
   return (rounded>0?'+':'')+rounded+'%';
+}
+
+const statNumber=new Intl.NumberFormat(language,{maximumFractionDigits:1});
+const statPercent=new Intl.NumberFormat(language,{maximumFractionDigits:1,style:'percent'});
+const statSeconds=new Intl.NumberFormat(language,{maximumFractionDigits:2,style:'unit',unit:'second'});
+
+export function blessingComparison({before,after},weapon){
+  const container=el('span','','blessing-comparison');
+  const n=statNumber.format;
+  const p=statPercent.format;
+  const s=statSeconds.format;
+  const plain=key=>({from:before[key],to:after[key]});
+  const rows=[
+    [local('最大生命','最大生命','Max HP','最大HP'),plain('maxHp'),n],
+    [local('目前生命','当前生命','Current HP','現在HP'),plain('hp'),n],
+    [local('普攻傷害','普攻伤害','Base attack damage','通常攻撃力'),plain('damage'),n],
+    [local('普攻速度加成','普攻速度加成','Attack speed bonus','攻撃速度ボーナス'),
+      {from:weapon.period/before.attackPeriod-1,to:weapon.period/after.attackPeriod-1},p],
+    [local('技能基礎傷害','技能基础伤害','Base skill damage','スキル攻撃力'),plain('spellDamage'),n],
+    [local('技能冷卻','技能冷却','Skill cooldown','スキルクールダウン'),plain('spellTime'),s],
+    [local('普攻距離','普攻距离','Attack reach','通常攻撃の間合い'),plain('reach'),n],
+    [local('技能範圍','技能范围','Skill range','スキル範囲'),plain('spellRadius'),n],
+    [local('翻滾冷卻','翻滚冷却','Dodge cooldown','回避クールダウン'),plain('rollTime'),s],
+    [local('承傷減免','承伤减免','Damage reduction','被ダメージ軽減'),plain('armor'),p],
+    [local('移速','移速','Move speed','移動速度'),plain('moveSpeed'),n],
+    [local('翻滾傷害','翻滚伤害','Dodge damage','回避ダメージ'),plain('ember'),n],
+    [local('擊倒回血','击倒回血','HP per defeat','撃破時のHP回復'),plain('leech'),n],
+    [local('過關額外回復','过关额外回复','Bonus clear heal','クリア時の追加回復'),plain('recovery'),p],
+    [local('第三擊倍率','第三击倍率','Third-hit multiplier','3段目の倍率'),plain('finisher'),value=>n(value)+'×'],
+  ];
+  for(const [label,{from,to},format] of rows){
+    const left=format(from),right=format(to);
+    if(left===right)continue;
+    const item=el('span','','blessing-stat');
+    item.append(el('span',label),el('strong',left+' → '+right));
+    container.append(item);
+  }
+  return container.childElementCount?container:null;
 }
 
 export function paintBlessingHud(control,relics){

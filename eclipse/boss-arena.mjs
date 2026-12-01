@@ -167,7 +167,8 @@ export class BossArena {
     const hazardous=this.hazards.find(zone=>withinThreat(hero,zone));
     if (hazardous&&hero.rolling<=0) {
       if (this.terrain.slow) hero.snared=Math.max(hero.snared,.12);
-      if (this.terrain.damage&&this.floorDamage<=0&&this.game.hurt(this.terrain.damage+this.game.stage.chapter*.85,hazardous.x,hazardous.z)) {
+      if (this.terrain.damage&&this.floorDamage<=0&&this.game.hurt(this.terrain.damage+this.game.stage.chapter*.85,
+        hazardous.x,hazardous.z,null,'seal',{...hazardous,tint:this.terrain.ink,effect:this.boss.spec.effect})) {
         this.floorDamage=.91;
         view.spark(hero.x,.38,hero.z,this.terrain.ink,9,.75,this.boss.spec.effect);
       }

@@ -3489,8 +3489,9 @@ export class Game {
     const scene={...finale,intro:payoff?[...finale.intro.slice(0,-1),payoff,...finale.intro.slice(-1)]:finale.intro};
     const route=this.storyRun==='chapter'?local('第二章試煉','第二章试炼','Chapter II Trial','第2章の試練'):finale.route;
     this.openDialogue(finale.title,route,scene,'查看通關結果',()=>{
-      this.openModal({kind:'win',mark:'✷',kicker:this.difficulty.name+' · 第 100 關 · '+route,title:finale.title,
-        copy:unlocked?`已永久解鎖「${moonlessLantern.name}」及稱號「${moonlessTitle.name}」，可到訓練所換上。`:'',
+      const kicker=[textForLocale(this.difficulty.name),format('第 《0》 關',100),textForLocale(route)].join(' · ');
+      this.openModal({kind:'win',mark:'✷',kicker,title:finale.title,
+        copy:unlocked?format('已永久解鎖「《0》」及稱號「《1》」，可到訓練所換上。',moonlessLantern.name,moonlessTitle.name):'',
         content:this.runResults(true),buttons:[makeButton('返回入口',()=>this.showCover(),'primary')]});
     });
   }

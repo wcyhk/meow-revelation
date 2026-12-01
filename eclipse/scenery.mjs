@@ -36,7 +36,7 @@ import {loadSculptMaterials} from './sculpt-material.mjs?v=sculpted-1';
 import {frameWardenShot,wardenShotMix} from './warden-transformation.mjs';
 import {battleCloseupMix,frameBattleCloseup} from './battle-closeup.mjs';
 import {WardenGround,wardenStrikeLook} from './warden-ground.mjs?v=warden-echo-1';
-import {wardenThreatPhase} from './threats.mjs?v=world-3d-1';
+import {friendlyWarningInk,wardenThreatPhase} from './threats.mjs?v=world-3d-1';
 import {bossEffect,bossEffectsFor} from './boss-vfx.mjs';
 import {AttackWarnings} from './attack-warnings.mjs?v=forged-arsenal-1';
 import {CombatSpellFx} from './combat-spell-fx.mjs?v=boss-skill-cues-1';
@@ -2092,6 +2092,7 @@ export class Scenery {
 
   warning(kind,x,z,radius,time,angle=0,width=0,tint=0xffb780,active,elapsed,warningInk) {
     if(this.attackWarnings?.show(kind,x,z,radius,time,angle,width,warningInk,active,elapsed,this.feedback.subdued))return;
+    const priority=this.mobile&&warningInk!==friendlyWarningInk;
     const point={x,y:.049,z};
     const paint=(geometry,location,tint,settings)=>{
       const effect=this.addEffect(geometry,location,tint,time,settings);
@@ -2108,8 +2109,8 @@ export class Scenery {
       if(warningInk!==undefined)material.uniforms.ink.value.setHex(warningInk);
       paint(geometry,point,0xde442f,{...settings,material,materialKey,opacity:.47,order:35});
     };
-    const edge=(geometry,settings)=>paint(geometry,{...point,y:.055},warningInk??0xff8c60,
-      {...settings,opacity:.92,order:37});
+    const edge=(geometry,settings)=>paint(geometry,{...point,y:.055},priority?0xffd6aa:warningInk??0xff8c60,
+      {...settings,opacity:.92,order:priority?104:37});
     if (kind === 'line') {
       const fill=new T.PlaneGeometry(radius,width*2).rotateX(-PI/2);
       shade(fill,{owned:true,angle});

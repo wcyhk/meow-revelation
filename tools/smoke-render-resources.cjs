@@ -321,19 +321,27 @@ let chrome,ws;
   assert.equal(memory.kits,13);assert.equal(memory.lightMaterials,6);
   console.log('room/rig memory stress',JSON.stringify(memory));
   // Phone skill input, attacks and full-quality boss effects must keep working.
-  await ev('qa.ui.cover.hidden=true;qa.state="play";qa.enter(9);qa.hero.invulnerable=10000;true');
+  await ev(`(async()=>{
+    const {arms}=await import(new URL('armory.mjs?v=emberlight-1',document.baseURI));
+    qa.ui.cover.hidden=true;qa.state='play';qa.equip(arms.find(arm=>arm.id==='flameblade'));
+    qa.enter(9);qa.hero.invulnerable=10000;return true;
+  })()`);
   await wait('qa.state==="boss-briefing"');
   await act('#modal-actions button.primary');
   await wait('qa.enemies.some(enemy=>enemy.kind==="boss")',450);
-  await act('#spell');await sleep(150);
-  assert.ok(await ev('qa.hero.spellCool>0'));
-  const point=await pos('#spell');
+  await wait('qa.ui.spell.getAttribute("aria-disabled")==="false" && !qa.ui.spell.hidden');
+  await act('#spell');
+  await wait('qa.hero.spellCool>0');
   await ev('qa.hero.spellCool=0;true');
-  await touch('touchStart',[[...point]]);await sleep(220);
-  await touch('touchMove',[[point[0]-40,point[1]-65]]);await sleep(100);
+  await wait('qa.ui.spell.getAttribute("aria-disabled")==="false" && !qa.ui.spell.hidden');
+  const point=await pos('#spell');
+  await touch('touchStart',[[...point]]);
+  await wait('!!qa.input.spellGesture');
+  await touch('touchMove',[[point[0]-40,point[1]-65]]);
+  await wait('!!qa.input.spellGesture?.drag');
   await capture('warm-rooms-mobile-skill-aim');
-  await touch('touchEnd',[]);await sleep(100);
-  assert.ok(await ev('qa.hero.spellCool>0'));
+  await touch('touchEnd',[]);
+  await wait('qa.hero.spellCool>0');
   // Desktop layout uses its original quality and independently bounded reserve.
   const hunts=await ev(`(async()=>{
     const {arms}=await import(new URL('armory.mjs?v=emberlight-1',document.baseURI));

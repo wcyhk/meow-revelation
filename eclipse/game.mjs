@@ -2,10 +2,10 @@ import './page-locale.mjs';
 import {format, language, t as textForLocale} from './locale.mjs';
 import {bossMoveNames,monsterBattle,monsterCatalogue,visitorFor} from './monster-bestiary.mjs?v=boss-foundry-1';
 import {bossDossier,bossDossiers,drillEncounter} from './boss-dossiers.mjs?v=twin-rig-2';
-import {practiceLoadout} from './catalogue.mjs?v=skill-choreography-1';
+import {practiceLoadout} from './catalogue.mjs?v=practice-gold-1';
 import {WeaponViewer} from './weapon-viewer.mjs?v=skill-choreography-1';
 import {damageHud,damageReport,PracticeDamage} from './practice-damage.mjs?v=dojo-1';
-import {Scenery} from './scenery.mjs?v=skill-choreography-1';
+import {Scenery} from './scenery.mjs?v=boss-skill-cues-1';
 import {OnlinePlayer} from './online-player.mjs';
 import {PlayerUI} from './player-ui.mjs';
 import {ActiveRunClock} from './challenge-records.mjs';
@@ -21,12 +21,12 @@ import {arms} from './armory.mjs?v=emberlight-1';
 import {ending,storyPrimer} from './campaign.mjs?v=story-repair-1';
 import {enemySpec, patterns, stages} from './expedition.mjs?v=execution-guards-1';
 import {blessingRankCap, blessings, buildStats, relicBlessingCast, relicBlessingHit, schoolProgress, schools} from './blessings.mjs?v=boss-borrow-1';
-import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=skill-finish-1';
+import {advanceThreats, telegraph, withinThreat} from './threats.mjs?v=boss-skill-cues-1';
 import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedArm, reflectHit, rushHit, skillFootprint, strikeTravel, strikeWith, targetCenter} from './combat.mjs?v=skill-choreography-1';
 import {RoomObjective,fieldNotes} from './objectives.mjs?v=expedition-beats-1';
 import {invokeSchool} from './schools.mjs?v=nightforge-1';
 import {BossArena} from './boss-arena.mjs?v=execution-guards-1';
-import {BossReversal,bossDamageScale} from './boss-reversal.mjs?v=pillar-lesson-1';
+import {BossReversal,bossDamageScale} from './boss-reversal.mjs?v=boss-skill-cues-1';
 import {drawBossEncounter} from './arena-draw.mjs?v=shifting-2';
 import {bossArenas} from './arena-layouts.mjs?v=bestiary-1';
 import {bossWeaknesses} from './boss-weaknesses.mjs?v=counter-1';
@@ -43,7 +43,7 @@ import {difficulties,eliteOmen,modeStage,waveBeats} from './nightfall.mjs?v=expe
 import {giftCast,giftFinisher,giftHurt,giftKill,giftRoll,seals} from './relic-gifts.mjs?v=ledger-1';
 import {inExitThreshold,isTwinFloor,lanternRadius,roomBounds,routeLayout,twinSpec} from './lantern-route.mjs?v=twin-rig-2';
 import {actorMotion} from './actor-kinetics.mjs?v=forgelight-4';
-import {Progression,floorGold,formatTime,milestones,moonlessLantern,moonlessTitle,training} from './progression.mjs?v=story-repair-1';
+import {Progression,floorGold,formatTime,milestones,moonlessLantern,moonlessTitle,practiceReward,training} from './progression.mjs?v=story-repair-1';
 import {branchPicker,recordsPanel,setFracture,trainingPanel} from './progression-ui.mjs?v=story-repair-1';
 import {BranchCombat} from './branch-combat.mjs?v=story-repair-1';
 import {chapterInterlude,openingPayoff,storyDialogue} from './dialogue-scenes.mjs?v=journey-1';
@@ -330,11 +330,13 @@ export class Game {
     const describe=entry=>bossDossier(entry,this.difficulty);
     const tryWeapon=weapon=>{this.setPracticeWeapon(weapon);this.startPractice();};
     const daily=dailyTrial(bossDossiers,arms);
+    this.progress.refresh();
     const content=practiceLoadout(this.practiceDraft,{weapons:arms,heads:bossDossiers,icons:this.view.armIcons,
       previewWeapon:weapon=>this.weaponViewer.show(weapon),describe,
       previewBoss:entry=>this.previewPracticeBoss(entry),
       chooseWeapon:weapon=>this.setPracticeWeapon(weapon),chooseBoss:entry=>this.setPracticeBoss(entry),tryWeapon,
-      daily,startDaily:()=>this.startPractice(dailyTrial(bossDossiers,arms))});
+      daily,startDaily:()=>this.startPractice(dailyTrial(bossDossiers,arms)),
+      dailyGold:practiceReward(this.progress.data,daily.date),practicePaid:!this.testMode});
     this.openModal({kind:'practice-loadout',mark:'◇',kicker:'',title:'練習場',copy:'',content,
       buttons:[makeButton('返回入口',()=>this.showCover()),
         makeButton({ja:'エフェクト試演',en:'Effect Lab','zh-Hans':'特效演练','zh-Hant':'特效演練'}[language],
@@ -439,12 +441,16 @@ export class Game {
   }
 
   finishPractice(won) {
+    const run=this.practiceRun;
+    if(!run||run.finished)return;
+    run.finished=true;
     this.state='practice-result';
     this.audio.active=false;
     this.clearThreats();
     this.rituals.length=0;
     this.ui.announce.classList.remove('visible');
-    const daily=this.practiceRun.daily;
+    const {daily,damage}=run;
+    const gold=won&&!this.testRun?this.progress.rewardPractice(daily?.date):0;
     let copy='用時 '+formatTime(this.elapsed);
     if(daily){
       const ms=Math.round(this.elapsed*1000);
@@ -452,9 +458,10 @@ export class Game {
       const best=score.best===null?dailyLabels[4]:`${score.improved?dailyLabels[3]:dailyLabels[2]} ${dailyTime(score.best)}`;
       copy=`${daily.date} · ${dailyTime(ms)} · ${best}`;
     }
+    if(gold)copy+=' · '+format('本次金幣 +《0》',gold);
     this.openModal({kind:'practice-result',mark:'✧',kicker:daily?dailyLabels[0]:'頭目練習場',
       title:won?'已擊敗 '+this.duelMonster.name:'練習結束',copy,
-      content:damageReport(this.practiceRun.damage),
+      content:damageReport(damage),
       buttons:[makeButton(daily?dailyLabels[5]:'原配搭再試',()=>this.startPractice(daily),'primary'),
         makeButton('換配搭',()=>this.openPracticeLoadout()),
         makeButton('返回入口',()=>this.showCover())]});
@@ -876,7 +883,9 @@ export class Game {
     if(opening||this.presentingRoom){
       this.poseHero(0);
       preparation=this.storyPreparation={current,pending:true};
-      preparation.promise=this.view.prepareBattlefield(hero,this.enemies,current,!opening,this.weapon)
+      const hunter=opening&&this.waitingHunterFor(stage);
+      const huntReady=hunter?this.prepareHunter(hunter,stage,current):Promise.resolve();
+      preparation.promise=huntReady.then(()=>this.view.prepareBattlefield(hero,this.enemies,current,!opening,this.weapon))
         .catch(error=>console.warn('Story battlefield preparation deferred',error))
         .finally(()=>{
           preparation.pending=false;
@@ -2716,12 +2725,22 @@ export class Game {
     return preparation;
   }
 
+  waitingHunterFor(stage){
+    const hunter=this.relicHunt;
+    return hunter?.state==='waiting'&&stage.floor>=hunter.floor&&!stage.boss&&!stage.objective?hunter:null;
+  }
+
+  async prepareHunter(hunter,stage,valid){
+    await this.view.prepareEncounters([hunter.specFor(stage)],valid)
+      .catch(error=>console.warn('Relic hunter preparation deferred',error));
+  }
+
   async prepareRoom(preparation,valid){
     await afterPaint();
     if(!valid())return;
     const {stage}=preparation;
     const specs=[];
-    if(this.relicHunt?.state==='waiting')specs.push(this.relicHunt.specFor(stage));
+    const hunter=this.waitingHunterFor(stage);
     const waveCounts=new Map();
     for(const wave of stage.waves){
       const counts=new Map();
@@ -2751,6 +2770,11 @@ export class Game {
     const frameBosses=new Set([...summons,...bosses]);
     await this.view.prepareEncounters([...summons,...specs,...bosses],valid,frameBosses);
     if(!valid())return;
+    if(hunter){
+      await this.prepareHunter(hunter,stage,valid);
+      if(!valid())return;
+      preparation.hunter=hunter;
+    }
     const fixtures=await this.view.prepareFixtures(stage,valid);
     if(!valid()){
       if(fixtures)this.view.disposeFixtures(fixtures);
@@ -3090,7 +3114,15 @@ export class Game {
       if(this.state!=='transition'||this.ui.modal.dataset.kind!=='transition'||this.ui.modal.hidden)this.showRoomTransition(level);
       await afterPaint();
       await preparation.promise;
-      if(this.roomPreparation!==preparation||this.level!==previous||this.state!=='transition')return;
+      const currentPreparation=()=>this.roomPreparation===preparation&&this.level===previous&&this.state==='transition';
+      if(!currentPreparation())return;
+      // The relic choice follows the blessing, so the next room may already
+      // have been prepared with a different hunter.
+      const hunter=this.waitingHunterFor(preparation.stage);
+      if(hunter&&hunter!==preparation.hunter){
+        await this.prepareHunter(hunter,preparation.stage,currentPreparation);
+        if(!currentPreparation())return;
+      }
       this.presentingRoom=preparation;
       try{
         this.enter(level);

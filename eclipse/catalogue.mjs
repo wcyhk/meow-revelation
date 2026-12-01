@@ -1,9 +1,10 @@
-import {language,t as textForLocale} from './locale.mjs';
+import {format,language,t as textForLocale} from './locale.mjs';
 import {blessingRankCap,blessings,schools} from './blessings.mjs?v=ascendant-1';
 import {blessingIcon} from './relic-interface.mjs?v=codex-1';
 import {seals} from './relic-gifts.mjs?v=ledger-1';
 import {practiceHighlights} from './relic-vfx.mjs';
 import {dailyBest,dailyLabels,dailyTime} from './daily-trial.mjs';
+import {dailyTrialGold,practiceGold} from './progression.mjs?v=story-repair-1';
 
 function element(tag,style,content){
   const item=document.createElement(tag);
@@ -12,7 +13,7 @@ function element(tag,style,content){
   return item;
 }
 
-export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,previewBoss,describe,chooseWeapon,chooseBoss,tryWeapon,daily,startDaily}){
+export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,previewBoss,describe,chooseWeapon,chooseBoss,tryWeapon,daily,startDaily,dailyGold,practicePaid}){
   const root=element('div','practice-loadout');
   if(daily?.boss){
     const panel=element('section','practice-daily');
@@ -20,7 +21,8 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     const best=dailyBest(daily.date);
     info.append(element('h3',null,dailyLabels[0]),
       element('p',null,textForLocale(daily.boss.name)+' · '+textForLocale(daily.weapon.name)),
-      element('small',null,`${daily.date} · ${best===null?dailyLabels[4]:`${dailyLabels[2]} ${dailyTime(best)}`}`));
+      element('small',null,`${daily.date} · ${best===null?dailyLabels[4]:`${dailyLabels[2]} ${dailyTime(best)}`}`),
+      element('p','practice-reward',format(dailyGold===dailyTrialGold?'今日首勝金幣 +《0》':'再勝金幣 +《0》',dailyGold)));
     const start=element('button','primary',dailyLabels[1]);
     start.type='button';start.dataset.dailyTrial=daily.date;
     start.addEventListener('click',startDaily);
@@ -43,6 +45,7 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
   }
   featured.append(shortcuts);
   root.append(featured);
+  if(practicePaid)featured.after(element('p','floor-receipt',format('每場練習勝利可獲金幣 +《0》',practiceGold)));
   const setup=element('div','practice-options');
   const formSelect=(parent,label,items,value,change)=>{
     const wrap=element('label');
@@ -196,8 +199,7 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     if(!board.children.length)board.append(element('p','practice-empty','搵唔到符合嘅祝福。'));
   };
   query.addEventListener('input',draw);
-  featured.after(setup);
-  root.append(boonHeading,summary,fusion,toolbar,board);
+  root.append(setup,boonHeading,summary,fusion,toolbar,board);
   drawStart();
   draw();
   return root;

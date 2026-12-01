@@ -75,7 +75,7 @@ let chrome,ws;
       console.log(await ev('({url:location.href,ready:document.readyState,begin:document.querySelector("#begin")?.disabled,loading:document.querySelector("#load-note")?.textContent,body:document.body?.innerText.slice(-260),scripts:[...document.scripts].map(s=>s.src),assets:performance.getEntriesByType("resource").map(e=>[e.name.split("/").at(-1),Math.round(e.duration),e.responseStatus])})'));
       throw error;
     }
-    await ev('import(document.querySelector("script[type=module]").src).then(m=>{window.qa=m.game;return !!qa})');
+    await ev(`import(document.querySelector('script[type=module][src*="game.mjs"]').src).then(m=>{window.qa=m.game;return !!qa})`);
   }
   async function tap(selector){
     const [x,y]=await pos(selector); await touch('touchStart',[[x,y]]); await touch('touchEnd',[]);
@@ -97,7 +97,7 @@ let chrome,ws;
 
 
 
-  assert.match(await ev('document.querySelector("script[type=module]").src'),/game\.mjs\?v=/);
+  assert.match(await ev(`document.querySelector('script[type=module][src*="game.mjs"]').src`),/game\.mjs\?v=/);
   await wait('!!navigator.serviceWorker.controller && document.querySelector("#offline-status").textContent==="已可離線遊玩"',780);
   await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
   const coldFissure=await ev(`(()=>{
@@ -114,6 +114,28 @@ let chrome,ws;
     }
   })()`);
   assert.equal(coldFissure,0,'First moving fissure must reuse the exact prepared shader programs');
+  const coldReversal=await ev(`(()=>{
+    const view=qa.view,art=view.arenaArt,gl=view.renderer.getContext();
+    art.setReversals({sites:[
+      {kind:'mirror',x:-3.7,z:3,radius:0,ink:0xaaaaff},
+      {kind:'pillar',x:3.7,z:3,radius:.73,ink:0xffc788},
+    ]});
+    const root=art.reversalRoot;
+    root.removeFromParent();
+    let links=0;
+    const original=gl.linkProgram;
+    gl.linkProgram=function(...args){links++;return original.apply(this,args);};
+    try{
+      view.warmGeometry(root);
+      return {links,mirror:!!root.getObjectByName('reversal-mirror'),marks:art.reversalMarks.length};
+    }finally{
+      gl.linkProgram=original;
+      art.setReversals(null);
+      view.scene.add(root);
+    }
+  })()`);
+  assert.deepEqual(coldReversal,{links:0,mirror:true,marks:2},
+    'First combat reversal must show both fixtures using prepared shader programs');
   const act=async selector=>{
     await ev('document.querySelector('+JSON.stringify(selector)+').scrollIntoView({block:"center",behavior:"instant"})');
     await tap(selector);

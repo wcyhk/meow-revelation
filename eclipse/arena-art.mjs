@@ -123,25 +123,39 @@ export class ArenaArt {
   }
 
   setReversals(reversal) {
-    this.clear(this.reversalRoot);
+    const root=this.reversalRoot;
+    this.clear(root);
     this.reversal=reversal;
-    this.reversalMarks=reversal?.sites.map(site=>{
-      const root=this.reversalRoot;
+    this.reversalMarks=reversal?this.buildReversals(root,reversal.sites):[];
+  }
+
+  buildReversals(root,sites) {
+    const marks=sites.map(site=>{
       if(site.kind==='pillar')root.add(monument(this.view,{...site,style:2},site.ink,{tall:true}));
       else ritualFixture(this.view,root,site,'bait',site.ink,0x6d7b87);
       const mark=mesh(root,floorRing(reversalRadius-.075,reversalRadius,32),
         new T.MeshBasicMaterial({color:site.ink,opacity:.69,...glowOptions}),site.x,.09,site.z);
       mark.renderOrder=4;
       return mark;
-    })??[];
-    if(reversal)this.view.cutaway.cover(this.reversalRoot);
+    });
+    this.view.cutaway.cover(root);
+    return marks;
   }
 
-  clear(root) {
+  reversalSample() {
+    const root=new T.Group();
+    this.buildReversals(root,[
+      {kind:'mirror',x:-3.7,z:3,radius:0,ink:0xbfcaff},
+      {kind:'pillar',x:3.7,z:3,radius:.73,ink:0xf1c581},
+    ]);
+    return root;
+  }
+
+  clear(root,retainMaterials=false) {
     const materials=new Set();
     root.traverse(piece=>{
       if (piece.isMesh&&!piece.userData.sharedGeometry) piece.geometry.dispose();
-      if (piece.material) materials.add(piece.material);
+      if (!retainMaterials&&piece.material) materials.add(piece.material);
     });
     materials.forEach(material=>material.dispose());
     root.clear();

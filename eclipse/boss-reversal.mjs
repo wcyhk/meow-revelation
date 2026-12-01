@@ -115,12 +115,16 @@ export class BossReversal {
     this.windup=null;
     if(unit.hp<=0||unit.phaseGuard>0||unit.bossPhase!==attack.phase)return;
     unit.motion={pattern:attack.pattern,dx:attack.dx,dz:attack.dz,age:0};
+    const {start,dx,dz,reach}=attack;
+    const center=along(start,dx,dz,reach*.5);
+    this.game.view.bossSpell?.({owner:unit,windup:attack,source:start,kind:'line',pattern:attack.pattern,
+      ...center,radius:reach,angle:Math.atan2(dz,dx),width:.73,tint:attack.site.ink});
     if(attack.site.kind==='pillar'){
       this.dash={unit,attack,travel:0};
       return;
     }
     const {game}=this;
-    const {site,start,dx,dz,reach}=attack;
+    const {site}=attack;
     game.view.bolt({...start,y:1.42},{...site,y:.95},site.ink,1.85);
     if(targetLine(game.hero,start,dx,dz,reach,.73))game.hurt(unit.spec.hurt*.75,start.x,start.z,unit,'lance');
     if(game.state==='play')this.impact(unit,site);

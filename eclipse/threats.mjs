@@ -180,7 +180,7 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
       break;
     case 'rally':
       if(preview)preview({kind:'circle',...source,radius:boss?6.1:4.0,delay});
-      else game.hazards.push({kind:'rally',...source,delay,owner,tint,effect,radius:boss?6.1:4.0,windup,friendly});
+      else game.hazards.push({kind:'rally',...source,delay,owner,tint,effect,radius:boss?6.1:4.0,pattern,windup,friendly});
       if(warned)game.view.warning('aura',source.x,source.z,boss?6.1:4.0,delay,0,0,tint,active,undefined,
         friendly?friendlyWarningInk:undefined);
       if (boss) circle(aim,1.55,delay+.35);
@@ -356,6 +356,7 @@ export function advanceThreats(game,dt) {
       continue;
     }
     if (hazard.kind==='release') {
+      view.bossSpell?.(hazard);
       for (const angle of hazard.angles) {
         const dx=Math.cos(angle),dz=Math.sin(angle);
         const x=hazard.x+dx*.6,z=hazard.z+dz*.6;
@@ -368,10 +369,11 @@ export function advanceThreats(game,dt) {
     if (hazard.kind==='rally') {
       if(hazard.friendly)hazard.friendly.rally(hazard);
       else for (const ally of game.enemies) if (ally.hp>0 && distance(ally,hazard)<hazard.radius) ally.morale=3.5;
-      view.vortex(hazard.x,hazard.z,hazard.radius,hazard.tint);
+      if(!view.bossSpell?.(hazard))view.vortex(hazard.x,hazard.z,hazard.radius,hazard.tint);
       continue;
     }
     if (hazard.kind==='summon') {
+      view.bossSpell?.(hazard);
       if(hazard.friendly)hazard.friendly.summon(hazard);
       else if (hazard.owner.summons<2 && game.enemies.length<5) {
         hazard.owner.summons++;

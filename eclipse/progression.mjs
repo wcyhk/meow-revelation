@@ -57,6 +57,14 @@ export const milestones = {
 
 const storageKey='meow-revelation.eclipse.profile.v1';
 const integer=(value,max=Number.MAX_SAFE_INTEGER)=>Number.isFinite(value)?Math.max(0,Math.min(max,Math.floor(value))):0;
+const isDailyDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value);
+
+export const practiceGold=5;
+export const dailyTrialGold=25;
+
+export function practiceReward(data,date) {
+  return isDailyDate(date)&&(!data.dailyGoldDate||date>data.dailyGoldDate)?dailyTrialGold:practiceGold;
+}
 
 export function lanternUnlocked(data,id) {
   if (id==='crimson') return data.crimson;
@@ -76,6 +84,7 @@ function normalize(raw) {
   }));
   const data={
     gold:integer(raw?.gold),
+    dailyGoldDate:isDailyDate(raw?.dailyGoldDate)?raw.dailyGoldDate:null,
     training:Object.fromEntries(training.map(item=>[item.id,integer(raw?.training?.[item.id],item.costs.length)])),
     techniques:owned,
     technique:owned.includes(raw?.technique)?raw.technique:null,
@@ -132,6 +141,15 @@ export class Progression {
       data.crimson=true;
       data.lantern='crimson';
       return true;
+    });
+  }
+
+  rewardPractice(date) {
+    return this.change(data=>{
+      const gold=practiceReward(data,date);
+      if(gold===dailyTrialGold)data.dailyGoldDate=date;
+      data.gold+=gold;
+      return gold;
     });
   }
 

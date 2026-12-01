@@ -36,8 +36,9 @@ import {loadSculptMaterials} from './sculpt-material.mjs?v=sculpted-1';
 import {frameWardenShot,wardenShotMix} from './warden-transformation.mjs';
 import {WardenGround,wardenStrikeLook} from './warden-ground.mjs?v=warden-echo-1';
 import {wardenThreatPhase} from './threats.mjs?v=world-3d-1';
+import {bossEffect,bossEffectsFor} from './boss-vfx.mjs';
 import {AttackWarnings} from './attack-warnings.mjs?v=forged-arsenal-1';
-import {CombatSpellFx} from './combat-spell-fx.mjs?v=skill-choreography-1';
+import {CombatSpellFx} from './combat-spell-fx.mjs?v=boss-skill-cues-1';
 import {relicVfx,relicVfxRadius} from './relic-vfx.mjs';
 import {relicPerformances} from './relic-performances.mjs?v=forged-arsenal-1';
 import {relicGestureFx} from './relic-performance-fx.mjs?v=forged-arsenal-1';
@@ -457,16 +458,16 @@ export class Scenery {
     const samples=this.effects.splice(0);
     for(const {mesh} of samples)group.add(mesh);
     this.attackWarnings.moveTo(group);
-    // Sealing a route creates a separate crack without the phase floor's
-    // cutaway shader. Keep its exact draw programs resident before combat.
-    const fissure=this.arenaArt.fissureSample();
-    group.add(fissure);
+    // Moving cracks and reversal fixtures can appear mid-combat. Keep their
+    // exact draw programs resident after loading, even when their meshes are removed.
+    const fixtures=[this.arenaArt.fissureSample(),this.arenaArt.reversalSample()];
+    group.add(...fixtures);
     let ready=false;
     try{
       ready=await this.warmMesh(group,()=>true);
       if(ready){
         const materials=samples.filter(fx=>!fx.materialKey).map(({mesh})=>mesh.material);
-        fissure.traverse(part=>{if(part.isMesh)materials.push(part.material);});
+        for(const fixture of fixtures)fixture.traverse(part=>{if(part.isMesh)materials.push(part.material);});
         this.preparedEffectMaterials=materials;
       }
     }finally{
@@ -476,11 +477,7 @@ export class Scenery {
         else if(fx.materialKey)this.recycleEffectMaterial(fx.materialKey,fx.mesh.material);
         if(fx.owned)fx.mesh.geometry.dispose();
       }
-      fissure.traverse(part=>{
-        if(!part.isMesh)return;
-        part.geometry.dispose();
-        if(!ready)part.material.dispose();
-      });
+      for(const fixture of fixtures)this.arenaArt.clear(fixture,ready);
       group.clear();
       this.motion.budget=0;
     }
@@ -674,6 +671,17 @@ export class Scenery {
         this.preparedEntranceMaterials=materials;
       }
     }
+    if(!ready||!valid())return;
+    const leadEffects=new Set();
+    for(const spec of specs){
+      const phase=spec.phases?.length?1:0;
+      for(const pattern of [spec.attacks?.[0],spec.attacks?.[1],spec.finishing]){
+        const profile=bossEffect(pattern,phase,spec);
+        if(profile)leadEffects.add(profile.id);
+      }
+    }
+    await this.combatSpellFx.warmBossEffects(leadEffects,this.feedback.subdued,
+      (root,current)=>this.warmMesh(root,current),valid);
   }
 
   setStage(stage,fixtures) {
@@ -940,6 +948,7 @@ export class Scenery {
   }
 
   prepareBoss(visual,spec,frameBoss=false) {
+    if(frameBoss)for(const id of bossEffectsFor(spec))this.combatSpellFx.load(id);
     const model=spec.bestiary??spec.model;
     if(model){
       const reserve=visual.bestiaryReserve=this.bossModelReserve(spec,frameBoss);
@@ -2142,6 +2151,7 @@ export class Scenery {
   threatImpact(hazard) {
     const {kind,x,z,radius,tint,width,angle,pattern,effect,owner}=hazard;
     const phase=wardenThreatPhase(hazard);
+    const authored=this.bossSpell(hazard);
     if(phase!==null){
       this.wardenGround??=new WardenGround(this.scene,this.mobile);
       if(this.wardenGround.impact(hazard,phase,this.feedback.subdued)){
@@ -2149,10 +2159,15 @@ export class Scenery {
         this.spellLighting.emit(hazard,{
           action:'warden-impact',element:look.light,tint:look.tint,radius,power:look.power,sourceHeight:true,
         });
-        this.elementBurst(x,.24,z,look.tint,look.spark,kind==='cone'?13:9,1,angle);
-        if(kind==='cone')this.motion.enemyCleave({...hazard,tint:look.tint});
+        this.elementBurst(x,.24,z,look.tint,look.spark,authored?4:kind==='cone'?13:9,1,angle);
+        if(kind==='cone'&&!authored)this.motion.enemyCleave({...hazard,tint:look.tint});
         return;
       }
+    }
+    if(authored){
+      this.spellLighting.emit(hazard,{action:kind,element:effect,tint,radius,power:.68});
+      this.elementBurst(x,.21,z,tint,effect,4,.74,angle);
+      return;
     }
     if((kind==='circle'||kind==='ring')&&radius>=2.45&&['fire','water','ice'].includes(effect)&&
        Math.hypot(x-this.focus?.x,z-this.focus?.z)<radius+3.8){
@@ -2239,6 +2254,51 @@ export class Scenery {
     } else if (effect==='void'||effect==='web'||effect==='gold') {
       this.addEffect(plane,{...point,y:.092},tint,.56,{map:this.battleTextures.glyph,scale:Math.min(radius,4.5)*1.73,growth:.53,opacity:.61});
     }
+  }
+
+  bossSpell(hazard) {
+    const {owner,windup,kind}=hazard;
+    if(owner?.kind!=='boss'||!this.combatSpellFx)return false;
+    const pattern=hazard.tactic??(hazard.arena?'arenaBait':hazard.pattern??kind);
+    const phase=hazard.bossPhase??hazard.arenaPhase??owner.bossPhase??0;
+    const spec=hazard.relicWeapon?{...owner.spec,relicWeapon:hazard.relicWeapon}:owner.spec;
+    const profile=bossEffect(pattern,phase,spec);
+    if(!profile)return false;
+    const {id,placement,duration,seek}=profile;
+    if(placement==='projectile'&&kind!=='release')return false;
+    if(placement==='line'&&kind!=='line'&&kind!=='cone'){
+      if(pattern!=='relic-signature')return false;
+    }
+    this.bossSpellCasts??=new WeakMap();
+    const token=windup??hazard;
+    let played=this.bossSpellCasts.get(token);
+    if(played?.has(pattern))return false;
+    if(!played)this.bossSpellCasts.set(token,played=new Set());
+    played.add(pattern);
+    const {x,z}=hazard;
+    const origin=hazard.source??owner;
+    const shots=hazard.angles;
+    const angle=shots?.length?(shots[0]+shots.at(-1))*.5:hazard.angle??Math.atan2(z-origin.z,x-origin.x);
+    const dx=Math.cos(angle),dz=Math.sin(angle);
+    const range=hazard.radius??6;
+    let point={x,z,y:.11};
+    let target={x:x+dx*Math.max(1,range*.48),z:z+dz*Math.max(1,range*.48),y:.60};
+    let radius=range;
+    if(placement==='line'){
+      const offset=kind==='line'?range*.5:0;
+      point={x:x-dx*offset,z:z-dz*offset,y:.24};
+      target={x:point.x+dx*range,z:point.z+dz*range,y:.48};
+      radius=kind==='line'?Math.min(4,Math.max(1.25,(hazard.width??.8)*1.9)):Math.min(3.8,range*.52);
+    }else if(placement==='projectile'){
+      point={x,z,y:.66};
+      const lead=Math.min(7.4,(hazard.speed??7)*.82);
+      target={x:x+dx*lead,z:z+dz*lead,y:.56};
+      radius=1.7;
+    }else if(placement==='self'){
+      point={x:origin.x,z:origin.z,y:.16};
+    }
+    return this.combatSpellFx.cue(id,point,Math.min(profile.radius??radius,4.6),duration,
+      hazard.tint??spec.tint,null,this.feedback.subdued,{boss:true,primary:true,angle,target,seek})===true;
   }
 
   lingeringThreat(hazard,duration) {

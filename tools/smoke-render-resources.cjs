@@ -16,7 +16,7 @@ const server=http.createServer((req,res)=>{
   const file=path.resolve(cwd,'.'+(route.endsWith('/')?route+'index.html':route));
   if(!file.startsWith(cwd+path.sep) || !fs.existsSync(file)){res.writeHead(404).end();return;}
   const ext=path.extname(file);
-  res.setHeader('Content-Type',{'.mjs':'text/javascript','.js':'text/javascript','.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.woff2':'font/woff2'}[ext]||'application/octet-stream');
+  res.setHeader('Content-Type',{'.mjs':'text/javascript','.js':'text/javascript','.mp3':'audio/mpeg','.mp4':'video/mp4','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.woff2':'font/woff2'}[ext]||'application/octet-stream');
   fs.createReadStream(file).pipe(res);
 });
 let chrome,ws;
@@ -223,14 +223,14 @@ let chrome,ws;
   console.log('rig lifecycle',JSON.stringify(rigs));
   // Choosing instantly waits for rehearsal completion; no actor leaks into combat.
   await ev(`(()=>{
-    qa.ui.cover.hidden=true;qa.state='play';qa.enter(3);qa.blessing('測試下一層');
+    qa.ui.cover.hidden=true;qa.state='play';qa.enter(5);qa.blessing('測試下一層');
     const prep=qa.roomPreparation;
     prep.promise.then(()=>{window.fixtureProbe=prep.fixtures;});
     qa.choose(qa.altar.options[0]);
     return true;
   })()`);
   assert.equal(await ev('qa.state==="transition"&&!qa.ui.modal.hidden'),true,'An immediate blessing selection must keep the transition visible');
-  await wait('qa.level===4 && qa.state==="play"',450);
+  await wait('qa.level===6 && qa.state==="play"',450);
   assert.equal(await ev('qa.roomPreparation===null && qa.view.fixtures===fixtureProbe && !qa.presentingRoom'),true);
   await wait('qa.enemies.some(enemy=>enemy.kind==="boss")',450);
   assert.ok(await ev('qa.view.modelReserve.stats.hits>'+rigs.stats.hits));
@@ -247,6 +247,8 @@ let chrome,ws;
   })()`);
   await wait('qa.level===34 && qa.state==="play"',450);
   await ev('qa.clearActors();qa.wave=qa.stage.waves.length-1;qa.startDelay=0;qa.hero.invulnerable=10000;true');
+  await wait('qa.state==="boss-briefing"');
+  await act('#modal-actions button.primary');
   await wait('qa.enemies.some(enemy=>enemy.kind==="boss")',450);
   assert.ok(await ev('qa.view.modelReserve.stats.hits>'+late.before));
   await ev(`(()=>{
@@ -264,6 +266,8 @@ let chrome,ws;
   })()`);
   await wait('qa.level===94 && qa.state==="play"',450);
   await ev('qa.clearActors();twinProbe.misses=qa.view.modelReserve.stats.misses;qa.wave=qa.stage.waves.length-1;qa.startDelay=0;qa.hero.invulnerable=10000;true');
+  await wait('qa.state==="boss-briefing"');
+  await act('#modal-actions button.primary');
   await wait('qa.enemies.filter(enemy=>enemy.kind==="boss").length===2',450);
   assert.equal(await ev('qa.view.modelReserve.stats.misses===twinProbe.misses'),true,'Both heads and the rest of their wave should reuse prepared rigs');
   assert.equal(await ev('qa.bossArena.encounter===twinProbe.layout && qa.view.fixtures===twinProbe.fixtures && qa.view.arenaArt.lamps===twinProbe.lamps'),true,
@@ -318,6 +322,8 @@ let chrome,ws;
   console.log('room/rig memory stress',JSON.stringify(memory));
   // Phone skill input, attacks and full-quality boss effects must keep working.
   await ev('qa.ui.cover.hidden=true;qa.state="play";qa.enter(9);qa.hero.invulnerable=10000;true');
+  await wait('qa.state==="boss-briefing"');
+  await act('#modal-actions button.primary');
   await wait('qa.enemies.some(enemy=>enemy.kind==="boss")',450);
   await act('#spell');await sleep(150);
   assert.ok(await ev('qa.hero.spellCool>0'));

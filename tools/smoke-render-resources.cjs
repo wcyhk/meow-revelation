@@ -65,7 +65,7 @@ let chrome,ws;
   }
   async function pos(id){return await ev('(()=>{const r=document.querySelector('+JSON.stringify(id)+').getBoundingClientRect();return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]})()');}
   async function key(type,code,key,virtualKeyCode){await c('Input.dispatchKeyEvent',{type,code,key,windowsVirtualKeyCode:virtualKeyCode,nativeVirtualKeyCode:virtualKeyCode});}
-  async function touch(type,points){await c('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y,id=0])=>({x,y,id}))});}
+  async function touch(type,points,timestamp){await c('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y,id=0])=>({x,y,id})),timestamp});}
 
 
 
@@ -91,7 +91,7 @@ let chrome,ws;
   await Promise.all(['Runtime.enable','Page.enable','Network.enable'].map(n=>c(n)));
   await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await c('Emulation.setDeviceMetricsOverride',{width:390,height:844,mobile:true,deviceScaleFactor:2,screenWidth:390,screenHeight:844});
-  await c('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+  await c('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
   await c('Page.navigate',{url});
   await attach();
 
@@ -159,7 +159,7 @@ let chrome,ws;
     };
     return true;
   })()`);
-  await act('.weapon-viewer .primary');await wait('qa.state==="story"');
+  await act('dialog[open] .weapon-viewer-actions button:last-child');await wait('qa.state==="story"');
   await ev('(()=>{for(let i=0;i<20&&qa.state==="story";i++){const choices=document.querySelector(".vn-options");(choices&&!choices.hidden?choices.firstElementChild:document.querySelector(".vn-next")).click();}return true;})()');
   assert.equal(await ev('qa.state==="transition" && !qa.ui.modal.hidden && qa.elapsed===0 && qa.enemies.length===0'),true,
     'Skipping the prologue during GPU preparation must keep the run clock and enemies paused');
@@ -168,6 +168,33 @@ let chrome,ws;
   await ev('qa.hero.invulnerable=10000;qa.relicHunt=null;true');
   await sleep(1400);
   await capture('warm-rooms-mobile-combat');
+  // Keep the first contact held throughout both the attack and its release.
+  await ev(`(()=>{
+    const input=qa.input;
+    const read=input.read;
+    window.movingStrikes=0;
+    input.read=function(){
+      const state=read.call(this);
+      if(state.strike&&state.x>.8)movingStrikes++;
+      return state;
+    };
+    window.restoreInputRead=()=>{input.read=read;};
+    return true;
+  })()`);
+  const movement=[146,500,1],attack=[260,536,2],contactTime=Date.now()/1000;
+  try{
+    await touch('touchStart',[[94,500,1]],contactTime);
+    await touch('touchMove',[movement],contactTime+.035);
+    await wait('qa.input.touch.x>.8');
+    const held=await ev('qa.input.touch.gesture.id');
+    await touch('touchStart',[movement,attack]);
+    await wait('movingStrikes>0');
+    await touch('touchEnd',[attack]);
+    assert.equal(await ev('qa.input.touch.gesture?.id==='+held+' && qa.input.touch.x>.8'),true);
+  }finally{
+    await touch('touchEnd',[]);
+    await ev('restoreInputRead();true');
+  }
   assert.equal(await ev('document.querySelectorAll(".soundtrack-toggle,.soundtrack-status,iframe").length'),0);
   // Pause gameplay while exercising the real reserve and real authored rigs.
   await ev('qa.state="pause";qa.ui.cover.hidden=false;qa.clearActors();true');

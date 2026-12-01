@@ -1,4 +1,5 @@
 import {forestVariant} from './forest-models.mjs?v=world-3d-1';
+import {validPendingHunt} from './journey-checkpoints.mjs?v=encounter-plan-1';
 
 const frames={light:38,lightning:31,earth:30,ice:32,void:34,fire:33,blood:39,poison:37,wind:36};
 const effigies={'fox-doll':'fox','snow-doll':'wax','oni-bow':'hound','turtle-bow':'coffin',
@@ -26,12 +27,22 @@ export function relicHunterSpec(weapon,floor,mode){
 }
 
 export class RelicHunt {
-  constructor(game,weapon){
+  constructor(game,weapon,pendingHunt){
     this.game=game;
     this.weapon=weapon;
-    this.floor=game.level+1+Math.floor(Math.random()*3);
-    this.remaining=3.6+Math.random()*5.8;
+    if(validPendingHunt(pendingHunt,weapon.id)){
+      this.floor=pendingHunt.floor;
+      this.remaining=pendingHunt.remaining;
+    }else{
+      const roll=game.encounterPlan?.huntRoll(game.level,weapon.id);
+      this.floor=game.level+1+(roll?.offset??Math.floor(Math.random()*3));
+      this.remaining=roll?.seconds??(3.6+Math.random()*5.8);
+    }
     this.state='waiting';
+  }
+
+  checkpoint(){
+    return this.state==='waiting'?{weapon:this.weapon.id,floor:this.floor,remaining:this.remaining}:null;
   }
 
   activeRoom(){

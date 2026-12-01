@@ -1,4 +1,4 @@
-import {language} from './locale.mjs';
+import {language,t as textForLocale} from './locale.mjs';
 
 const dayMs=86400000;
 const storageKey='meow.daily-boss.v1';
@@ -11,6 +11,13 @@ const copy={
 };
 
 export const dailyLabels=copy[language];
+
+const shareCopy={
+  'zh-Hant':{button:'複製試煉成績',copied:'已複製成績',manual:'請手動複製已選取嘅成績文字',boss:'頭目',relic:'神器',time:'通關時間'},
+  'zh-Hans':{button:'复制试炼成绩',copied:'已复制成绩',manual:'请手动复制已选取的成绩文字',boss:'首领',relic:'神器',time:'通关时间'},
+  en:{button:'Copy trial result',copied:'Result copied',manual:'Copy the selected result text',boss:'Boss',relic:'Relic',time:'Clear time'},
+  ja:{button:'試練の結果をコピー',copied:'結果をコピーしました',manual:'選択された結果を手動でコピーしてください',boss:'ボス',relic:'神器',time:'クリアタイム'},
+};
 
 export function dailyTrial(heads,weapons,now=Date.now()){
   const day=Math.floor((now+8*3600000)/dayMs);
@@ -47,4 +54,55 @@ export function recordDailyBest(date,ms){
 export function dailyTime(ms){
   const deciseconds=Math.floor(ms/100);
   return `${Math.floor(deciseconds/600)}:${String(Math.floor(deciseconds/10)%60).padStart(2,'0')}.${deciseconds%10}`;
+}
+
+export function dailyShareText({date,boss,weapon},milliseconds){
+  const labels=shareCopy[language];
+  const url=new URL('https://wcy.hk/meow-revelation/');
+  url.searchParams.set('lang',language);
+  url.searchParams.set('daily','1');
+  return [
+    `${textForLocale('貓貓啟示錄')} · ${dailyLabels[0]} · ${date}`,
+    `${labels.boss} · ${textForLocale(boss.name)}`,
+    `${labels.relic} · ${textForLocale(weapon.name)}`,
+    `${labels.time} · ${dailyTime(milliseconds)}`,
+    url.href,
+  ].join('\n');
+}
+
+export function makeDailyShare(trial,milliseconds,report){
+  const labels=shareCopy[language];
+  const message=dailyShareText(trial,milliseconds);
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='secondary';
+  button.textContent=labels.button;
+  button.setAttribute('aria-live','polite');
+  let fallback;
+  button.addEventListener('click',async()=>{
+    button.disabled=true;
+    try{
+      await navigator.clipboard.writeText(message);
+      if(button.isConnected){
+        button.textContent=labels.copied;
+        fallback?.remove();
+        fallback=null;
+      }
+    }catch{
+      if(!button.isConnected)return;
+      button.textContent=labels.manual;
+      if(!fallback){
+        fallback=document.createElement('textarea');
+        fallback.readOnly=true;
+        fallback.rows=5;
+        fallback.value=message;
+        fallback.style.width='100%';
+        fallback.setAttribute('aria-label',labels.manual);
+        report.append(fallback);
+      }
+      fallback.focus();
+      fallback.select();
+    }finally{button.disabled=false;}
+  });
+  return button;
 }

@@ -12,9 +12,12 @@ const bossMemory=value=>value===undefined||(record(value)
   &&Number.isInteger(value.floor)&&numeric(value.floor,1,100)&&Number.isInteger(value.phase)&&numeric(value.phase,0,2)
   &&['hunter','visitor'].every(key=>value[key]===undefined||typeof value[key]==='string')
   &&['twin','reinforcement','reprise'].every(key=>value[key]===undefined||typeof value[key]==='boolean'));
+export const validPendingHunt=(value,weapon)=>record(value)&&value.weapon===weapon
+  &&Number.isInteger(value.floor)&&numeric(value.floor,1,102)&&numeric(value.remaining,0,9.4)&&value.remaining>0;
 const valid=entry=>record(entry)&&isCheckpoint(entry.floor)&&modes.has(entry.difficulty)
   &&typeof entry.weapon==='string'&&textList(entry.relics)&&textList(entry.hunted)
   &&(entry.defeatedHunters===undefined||textList(entry.defeatedHunters))&&bossMemory(entry.bossMemory)
+  &&(entry.pendingHunt==null||validPendingHunt(entry.pendingHunt,entry.weapon))
   &&['routeSeed','arenaSeed'].every(name=>numeric(entry[name],0,0xffffffff))
   &&['hp','ms','kills','redraws'].every(name=>numeric(entry[name]))
   &&entry.hp>0&&pairs(entry.flags,value=>typeof value==='string')&&pairs(entry.training,value=>numeric(value,0,25))

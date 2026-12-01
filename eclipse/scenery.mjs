@@ -34,6 +34,7 @@ import {ornamentSpell,spellGeometry} from './spell-layers.mjs?v=emberlight-1';
 import {SpellLighting} from './spell-lighting.mjs?v=forgeburst-1';
 import {loadSculptMaterials} from './sculpt-material.mjs?v=sculpted-1';
 import {frameWardenShot,wardenShotMix} from './warden-transformation.mjs';
+import {battleCloseupMix,frameBattleCloseup} from './battle-closeup.mjs';
 import {WardenGround,wardenStrikeLook} from './warden-ground.mjs?v=warden-echo-1';
 import {wardenThreatPhase} from './threats.mjs?v=world-3d-1';
 import {bossEffect,bossEffectsFor} from './boss-vfx.mjs';
@@ -671,7 +672,10 @@ export class Scenery {
         this.preparedEntranceMaterials=materials;
       }
     }
-    if(!ready||!valid())return;
+    if(ready&&valid())await this.warmBossAttacks(specs,valid);
+  }
+
+  warmBossAttacks(specs,valid){
     const leadEffects=new Set();
     for(const spec of specs){
       const phase=spec.phases?.length?1:0;
@@ -680,7 +684,7 @@ export class Scenery {
         if(profile)leadEffects.add(profile.id);
       }
     }
-    await this.combatSpellFx.warmBossEffects(leadEffects,this.feedback.subdued,
+    return this.combatSpellFx.warmBossEffects(leadEffects,this.feedback.subdued,
       (root,current)=>this.warmMesh(root,current),valid);
   }
 
@@ -2475,7 +2479,7 @@ export class Scenery {
     if(draw&&valid())this.renderer.render(this.scene,this.camera);
   }
 
-  updateFrame(dt, hero, paused, freezeWarnings, enemies) {
+  updateFrame(dt, hero, paused, freezeWarnings, enemies, closeup=null) {
     if (!paused) this.time += dt;
     this.feedback.update(dt);
     const time = this.time;
@@ -2496,12 +2500,14 @@ export class Scenery {
       const frame=this.bossFrame;
       this.shake *= Math.exp(-dt * 12);
       const subdued=this.feedback.subdued;
-      const boss=arena?.boss,shot=wardenShotMix(boss,subdued);
+      const boss=arena?.boss,fallMix=subdued?0:battleCloseupMix(closeup);
+      const shot=closeup?fallMix:wardenShotMix(boss,subdued);
       const wideZoom=frame.zoom*(subdued?1:1+this.shake*.055*(1-shot));
       this.camera.position.copy(sceneAngle).multiplyScalar(28).add(this.focus);
       this.camera.position.x+=frame.x;
       this.camera.position.addScaledVector(this.cameraUp,frame.y);
-      const zoom=shot?frameWardenShot(this.camera,boss,wideZoom,shot):wideZoom;
+      const zoom=!shot?wideZoom:closeup?frameBattleCloseup(this.camera,closeup,wideZoom,shot):
+        frameWardenShot(this.camera,boss,wideZoom,shot);
       if(Math.abs(zoom-this.camera.zoom)>.0004||zoom===1&&this.camera.zoom!==1){
         this.camera.zoom=zoom;
         this.camera.updateProjectionMatrix();
@@ -2510,8 +2516,9 @@ export class Scenery {
       this.camera.position.x+=x*(1-shot);
       this.camera.position.addScaledVector(this.cameraUp,y*(1-shot));
       this.camera.updateMatrixWorld();
-      this.cutaway.place(shot?T.MathUtils.lerp(hero.x,boss.x,shot):hero.x,
-        shot?T.MathUtils.lerp(hero.z,boss.z,shot):hero.z,sceneAngle);
+      const focus=closeup?.subject??boss;
+      this.cutaway.place(shot?T.MathUtils.lerp(hero.x,focus.x,shot):hero.x,
+        shot?T.MathUtils.lerp(hero.z,focus.z,shot):hero.z,sceneAngle);
       this.landscape.tick(time,hero,darkness,paused?0:dt,arena?.crimsonLight??0,arena?.moonMist??0,arena?.eclipseProgress);
       this.lanternArt.tick(hero,time,this.stage,dt);
       this.landscape.lanternShadows.update(this.lanternArt.light,arena?.pillars,
@@ -2528,8 +2535,8 @@ export class Scenery {
       marker.material.opacity=.69+.20*Math.sin(time*2.8);
       if (!paused && Math.random()<dt*9) this.spark(this.clue.position.x,.52,this.clue.position.z,0xffc586,2,.24);
     }
-    this.updateEffects(dt,paused,freezeWarnings);
-    this.attackWarnings.update(dt,paused,freezeWarnings);
+    this.updateEffects(dt,paused,freezeWarnings||!!closeup);
+    this.attackWarnings.update(dt,paused,freezeWarnings||!!closeup);
     this.combatSpellFx.update(paused||freezeWarnings?0:dt);
     this.renderEffectBatches();
     this.spellLighting.tick(paused?0:dt);
@@ -2541,8 +2548,8 @@ export class Scenery {
     this.arenaArt.render(time);
   }
 
-  render(dt, hero, paused=false, freezeWarnings=false, enemies=[]) {
-    this.updateFrame(dt,hero,paused,freezeWarnings,enemies);
+  render(dt, hero, paused=false, freezeWarnings=false, enemies=[],closeup=null) {
+    this.updateFrame(dt,hero,paused,freezeWarnings,enemies,closeup);
     this.combatSpellFx.render(this.renderer,this.scene,this.camera);
     this.backdropDirty=false;
     this.motion.budget=0;

@@ -338,7 +338,7 @@ export function advanceThreats(game,dt) {
           continue;
         }
         if (withinThreat(hero,{...hazard,kind:hazard.shape}) && hero.rolling<=0) {
-          if (hazard.residue==='embers') game.hurt(hazard.damage*.46,hazard.x,hazard.z,hazard.owner);
+          if (hazard.residue==='embers') game.hurt(hazard.damage*.46,hazard.x,hazard.z,hazard.owner,hazard.tactic??hazard.pattern);
           if (hazard.residue==='snare') hero.snared=.19;
           if (hazard.residue==='pull') {
             const [x,z]=direction(hero,hazard);
@@ -402,7 +402,7 @@ export function advanceThreats(game,dt) {
     if (hazard.arena) hazard.arena.resolve(hazard);
     const caughtByPillar=counters?.impact(hazard);
     if (!caughtByPillar&&withinThreat(hero,hazard)) {
-      const struck=game.hurt(hazard.damage,hazard.x,hazard.z,hazard.owner,hazard.pattern);
+      const struck=game.hurt(hazard.damage,hazard.x,hazard.z,hazard.owner,hazard.tactic??(hazard.arena?'arenaBait':hazard.pattern));
       if (struck && hazard.pattern==='icicles') hero.snared=1.08;
     }
     if (lantern && hazard.owner?.raider && withinThreat(lantern,hazard)) game.mission.hurtLantern(hazard.damage);

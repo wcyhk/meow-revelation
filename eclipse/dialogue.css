@@ -163,6 +163,15 @@
   text-shadow:0 2px 8px #08070c;
 }
 
+.downing-recap {
+  flex-basis:100%;
+  margin:0 0 5px;
+  color:#ffdeae;
+  text-align:center;
+  font-weight:650;
+  line-height:1.45;
+}
+
 .vn-options {
   display:grid;
   gap:8px;

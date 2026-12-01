@@ -31,7 +31,15 @@ export class TouchCombat {
   }
 
   begin(event) {
-    if(event.pointerType!=='touch'||!this.running()||this.gesture) return;
+    if(event.pointerType!=='touch'||!this.running()) return;
+    if(this.gesture) {
+      // A second finger can attack while the first still owns the movement stick.
+      if(this.gesture.mode==='move'&&this.gesture.id!==event.pointerId) {
+        event.preventDefault();
+        this.enqueue('strike');
+      }
+      return;
+    }
     event.preventDefault();
     const {pointerId:id,clientX:x,clientY:y,timeStamp:start}=event;
     this.gesture={id,x,y,start,mode:'press',drift:0};

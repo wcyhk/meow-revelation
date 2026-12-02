@@ -1,4 +1,4 @@
-import {mountBestiary,poseBestiary,removeBestiary} from './bestiary-models.mjs?v=twin-rig-1';
+import {mountBestiary,poseBestiary,removeBestiary} from './bestiary-models.mjs?v=journey-handoff-1';
 import {ModelReserve} from './model-reserve.mjs?v=twin-rig-1';
 import {format, t as textForLocale} from './locale.mjs';
 import {shapeAura} from './boss-aura.mjs?v=emberlight-1';
@@ -38,7 +38,7 @@ import {loadSculptMaterials} from './sculpt-material.mjs?v=sculpted-1';
 import {frameWardenShot,wardenShotMix} from './warden-transformation.mjs';
 import {battleCloseupMix,frameBattleCloseup} from './battle-closeup.mjs';
 import {WardenGround,wardenStrikeLook} from './warden-ground.mjs?v=warden-echo-1';
-import {friendlyWarningInk,wardenThreatPhase} from './threats.mjs?v=world-3d-1';
+import {friendlyWarningInk,wardenThreatPhase} from './threats.mjs?v=journey-handoff-1';
 import {bossEffect,bossEffectsFor} from './boss-vfx.mjs';
 import {AttackWarnings} from './attack-warnings.mjs?v=mobile-combat-ui-1';
 import {defaultWarningAppearance,warningAppearance,warningPatternGLSL,
@@ -1534,6 +1534,7 @@ export class Scenery {
 
   removeActor(visual,{reuseRig=true}={}) {
     const {art,shade,rim,form,effigy,relicCrest,relicCrown,bestiary,bestiaryReserve}=visual;
+    this.unequip(visual);
     this.feedback.forget(visual);
     this.scene.remove(art, shade, rim);
     if(this.heroOutline?.parent===art){
@@ -1583,7 +1584,6 @@ export class Scenery {
   }
 
   removeEquippedActor(actor) {
-    this.unequip(actor);
     this.removeActor(actor);
   }
 
@@ -1619,6 +1619,8 @@ export class Scenery {
   renderMission() {
     if(!this.missionLight)return;
     const {flame}=this.missionLight.userData;
+    const {x,z}=this.mission.plan.altar;
+    this.missionLight.position.set(x,this.mission.carrying?.42:0,z);
     const fraction=this.mission.light/this.mission.plan.maxLight;
     lightLantern(this.missionLight,fraction>0,this.time,fraction);
     flame.material.color.setHex(fraction<.38?0xff6e45:0xffd58d);
@@ -2429,6 +2431,25 @@ export class Scenery {
     dart.position.set(x,.57,z);
     dart.rotation.y=dart.userData.tail?-direction:this.time*(dart.userData.disc?14:7.4);
     if(dart.userData.tail)dart.rotation.x=Math.sin(this.time*8+x*.81)*.22;
+  }
+
+  markTechniqueProjectile(dart,kind) {
+    const tint=kind==='returned'?0xaceaff:0xffdfa0;
+    if(!dart.userData.techniqueRing){
+      this.techniqueProjectileRing??=new T.TorusGeometry(.31,.038,5,10);
+      const ring=new T.Mesh(this.techniqueProjectileRing,new T.MeshBasicMaterial({color:tint,depthWrite:false}));
+      ring.rotation.x=Math.PI*.5;
+      ring.scale.set(1/dart.scale.x,1/dart.scale.z,1/dart.scale.y);
+      ring.position.y=.045;
+      dart.userData.techniqueRing=ring;
+      dart.add(ring);
+    }
+    dart.userData.techniqueRing.material.color.setHex(tint);
+    if(kind==='returned'){
+      dart.material.color.setHex(tint);
+      dart.material.emissive.setHex(tint);
+      for(const item of dart.children)item.material.color.setHex(tint);
+    }
   }
 
   removeProjectile(dart) {

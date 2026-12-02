@@ -368,5 +368,5 @@ export function carveVaultTurtle(k,mobile){
     }
   };
   return {body,head,tail,legs:limbs.map(limb=>limb.upper),crest,pattern:'bulwark',
-    campaign:{flaps:[],joints:[]},vaultMechanism};
+    campaign:{flaps:[],joints:[]},vaultMechanism,breakableLock:drum.lock};
 }

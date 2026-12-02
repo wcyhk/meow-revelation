@@ -1,0 +1,106 @@
+.expedition-kit-panel {
+  margin:12px 0;
+  padding:7px 12px;
+  border:1px solid #bd985b5c;
+  border-radius:6px;
+  color:#ffdfaf;
+  background:#261e29e8;
+  text-align:left;
+}
+.expedition-kit-panel summary {
+  display:list-item;
+  min-block-size:44px;
+  align-content:center;
+  cursor:pointer;
+  font-weight:700;
+}
+.expedition-kit-panel p {
+  margin:7px 0 10px;
+  color:#e1cdb4;
+  font-size:.87rem;
+  line-height:1.45;
+}
+.expedition-kit-panel label:not(.expedition-oath-option) {
+  display:grid;
+  grid-template-columns:minmax(7.5em,.8fr) minmax(0,1fr);
+  align-items:center;
+  gap:10px;
+  margin:8px 0;
+  font-size:.93rem;
+}
+.expedition-kit-panel select {
+  width:100%;
+  min-height:44px;
+  max-width:100%;
+  padding:5px;
+  border:1px solid #b98d55a6;
+  border-radius:4px;
+  color:#ffe1ac;
+  background:#17131d;
+  font-size:1rem;
+}
+.expedition-kit-panel .secondary {min-block-size:44px;margin:4px 0}
+.expedition-oath-option {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-block-size:44px;
+  font-weight:700;
+}
+.expedition-oath-option input {width:1.15em;height:1.15em;accent-color:#edbd72}
+#expedition-oath {
+  position:absolute;
+  z-index:3;
+  top:max(86px,calc(env(safe-area-inset-top) + 67px));
+  left:max(12px,env(safe-area-inset-left));
+  max-width:12em;
+  padding:4px 6px;
+  border:1px solid #c59a6b75;
+  border-radius:5px;
+  color:#ffe4bc;
+  background:#201825e8;
+  font:700 10px/1.28 system-ui,sans-serif;
+}
+#expedition-tool {
+  position:absolute;
+  z-index:3;
+  left:max(73px,calc(env(safe-area-inset-left) + 53px));
+  bottom:calc(max(20px,env(safe-area-inset-bottom)) + 29px);
+  display:grid;
+  place-content:center;
+  min-width:44px;
+  min-height:44px;
+  padding:0;
+  border:1px solid #93c1c4;
+  border-radius:50%;
+  color:#d5f6ec;
+  background:#14252cf2;
+  pointer-events:auto;
+  touch-action:manipulation;
+  font:700 20px/1 system-ui,sans-serif;
+}
+#expedition-tool:focus-visible {outline:2px dashed #dfffe9;outline-offset:2px}
+#expedition-tool[hidden],#expedition-oath[hidden] {display:none}
+#spell[data-kit-label]:not([data-kit-label=""]) .spell-caption em {
+  display:block;
+  max-width:110px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#hud.touch-controls #expedition-tool {
+  --tool-direction:1;
+  --tool-x:clamp(calc(max(12px,env(safe-area-inset-left)) + var(--spell-size) / 2),
+    var(--touch-preference-x,50%),calc(100% - max(12px,env(safe-area-inset-right)) - var(--spell-size) / 2));
+  left:calc(var(--tool-x) + (var(--spell-size) / 2 + 28px) * var(--tool-direction));
+  bottom:calc(var(--spell-bottom) + (var(--spell-size) - 44px) / 2 + 49px);
+  translate:-50% 0;
+}
+#hud.touch-controls[data-touch-offset-right] #expedition-tool {--tool-direction:-1}
+#hud.touch-controls:has(#boss-target-switch:not([hidden])) #expedition-tool {
+  bottom:calc(var(--spell-bottom) + (var(--spell-size) - 44px) / 2 + 98px);
+}
+@media (max-width:480px) and (orientation:portrait) {
+  .expedition-kit-panel label:not(.expedition-oath-option){display:block}
+  .expedition-kit-panel select {display:block;margin:4px 0}
+}

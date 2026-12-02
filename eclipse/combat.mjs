@@ -7,12 +7,13 @@ import {companionSpawn} from './relic-companion-skills.mjs?v=forged-arsenal-1';
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const hitMargin=(unit,boss,other=0)=>unit.kind==='boss'?boss*(unit.bodyScale??1):other;
-const active = game => {
+const active = (game,parts=false) => {
   const foes=game.enemies.filter(foe=>foe.hp>0&&!foe.possessed&&foe.age>=.23&&!(foe.turnedUntil>game.t));
   const anchors=game.bossArena?.targets;
   const rope=game.roomReversal?.rope;
   const targets=[...(anchors??[]),...foes,...game.breakables()];
   if(rope?.hp>0)targets.push(rope);
+  if(parts&&game.battleTechniques)targets.unshift(...game.battleTechniques.parts(game));
   return targets;
 };
 
@@ -62,7 +63,7 @@ export function strikeTravel(move,reach,heavy) {
 
 function bowShot(game,origin,dx,dz,reach,move,tint,heavy,land,confirm) {
   const touched=new Set();
-  const targets=active(game);
+  const targets=active(game,true);
   const linedUp=lineTargets(targets,origin,dx,dz,reach,move.width);
   const aim=closest(linedUp,origin,reach)??{x:origin.x+dx*reach,z:origin.z+dz*reach};
   const launch=game.weaponShot(dx,dz,aim);
@@ -83,7 +84,7 @@ function bowShot(game,origin,dx,dz,reach,move,tint,heavy,land,confirm) {
   for (let index=1;index<=sections;index++) {
     game.schedule(duration*index/sections,()=>{
       let hits=0;
-      const units=active(game);
+      const units=active(game,true);
       for (const [ray,[x,z]] of rays.entries()) {
         const candidates=lineTargets(units,launch,x,z,length*index/sections,move.width,length*(index-1)/sections);
         if(index===1){
@@ -118,12 +119,16 @@ export const basicReach=game=>game.hero.reach*(game.hero.relicGiantUntil>game.t?
 export function strikeWith(game,dx,dz,move=comboMove(game.weapon,game.hero.combo),powerScale=1,confirm,onContact) {
   const {hero:h,view,weapon:arm}=game;
   const finish=h.combo===3;
-  const targets=active(game);
+  const targets=active(game,true);
   const reach=basicReach(game)*move.reach;
-  const power=h.damage*(finish?h.finisher:h.combo===2?1.12:1)*(h.surge>0?1.3:1)*(h.relicGiantUntil>game.t?1.35:1)*powerScale;
   const source={x:h.x,z:h.z};
+  const counter=game.battleTechniques?.consumeCounter(game,source);
+  game.battleTechniques?.deflect(game,dx,dz,move,h.combo,reach);
+  const power=h.damage*(finish?h.finisher:h.combo===2?1.12:1)*(h.surge>0?1.3:1)*(h.relicGiantUntil>game.t?1.35:1)
+    *powerScale*(counter?1.63:1);
   const weight=finish?'heavy':'light';
-  const land=(unit,scale=1,origin=source,force=move.force)=>game.hit(unit,power*scale,origin,force,arm.tone,weight,onContact,'basic');
+  const land=(unit,scale=1,origin=source,force=move.force)=>game.hit(unit,power*scale,origin,force,
+    counter?0xaceaff:arm.tone,weight,unit.kind==='bossPart'?undefined:onContact,'basic');
   let hits=0;
   if (move.shape==='arrow') {
     bowShot(game,source,dx,dz,reach,move,arm.tone,finish,land,confirm);
@@ -165,7 +170,7 @@ export function strikeWith(game,dx,dz,move=comboMove(game.weapon,game.hero.combo
       view.spinningDisk(end.x,end.z,-dx,-dz,reach,arm.tone,curve,finish);
       const returning={x:end.x+dz*curve*.48,z:end.z-dx*curve*.48};
       let contacts=0;
-      for (const foe of lineTargets(active(game),returning,-dx,-dz,reach,move.width+.03)) {
+      for (const foe of lineTargets(active(game,true),returning,-dx,-dz,reach,move.width+.03)) {
         if (land(foe,finish?.78:.69,end,move.force*.62)) contacts++;
       }
       if (contacts) confirm?.(contacts);
@@ -173,7 +178,7 @@ export function strikeWith(game,dx,dz,move=comboMove(game.weapon,game.hero.combo
     return hits;
   }
 
-  view.comboTrail(source,dx,dz,reach,arm.tone,move,finish,arm.id);
+  view.comboTrail(source,dx,dz,reach,counter?0xaceaff:arm.tone,move,finish,arm.id);
   let affected;
   if (move.shape==='fan') {
     const lanes=new Set();

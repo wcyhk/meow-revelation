@@ -1750,12 +1750,15 @@ export function poseBestiary(model,unit,spec,time,x,z){
     attackPattern:patternAtContact});
   for(const {root:wing,elbow,hand,side,membranous} of model.flight??[]){
     const pulse=Math.sin(beat-.59);
+    const damaged=unit.combatPart?.hp===0&&unit.combatPart.joint===hand;
+    hand.visible=!damaged;
     wing.rotation.y=side*(.035+wind*.22-strike*.34);
-    elbow.rotation.z=side*(.07+pulse*(membranous?.29:.44)+wind*.17-strike*.22);
+    elbow.rotation.z=side*(.07+pulse*(membranous?.29:.44)+wind*.17-strike*.22-(damaged?.54:0));
     elbow.rotation.y=side*(.09+wind*.35-strike*.24);
     hand.rotation.z=side*(-.10+Math.sin(beat-1.16)*.30-wind*.31+strike*.44);
     hand.rotation.y=side*(.08+pulse*.13+wind*.11+fall*.31);
   }
+  if(model.breakableLock)model.breakableLock.visible=!(unit.combatPart?.hp===0&&unit.combatPart.joint===model.breakableLock);
   for(const {forearm,side} of model.limbs??[]){
     forearm.rotation.x=-.13+wind*(side===1?.58:.33)-strike*(pattern==='aim'?.24:.66)-
       travel*.20*Math.cos(step+side*.9)+fall*.48;

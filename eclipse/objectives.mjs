@@ -98,12 +98,37 @@ export function planObjective(chapter,room) {
 export class RoomObjective {
   constructor(game,plan) {
     this.game=game;
-    this.plan=plan;
+    this.plan={...plan,altar:{...plan.altar}};
     this.remaining=plan.duration??0;
     this.light=plan.maxLight??0;
     this.started=false;
     this.nextRaid=0;
     this.raid=0;
+    this.carrying=false;
+  }
+
+  followLantern() {
+    if(!this.carrying)return;
+    const {hero}=this.game;
+    this.plan.altar.x=hero.x;
+    this.plan.altar.z=hero.z;
+  }
+
+  putLanternDown() {
+    if(!this.carrying)return false;
+    const {hero}=this.game;
+    const positions=[
+      {x:hero.x+hero.dx*.65,z:hero.z+hero.dz*.65},
+      {x:hero.x,z:hero.z},
+    ];
+    const clear=positions.find(point=>{
+      this.game.bound(point);
+      return !this.game.isBlocked(point,.36);
+    });
+    if(!clear)return false;
+    Object.assign(this.plan.altar,clear);
+    this.carrying=false;
+    return true;
   }
 
   start() {

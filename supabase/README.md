@@ -61,8 +61,11 @@ or email delivery and verification again.
 - Invincible/practice runs are not created locally and explicit such flags are
   rejected by the submit RPC. Offline browser telemetry is not tamper-proof;
   basic validation and authentication do not establish cheat-proof gameplay.
-- Auth sessions are separate from game progress. This change does not implement
-  cloud synchronization of training purchases, gold or unlocks.
+- Cross-device play uses an optional private journey checkpoint. Upload begins
+  after a player explicitly chooses the device or cloud save in Journey
+  Checkpoints. The service stores one checkpoint per account and uses its
+  revision to stop two devices from silently overwriting each other. This is
+  separate from account gold, unlocks, and leaderboard submissions.
 
 ## Verification
 

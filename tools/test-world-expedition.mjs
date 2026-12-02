@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import {FallenLanternMemory,WorldExpedition,normalizeWorldChoices} from '../eclipse/world-expedition.mjs';
+import {roomWallBlocks} from '../eclipse/expedition-room-art.mjs';
+import {RoomObjective,planObjective} from '../eclipse/objectives.mjs';
+import {advanceThreats} from '../eclipse/threats.mjs';
+
+const items=new Map();
+const storage={getItem:name=>items.get(name)??null,setItem:(name,value)=>items.set(name,value)};
+const memory=new FallenLanternMemory(storage);
+memory.remember(27,'story');
+memory.leaveNote(27,' Hold the left pillar. ');
+assert.deepEqual(new FallenLanternMemory(storage).find(27),{floor:27,source:'story',note:'Hold the left pillar.'});
+memory.remember(36,'field');
+assert.equal(memory.find(27).note,'Hold the left pillar.');
+memory.leaveNote(27,'');
+assert.equal(new FallenLanternMemory(storage).find(27),null);
+memory.read(36);
+assert.equal(memory.find(36),null);
+assert.deepEqual(normalizeWorldChoices({10:'free',40:'bind',20:'bind',60:['free']}),{10:'free',40:'bind'});
+
+const plan=planObjective(0,2);
+const hero={x:2.5,z:3,dx:0,dz:-1};
+const view={shock:()=>{},spark:()=>{},threatImpact:()=>{}};
+const game={hero,state:'play',t:8,view,stage:{floor:10},audio:{impact:()=>{}},
+  announce:()=>{},bound:()=>{},isBlocked:point=>point.x>3,lanternTarget:()=>null,
+  enemies:[],hazards:[],journal:[]};
+const mission=game.mission=new RoomObjective(game,plan);
+mission.started=true;
+mission.carrying=true;
+mission.followLantern();
+assert.deepEqual(mission.plan.altar,{x:2.5,z:3});
+assert.notDeepEqual(plan.altar,mission.plan.altar);
+const expedition=game.worldExpedition=new WorldExpedition(game,storage);
+const buffered={strike:.2,spell:.5,dodge:.1};
+const input={x:1,z:0,spell:true,strike:true,dodge:true,interact:true};
+assert.deepEqual(expedition.limitInput(input,buffered),{x:.68,z:0,spell:false,strike:false,dodge:false,interact:true});
+assert.deepEqual(buffered,{strike:0,spell:0,dodge:0});
+assert(mission.putLanternDown());
+assert.equal(mission.carrying,false);
+assert.deepEqual(mission.plan.altar,{x:2.5,z:2.35});
+
+const anchor={x:6,z:-3};
+expedition.chamber={...anchor,opened:false,read:false};
+expedition.art.chamber(anchor);
+const damage={kind:'circle',x:6,z:-2.94,radius:1.2,delay:0,damage:14,owner:{kind:'boss',hp:90},pattern:'cleave'};
+assert(roomWallBlocks(anchor,false,anchor,.38));
+assert(roomWallBlocks(anchor,true,{x:anchor.x+1.73,z:-4},.38));
+game.hazards=[{...damage,friendly:{}}];
+advanceThreats(game,.1);
+assert.equal(expedition.chamber.opened,false);
+game.hazards=[{...damage,x:1,z:-5}];
+advanceThreats(game,.1);
+assert.equal(expedition.chamber.opened,false);
+game.hazards=[damage];
+advanceThreats(game,.1);
+assert.equal(expedition.chamber.opened,true);
+assert.equal(expedition.art.wall.visible,false);
+assert.equal(expedition.art.ledger.visible,true);
+assert.equal(expedition.blocked(anchor,.38),false);
+
+expedition.choices={10:'free',40:'bind'};
+game.stage.floor=11;
+const scene={intro:[{speaker:'hero',text:'…'}]};
+assert.equal(expedition.addDialogue(scene).intro.length,2);
+assert.equal(scene.intro.length,1);
+game.stage.floor=12;
+const guard={hp:100,kind:'knight',x:0,z:0,stun:0,exposed:0,morale:0,cool:2};
+game.enemies=[guard];
+expedition.followup();
+assert.equal(guard.stun,4.4);
+expedition.clearRoom();
+game.stage.floor=42;
+expedition.followup();
+assert.equal(guard.morale,12);
+assert.equal(guard.cool,.43);
+console.log('Mobile lantern rules, missed clue and note persistence, boss decisions and physical wall impacts passed.');

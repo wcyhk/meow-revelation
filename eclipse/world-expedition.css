@@ -1,0 +1,32 @@
+.fallen-lantern-note{
+  display:grid;
+  gap:.7rem;
+  width:min(100%,34rem);
+  margin:0 auto;
+  padding:.7rem;
+  text-align:left;
+  overflow-wrap:anywhere;
+}
+.fallen-lantern-note h3,.fallen-lantern-note p{margin:0}
+.fallen-lantern-note h3{color:#ead0f5}
+.fallen-lantern-note label{
+  display:grid;
+  gap:.45rem;
+  color:#f5ddcc;
+}
+.fallen-lantern-note textarea{
+  width:100%;
+  box-sizing:border-box;
+  min-height:5rem;
+  resize:vertical;
+  font:inherit;
+  color:#fff1e1;
+  border:1px solid #80637f;
+  border-radius:.4rem;
+  background:#1a1424;
+  padding:.55rem .7rem;
+}
+.fallen-lantern-note textarea:focus-visible{
+  outline:2px solid #e5bdf2;
+  outline-offset:2px;
+}

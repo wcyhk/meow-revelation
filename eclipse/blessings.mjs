@@ -50,7 +50,8 @@ export function buildStats(hero,weapon,floor,relics,training={}) {
   hero.relicAugments=augments;
   const rank=id=>ranks.get(id)||0;
   const depth=floor-1;
-  hero.maxHp=100+Math.floor(depth*.96)+rank('flower')*6+rank('lantern')*3+(training.vitality??0)*10;
+  hero.naturalMaxHp=100+Math.floor(depth*.96)+rank('flower')*6+rank('lantern')*3+(training.vitality??0)*10;
+  hero.maxHp=Math.floor(hero.naturalMaxHp*(hero.oathCap??1));
   hero.damage=weapon.damage*(1+depth*.018+curve(rank('thorn'),1.33))*(1+(training.edge??0)*.05);
   hero.reach=weapon.reach+curve(rank('reach'),1.55);
   hero.finisher=1.46+curve(rank('reach')+rank('swiftcut')*.75,.76);
@@ -75,7 +76,7 @@ export function blessingHealing(relic,hero,oldMax){
 }
 
 export function projectBlessing(hero,weapon,floor,relics,training,relic,slot=null){
-  const before={technique:hero.technique},after={technique:hero.technique,hp:hero.hp};
+  const before={technique:hero.technique,oathCap:hero.oathCap},after={...before,hp:hero.hp};
   const next=[...relics];
   if(slot===null)next.push(relic);
   else next[slot]=relic;

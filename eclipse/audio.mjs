@@ -99,6 +99,25 @@ export class Audio {
     source.stop(when+duration);
   }
 
+  edgeWarning(pan){
+    const ctx=this.context;
+    if(!ctx||this.muted||!ctx.createStereoPanner)return;
+    const now=ctx.currentTime;
+    if(now-(this.edgeWarningAt??-Infinity)<.55)return;
+    this.edgeWarningAt=now;
+    const voice=ctx.createOscillator(),volume=ctx.createGain(),direction=ctx.createStereoPanner();
+    direction.pan.value=pan;
+    voice.type='triangle';
+    voice.frequency.setValueAtTime(560,now);
+    voice.frequency.exponentialRampToValueAtTime(365,now+.16);
+    volume.gain.setValueAtTime(.0001,now);
+    volume.gain.exponentialRampToValueAtTime(.105,now+.025);
+    volume.gain.exponentialRampToValueAtTime(.0001,now+.16);
+    voice.connect(volume).connect(direction).connect(this.master);
+    voice.start(now);
+    voice.stop(now+.16);
+  }
+
   play(kind) {
     if (!this.context) return;
     const now = this.context.currentTime;
@@ -117,6 +136,18 @@ export class Audio {
         break;
       case 'roll':
         this.rasp(now,.09,.14,750);
+        break;
+      case 'dodge-counter':
+        this.note(522,712,now,.13,.083,'triangle');
+        this.note(783,946,now+.075,.19,.063,'sine');
+        break;
+      case 'projectile-parry':
+        this.rasp(now,.065,.15,2850);
+        this.note(745,365,now,.19,.081,'triangle');
+        break;
+      case 'part-break':
+        this.rasp(now,.20,.21,1540);
+        this.note(395,109,now,.28,.12,'triangle');
         break;
       case 'hurt':
         this.note(185,62,now,.26,.20,'triangle');

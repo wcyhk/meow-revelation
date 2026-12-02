@@ -14,6 +14,8 @@ const convertedChapters=value=>value===undefined||Array.isArray(value)&&value.le
   &&new Set(value).size===value.length&&value.every(chapter=>chapter===1||chapter===2);
 const storyWitness=value=>value===undefined||(record(value)&&Array.isArray(value.lanterns)&&floorList(value.lanterns)
   &&Array.isArray(value.rescued)&&value.rescued.length<=3&&value.rescued.every(id=>['rationer','waterwright','smith'].includes(id)));
+const worldChoices=value=>value===undefined||record(value)&&Object.entries(value).every(([floor,choice])=>
+  (floor==='10'||floor==='40')&&(choice==='free'||choice==='bind'));
 const bossMemory=value=>value===undefined||(record(value)
   &&Number.isInteger(value.floor)&&numeric(value.floor,1,100)&&Number.isInteger(value.phase)&&numeric(value.phase,0,2)
   &&['hunter','visitor'].every(key=>value[key]===undefined||typeof value[key]==='string')
@@ -21,7 +23,9 @@ const bossMemory=value=>value===undefined||(record(value)
 export const validPendingHunt=(value,weapon)=>record(value)&&value.weapon===weapon
   &&Number.isInteger(value.floor)&&numeric(value.floor,1,102)&&numeric(value.remaining,0,9.4)&&value.remaining>0
   &&(value.pursuitOffered===undefined||typeof value.pursuitOffered==='boolean');
-const valid=entry=>record(entry)&&isCheckpoint(entry.floor)&&modes.has(entry.difficulty)
+export const validJourney=(entry,anyFloor=false)=>record(entry)
+  &&(anyFloor?Number.isInteger(entry.floor)&&numeric(entry.floor,1,99):isCheckpoint(entry.floor))
+  &&modes.has(entry.difficulty)
   &&typeof entry.weapon==='string'&&textList(entry.relics)&&textList(entry.hunted)
   &&(entry.defeatedHunters===undefined||textList(entry.defeatedHunters))&&bossMemory(entry.bossMemory)
   &&(entry.pendingHunt==null||validPendingHunt(entry.pendingHunt,entry.weapon))
@@ -31,7 +35,7 @@ const valid=entry=>record(entry)&&isCheckpoint(entry.floor)&&modes.has(entry.dif
   &&Array.isArray(entry.journal)&&entry.journal.length<=20&&entry.journal.every(row=>record(row)
     &&['title','record','chapter'].every(name=>typeof row[name]==='string'))
   &&textList(entry.skills)&&floorList(entry.relicDetours)&&floorList(entry.rewardedFloors)
-  &&routeBranches(entry.routeBranches)&&convertedChapters(entry.convertedChapters)&&storyWitness(entry.storyWitness)
+  &&routeBranches(entry.routeBranches)&&convertedChapters(entry.convertedChapters)&&storyWitness(entry.storyWitness)&&worldChoices(entry.worldChoices)
   &&(entry.pursuitEchoes===undefined||textList(entry.pursuitEchoes));
 
 export class JourneyCheckpoints {
@@ -46,13 +50,13 @@ export class JourneyCheckpoints {
     try{
       const raw=JSON.parse(this.storage.getItem(this.key)??'null');
       if(raw?.version!==1)return;
-      this.data={latest:valid(raw.latest)?raw.latest:null,
-        chapterTwo:valid(raw.chapterTwo)&&raw.chapterTwo.floor===chapterBreak?raw.chapterTwo:null};
+      this.data={latest:validJourney(raw.latest)?raw.latest:null,
+        chapterTwo:validJourney(raw.chapterTwo)&&raw.chapterTwo.floor===chapterBreak?raw.chapterTwo:null};
     }catch { /* Local storage may be unavailable. In-session saves still work. */ }
   }
 
   save(entry){
-    if(!valid(entry))return false;
+    if(!validJourney(entry))return false;
     this.refresh();
     const {latest,chapterTwo}=this.data;
     const data={

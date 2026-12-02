@@ -2,6 +2,7 @@ import {roomBounds} from './lantern-route.mjs?v=world-3d-1';
 import {moonSlashPattern,stepMoonSlash} from './warden-moon-slash.mjs';
 import {moonAssistZones,moonPincerPreview} from './warden-moon-assist.mjs';
 import {queueWardenSummon,wardenSummonPattern} from './warden-reinforcements.mjs';
+import {canCrossfire,canDeflect,segmentTouches} from './battle-techniques.mjs';
 
 const TAU = Math.PI*2;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
@@ -30,9 +31,11 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
   const windup=owner?.attack;
   const active=windup?()=>!windup.interrupted&&owner.hp>0:undefined;
   const warned=!preview&&!friendly?.instant;
+  const crossfire=!!game.battleTechniques&&!friendly&&canCrossfire(owner,pattern);
+  const deflectable=!!game.battleTechniques&&!friendly&&canDeflect(owner,pattern);
   const zone=(kind,center,size,wait=delay,width=0,angle=0,residue=null)=>{
     if(preview){preview({kind,...center,radius:size,width,angle,delay:wait});return;}
-    const hazard={kind,...center,radius:size,width,angle,delay:wait,notice:wait,damage,owner,tint,pattern,effect,residue,source,aim,bossPhase,windup,friendly};
+    const hazard={kind,...center,radius:size,width,angle,delay:wait,notice:wait,damage,owner,tint,pattern,effect,residue,source,aim,bossPhase,windup,friendly,crossfire};
     game.hazards.push(hazard);
     if(warned){
       game.view.warning(kind,center.x,center.z,size,wait,-angle,width,tint,active,undefined,
@@ -52,7 +55,8 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
       }
       return;
     }
-    game.hazards.push({kind:'release',...center,angles,speed,delay:wait,notice:wait,damage,owner,tint,pattern,effect,returning,bossPhase,windup,friendly});
+    game.hazards.push({kind:'release',...center,angles,speed,delay:wait,notice:wait,damage,owner,tint,pattern,effect,returning,
+      bossPhase,windup,friendly,crossfire,deflectable});
   };
   const around=(center,angle,length)=>({x:center.x+Math.cos(angle)*length,z:center.z+Math.sin(angle)*length});
   switch (pattern) {
@@ -310,7 +314,12 @@ export function advanceThreats(game,dt) {
       const debris=!friendly&&game.roomReversal?.projectileCover?.(hazard,oldX,oldZ);
       const blocked=debris||game.isBlocked(hazard,.17)||game.relicWalls?.some(wall=>wall.until>game.t&&distance(wall,hazard)<wall.radius);
       if (blocked&&hazard.delay>0&&!friendly) counters?.projectileBlocked(hazard);
+      const crossedFoe=!blocked&&hazard.delay>0&&game.battleTechniques?.crossfireProjectile(game,hazard,oldX,oldZ);
+      if (!blocked&&!crossedFoe&&!friendly&&hazard.delay>0&&hero.rollOrigin&&hero.rolling>0
+        &&segmentTouches(hero.rollOrigin,oldX,oldZ,hazard.x,hazard.z,.64))
+        game.battleTechniques?.chargeCounter(game,hazard.damage,hazard);
       if (hazard.delay<=0 || hazard.x<roomBounds.minX-.55 || hazard.x>roomBounds.maxX+.55 || hazard.z<roomBounds.minZ-.55 || hazard.z>roomBounds.maxZ+.55 || blocked
+        || crossedFoe
         || (friendly
           ?game.enemies.some(unit=>distance(unit,hazard)<(unit.kind==='boss'?.98:.64)&&strikeHostile(game,unit,hazard))
           :(distance(hero,hazard)<.64&&game.hurt(hazard.damage,hazard.x,hazard.z,hazard.owner,hazard.pattern,hazard))
@@ -362,8 +371,9 @@ export function advanceThreats(game,dt) {
       for (const angle of hazard.angles) {
         const dx=Math.cos(angle),dz=Math.sin(angle);
         const x=hazard.x+dx*.6,z=hazard.z+dz*.6;
-        game.hazards.push({...hazard,kind:'projectile',x,z,dx,dz,delay:2.9,
-          visual:view.makeProjectile(x,z,hazard.tint,hazard.effect,hazard.pattern)});
+        const visual=view.makeProjectile(x,z,hazard.tint,hazard.effect,hazard.pattern);
+        if(hazard.deflectable)view.markTechniqueProjectile?.(visual,'deflectable');
+        game.hazards.push({...hazard,kind:'projectile',x,z,dx,dz,delay:2.9,visual});
       }
       view.spark(hazard.x,.7,hazard.z,hazard.tint,13,1.1);
       continue;
@@ -385,6 +395,7 @@ export function advanceThreats(game,dt) {
       }
       continue;
     }
+    if(!hazard.friendly)game.worldExpedition?.bossImpact(hazard,withinThreat);
     view.threatImpact(hazard);
     const warden=wardenThreatPhase(hazard);
     if(warden!==null)game.audio.wardenStrike?.(warden,'impact');
@@ -403,6 +414,11 @@ export function advanceThreats(game,dt) {
     }
     if (hazard.arena) hazard.arena.resolve(hazard);
     const caughtByPillar=counters?.impact(hazard);
+    if (!caughtByPillar) {
+      game.battleTechniques?.crossfireZone(game,hazard,withinThreat);
+      if(hero.rollOrigin&&hero.rolling>0&&withinThreat(hero.rollOrigin,hazard))
+        game.battleTechniques?.chargeCounter(game,hazard.damage,hazard);
+    }
     if (!caughtByPillar&&withinThreat(hero,hazard)) {
       const struck=game.hurt(hazard.damage,hazard.x,hazard.z,hazard.owner,hazard.tactic??(hazard.arena?'arenaBait':hazard.pattern),hazard);
       if (struck && hazard.pattern==='icicles') hero.snared=1.08;

@@ -1,0 +1,72 @@
+.combat-technique-markers {
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  z-index:0;
+  pointer-events:none;
+}
+
+.combat-part,.combat-crossfire {
+  position:absolute;
+  inset:0 auto auto 0;
+  border:1px solid #d4ac6ec9;
+  border-radius:.38em;
+  background:#1c1513ef;
+  color:#ffe2a6;
+  white-space:nowrap;
+  font:700 .72rem/1.13 var(--sans);
+  padding:.34em .56em;
+  box-shadow:0 1px 9px #100706bd;
+}
+
+.combat-part {
+  min-width:42px;
+  min-height:38px;
+  padding:.38em .55em .62em;
+  pointer-events:auto;
+  touch-action:manipulation;
+}
+
+.combat-part::before {content:'◇';margin-inline-end:.28em}
+.combat-part::after {
+  content:'';
+  display:block;
+  position:absolute;
+  inset:auto 5px 4px;
+  height:2px;
+  background:linear-gradient(to right,#ffdb91 var(--part-hp),#644836 var(--part-hp));
+}
+.combat-part[aria-pressed="true"] {
+  outline:1px solid #ffe4ab;
+  color:#fff4ce;
+  background:#633a2a;
+}
+
+.combat-crossfire:disabled {opacity:1;pointer-events:none}
+
+.combat-technique-notice {
+  position:absolute;
+  z-index:4;
+  inset:auto auto max(7.9rem,18vh) 50%;
+  transform:translateX(-50%);
+  max-width:min(85vw,30rem);
+  pointer-events:none;
+  background:#161624ef;
+  color:#d2f6ff;
+  border:1px solid #93ccd7a1;
+  border-radius:.45em;
+  padding:.43em .78em;
+  text-align:center;
+  font:700 clamp(.71rem,1.9vw,.89rem)/1.27 var(--sans);
+  box-shadow:0 2px 10px #090712bc;
+}
+
+.combat-technique-markers[hidden],.combat-technique-markers [hidden],.combat-technique-notice[hidden] {display:none}
+
+@media (hover:none) {
+  .combat-part {min-height:44px;min-width:44px}
+}
+
+@media (max-height:480px) {
+  .combat-technique-notice {inset-block-end:max(4.3rem,17vh)}
+}

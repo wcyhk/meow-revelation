@@ -26,6 +26,7 @@ export class HighlightRecorder {
     this.actors=new WeakMap();
     this.actorId=0;
     this.arena=null;
+    this.bossName=null;
     this.witnessedCombat=false;
   }
 
@@ -34,6 +35,7 @@ export class HighlightRecorder {
     const units=[];
     const capture=enemy=>{
       if(units.length>=actorCap||!finitePoint(enemy))return;
+      if(enemy.kind==='boss'&&enemy.spec?.name)this.bossName=enemy.spec.name;
       if(!this.actors.has(enemy))this.actors.set(enemy,++this.actorId);
       units.push({id:this.actors.get(enemy),x:enemy.x,z:enemy.z,face:enemy.face,frame:enemy.spec?.frame,
         height:enemy.spec?.height??2,tint:enemy.spec?.tint,boss:enemy.kind==='boss',down:enemy.hp<=0,
@@ -78,7 +80,7 @@ export class HighlightRecorder {
     const props=(this.stage.props??[]).map(place);
     const pillars=this.arena?.props??[];
     const sigils=this.arena?.sigils??[];
-    return {stage:this.stage,frames,props,pillars,sigils,
+    return {stage:this.stage,frames,props,pillars,sigils,bossName:this.bossName,
       events:this.events.filter(event=>event.time>=frames[0].time&&event.time<=this.last+.10)};
   }
 }
@@ -269,6 +271,101 @@ export function highlightButton(replay,view,visuals=[]){
   return button;
 }
 
+function paintFrame(ctx,backdrop,replay,atlas,index,absolute){
+  const current=replay.frames[index],next=replay.frames[index+1];
+  const mix=next?(absolute-current.time)/(next.time-current.time):0;
+  ctx.drawImage(backdrop.image,0,0);
+  for(const sigil of replay.sigils)telegraph(ctx,backdrop,{...sigil,kind:'ring',width:.08,radius:sigil.radius??.55,friendly:true});
+  for(const hazard of current.effects)telegraph(ctx,backdrop,hazard);
+  for(const enemy of current.units)actor(ctx,backdrop,atlas,enemy,next?.units.find(unit=>unit.id===enemy.id),mix);
+  actor(ctx,backdrop,atlas,current.player,next?.player,mix,true);
+  for(const event of replay.events){
+    const age=absolute-event.time;
+    if(age<0||age>.85)continue;
+    const [x,y]=backdrop.project(event.x,event.z);
+    ctx.save();
+    ctx.strokeStyle=ctx.fillStyle=eventColors[event.kind]??'#ffdb94';
+    ctx.globalAlpha=1-age/.85;
+    ctx.lineWidth=3;
+    ctx.beginPath();ctx.ellipse(x,y,16+age*47,8+age*24,0,0,Math.PI*2);ctx.stroke();
+    ctx.font='bold 17px sans-serif';ctx.textAlign='center';
+    ctx.fillText(event.label?textForLocale(event.label):eventCopy(event.kind),x,y-48-age*18);
+    ctx.restore();
+  }
+}
+
+function clipFormat(){
+  if(!globalThis.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)return null;
+  return ['video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']
+    .find(type=>MediaRecorder.isTypeSupported(type))??null;
+}
+
+async function portraitClip(replay,view,visuals,onProgress,signal,mimeType){
+  const scene=document.createElement('canvas');
+  scene.width=840;scene.height=494;
+  const raw=scene.getContext('2d');
+  const area=bounds(replay.frames);
+  const backdrop=staticScenery(replay,view,visuals,scene,area)??mapScenery(replay,scene,area);
+  const result=document.createElement('canvas');
+  result.width=540;result.height=960;
+  const ctx=result.getContext('2d');
+  const stream=result.captureStream(30);
+  const mime=mimeType.split(';')[0];
+  const recorder=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:2200000});
+  const chunks=[];
+  const stopped=new Promise((resolve,reject)=>{
+    recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
+    recorder.onstop=()=>resolve(new Blob(chunks,{type:mime}));
+    recorder.onerror=event=>reject(event.error);
+  });
+  let tick=0,first,index=0;
+  const frames=replay.frames,begin=frames[0].time,duration=frames.at(-1).time-begin;
+  const floor=local(`第 ${replay.stage.floor} 層`,`第 ${replay.stage.floor} 层`,`Floor ${replay.stage.floor}`,`${replay.stage.floor}階`);
+  const boss=replay.bossName??replay.stage.guardian?.name;
+  const title=local('貓貓啟示錄','猫猫启示录','Meow Revelation','猫猫黙示録');
+  const caption=(text,y,size,color)=>{
+    ctx.font=`bold ${size}px sans-serif`;ctx.fillStyle=color;ctx.textAlign='center';ctx.fillText(text,270,y,480);
+  };
+  function draw(now){
+    first??=now;
+    const elapsed=Math.min(duration,(now-first)/1000),absolute=begin+elapsed;
+    while(index<frames.length-1&&frames[index+1].time<=absolute)index++;
+    paintFrame(raw,backdrop,replay,view?.atlas,index,absolute);
+    ctx.fillStyle='#13141c';ctx.fillRect(0,0,540,960);
+    const [x]=backdrop.project(frames[index].player.x,frames[index].player.z);
+    const crop=Math.max(0,Math.min(scene.width-510,x-255));
+    ctx.drawImage(scene,crop,0,510,scene.height,0,215,540,523);
+    caption(title,105,38,'#f4d8ad');
+    caption(floor+' · '+textForLocale(replay.stage.name),155,23,'#dfb890');
+    if(boss)caption(textForLocale(boss),194,21,'#ebd4c2');
+    const counter=[...replay.events].reverse().find(event=>event.kind==='counter'&&absolute>=event.time);
+    if(counter)caption(eventCopy(counter.kind),808,32,'#83efdb');
+    caption(elapsed.toFixed(1)+'s',876,21,'#dfb890');
+    ctx.fillStyle='#ffcb89';ctx.fillRect(45,906,450*(elapsed/duration),5);
+    onProgress(Math.round(elapsed/duration*100));
+    if(elapsed<duration&&!signal.aborted)tick=requestAnimationFrame(draw);
+    else if(recorder.state!=='inactive')recorder.stop();
+  }
+  const abort=()=>{cancelAnimationFrame(tick);if(recorder.state!=='inactive')recorder.stop();};
+  signal.addEventListener('abort',abort,{once:true});
+  try{
+    recorder.start();
+    tick=requestAnimationFrame(draw);
+    const blob=await stopped;
+    if(signal.aborted||!blob.size)return;
+    const address=URL.createObjectURL(blob);
+    const href=document.createElement('a');
+    href.href=address;
+    href.download='meow-revelation-floor-'+replay.stage.floor+(mime==='video/mp4'?'.mp4':'.webm');
+    href.click();
+    setTimeout(()=>URL.revokeObjectURL(address),15000);
+  }finally{
+    signal.removeEventListener('abort',abort);
+    cancelAnimationFrame(tick);
+    for(const track of stream.getTracks())track.stop();
+  }
+}
+
 function openReplay(replay,view,visuals){
   const dialog=document.createElement('dialog');
   dialog.className='highlight-replay';
@@ -293,7 +390,16 @@ function openReplay(replay,view,visuals){
   controls.append(toggle,timeline,elapsed);
   const markers=document.createElement('div');
   markers.className='highlight-markers';
-  dialog.append(header,canvas,controls,markers);
+  const output=document.createElement('div');
+  output.className='highlight-export';
+  const format=clipFormat();
+  const exportLabel=local('下載直式短片','下载竖版短片','Download portrait clip','縦型クリップを保存');
+  const exportButton=makeButton(exportLabel);
+  const exporter=new AbortController();
+  const status=document.createElement('output');
+  status.setAttribute('role','status');
+  if(format)output.append(exportButton,status);
+  dialog.append(header,canvas,controls,markers,output);
   document.body.append(dialog);
   const ctx=canvas.getContext('2d');
   const frames=replay.frames,begin=frames[0].time;
@@ -308,6 +414,16 @@ function openReplay(replay,view,visuals){
   setPlaying(playing);
   timeline.addEventListener('input',()=>{seek(Number(timeline.value));setPlaying(false);refresh();});
   toggle.addEventListener('click',()=>{if(elapsedTime>=duration)seek(0);stamp=undefined;setPlaying(!playing);refresh();});
+  exportButton.addEventListener('click',async()=>{
+    setPlaying(false);
+    exportButton.disabled=true;
+    status.textContent='0%';
+    try{
+      await portraitClip(replay,view,visuals,value=>{status.textContent=value+'%';},exporter.signal,format);
+      status.textContent=local('已輸出','已导出','Exported','書き出し完了');
+    }catch{status.textContent=local('暫時未能輸出','暂时无法导出','Export unavailable','書き出しできません');}
+    finally{exportButton.disabled=false;}
+  });
   for(const event of replay.events.filter(item=>item.kind==='counter'||item.kind==='finish'||item.kind==='roll').slice(-5)){
     const marker=makeButton(eventCopy(event.kind));
     const position=(event.time-begin).toFixed(1);
@@ -315,7 +431,7 @@ function openReplay(replay,view,visuals){
     marker.addEventListener('click',()=>{seek(Math.max(0,event.time-begin-.48));stamp=undefined;setPlaying(true);refresh();});
     markers.append(marker);
   }
-  dialog.addEventListener('close',()=>{cancelAnimationFrame(animation);dialog.remove();},{once:true});
+  dialog.addEventListener('close',()=>{exporter.abort();cancelAnimationFrame(animation);dialog.remove();},{once:true});
   dialog.showModal();
   const area=bounds(frames);
   const draw=now=>{
@@ -327,26 +443,7 @@ function openReplay(replay,view,visuals){
     stamp=now;
     const absolute=begin+elapsedTime;
     while(index<frames.length-1&&frames[index+1].time<=absolute)index++;
-    const current=frames[index],next=frames[index+1];
-    const mix=next?(absolute-current.time)/(next.time-current.time):0;
-    ctx.drawImage(backdrop.image,0,0);
-    for(const sigil of replay.sigils)telegraph(ctx,backdrop,{...sigil,kind:'ring',width:.08,radius:sigil.radius??.55,friendly:true});
-    for(const hazard of current.effects)telegraph(ctx,backdrop,hazard);
-    for(const enemy of current.units)actor(ctx,backdrop,view?.atlas,enemy,next?.units.find(unit=>unit.id===enemy.id),mix);
-    actor(ctx,backdrop,view?.atlas,current.player,next?.player,mix,true);
-    for(const event of replay.events){
-      const age=absolute-event.time;
-      if(age<0||age>.85)continue;
-      const [x,y]=backdrop.project(event.x,event.z);
-      ctx.save();
-      ctx.strokeStyle=ctx.fillStyle=eventColors[event.kind]??'#ffdb94';
-      ctx.globalAlpha=1-age/.85;
-      ctx.lineWidth=3;
-      ctx.beginPath();ctx.ellipse(x,y,16+age*47,8+age*24,0,0,Math.PI*2);ctx.stroke();
-      ctx.font='bold 17px sans-serif';ctx.textAlign='center';
-      ctx.fillText(event.label?textForLocale(event.label):eventCopy(event.kind),x,y-48-age*18);
-      ctx.restore();
-    }
+    paintFrame(ctx,backdrop,replay,view?.atlas,index,absolute);
     timeline.value=String(elapsedTime);
     elapsed.textContent=elapsedTime.toFixed(1)+' / '+duration.toFixed(1)+'s';
     if(playing)refresh();

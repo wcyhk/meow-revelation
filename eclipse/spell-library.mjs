@@ -1,14 +1,37 @@
 import {effects,loaders} from './vendor/00gamedevs/catalogue.mjs';
+import {nativeWeaponLoader} from './native-weapon-effects.mjs';
+import {createBattleFlameFlow,createBattleFog} from './combat-library-effects.mjs';
 
 export const auroraLeviathan='chiro-aurora-leviathan';
 export const solarLotus='chiro-solar-lotus';
 export const cryoDendriteNova='chiro-cryo-dendrite-nova';
+export const prismCathedral='chiro-prism-cathedral';
+export const mercuryHydra='chiro-mercury-hydra';
+export const chronoFracture='chiro-chrono-fracture';
+export const sandDjinn='chiro-sand-djinn';
+export const abyssalSporeBloom='chiro-abyssal-spore-bloom';
+export const orbitalLance='chiro-orbital-lance';
+export const bansheeRequiem='chiro-banshee-requiem';
+export const chiroForRelic={
+  qilin:auroraLeviathan,flameblade:solarLotus,frostlute:cryoDendriteNova,
+  'lotus-fish':prismCathedral,snake:mercuryHydra,'treasure-staff':chronoFracture,
+  'dragon-fish':sandDjinn,'venom-cane':abyssalSporeBloom,'bat-cane':bansheeRequiem,
+};
 const chiroEffects=[
-  [auroraLeviathan,'Aurora Leviathan','tidal-surge'],
-  [solarLotus,'Solar Lotus','hellfire-pillar'],
-  [cryoDendriteNova,'Cryo Dendrite Nova','ice-shatter'],
-].map(([id,title,fallback])=>({id,title,type:'scene-object',category:'area',playback:'one-shot',
-  methods:[],source:'chiro-vfx',fallback}));
+  [auroraLeviathan,'Aurora Leviathan','極光巨鯨','極光の巨鯨','tidal-surge',.34,1.94,()=>import('./vendor/chiro-vfx/aurora-leviathan.mjs')],
+  [solarLotus,'Solar Lotus','日珥火蓮','紅炎の蓮','hellfire-pillar',.45,1.94,()=>import('./vendor/chiro-vfx/solar-lotus.mjs')],
+  [cryoDendriteNova,'Cryo Dendrite Nova','晶枝霜爆','氷晶の炸裂','ice-shatter',.45,1.94,()=>import('./vendor/chiro-vfx/cryo-dendrite-nova.mjs')],
+  [prismCathedral,'Prism Cathedral','稜鏡聖堂','プリズムの聖堂','sacred-relic-descent',3.22,1.14,()=>import('./vendor/chiro-vfx/prism-cathedral.mjs')],
+  [mercuryHydra,'Mercury Hydra','水銀三頭蛇','水銀のヒュドラ','venom-pool',2.52,1.18,()=>import('./vendor/chiro-vfx/mercury-hydra.mjs')],
+  [chronoFracture,'Chrono Fracture','時序裂變','時の亀裂','arcane-matrix',3.27,1.13,()=>import('./vendor/chiro-vfx/chrono-fracture.mjs')],
+  [sandDjinn,'Sand Djinn','沙暴巨靈','砂嵐の巨霊','shockwave',2.28,1.23,()=>import('./vendor/chiro-vfx/sand-djinn.mjs')],
+  [abyssalSporeBloom,'Abyssal Spore Bloom','深淵孢華','深淵の胞子','venom-pool',2.02,1.28,()=>import('./vendor/chiro-vfx/abyssal-spore-bloom.mjs')],
+  [orbitalLance,'Orbital Lance','天軌光槍','軌道光槍','starblade-explosion',1.56,1.45,()=>import('./vendor/chiro-vfx/orbital-lance.mjs')],
+  [bansheeRequiem,'Banshee Requiem','幽魂安魂曲','亡霊の鎮魂歌','energy-vortex',1.94,1.36,()=>import('./vendor/chiro-vfx/banshee-requiem.mjs')],
+].map(([id,title,zh,ja,fallback,seek,duration,load])=>({
+  id,title,name:{en:title,zh,ja},type:'scene-object',category:'area',playback:'one-shot',
+  methods:[],source:'chiro-vfx',fallback,animation:{seek,duration,speed:3.15},load,
+}));
 export const spellAssets=new Map([
   ...effects.map(effect=>[effect.id,{...effect,source:'00gamedevs'}]),
   ...chiroEffects.map(effect=>[effect.id,effect]),
@@ -20,17 +43,20 @@ function loadAtlasEffect(load){
     return effect;
   };
 }
+const loadBattleEffect=(id,adapt)=>async()=>{
+  const {default:create}=await loaders[id]();
+  return {default:options=>adapt(create,options)};
+};
+const authoredFlights=new Set(['ice-lance-study','flame-magic-bolt']);
+const attachedTrails=new Set(['weapon-smear','spatial-smear']);
 export const spellLoaders={
   ...loaders,
-  [auroraLeviathan]:loadAtlasEffect(()=>import('./vendor/chiro-vfx/aurora-leviathan.mjs')),
-  [solarLotus]:loadAtlasEffect(()=>import('./vendor/chiro-vfx/solar-lotus.mjs')),
-  [cryoDendriteNova]:loadAtlasEffect(()=>import('./vendor/chiro-vfx/cryo-dendrite-nova.mjs')),
+  ...Object.fromEntries(chiroEffects.map(({id,load})=>[id,loadAtlasEffect(load)])),
+  ...Object.fromEntries([...authoredFlights,'spatial-smear'].map(id=>[id,()=>nativeWeaponLoader(id)])),
+  'anime-flame-shield':loadBattleEffect('anime-flame-shield',createBattleFlameFlow),
+  'interactive-ground-fog':loadBattleEffect('interactive-ground-fog',createBattleFog),
 };
 
-const remapped={
-  'impact-frame':'energy-burst',
-  'interactive-ground-fog':'ground-fog',
-};
 const materials={
   fire:     ['fire-explosion','radiant-beam','fireball'],
   lightning:['thunder-strike','arc-ray','electric-magic-arrow-strike'],
@@ -49,7 +75,9 @@ const materials={
 };
 
 export function spellAsset(id,shape,element){
-  const chosen=remapped[id]??id;
+  if(shape==='authored-flight'&&authoredFlights.has(id)||shape==='attached'&&attachedTrails.has(id))return id;
+  if(shape==='area'&&(id==='impact-frame'||id==='anime-flame-shield'))return id;
+  const chosen=id;
   const asset=spellAssets.get(chosen);
   const [area,line,projectile]=materials[element]??materials.void;
   if(!asset||!spellLoaders[chosen]||asset.type!=='scene-object')return shape==='line'?line:shape==='projectile'?projectile:area;

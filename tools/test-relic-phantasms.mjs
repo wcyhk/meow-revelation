@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {arms} from '../eclipse/armory.mjs';
 import {catalogue} from '../eclipse/locale-catalogue.mjs';
 import {castRelic,updateRelicCompanions} from '../eclipse/relic-cast.mjs';
-import {spellAsset,spellAssets} from '../eclipse/spell-library.mjs';
+import {bansheeRequiem,spellAsset,spellAssets} from '../eclipse/spell-library.mjs';
 
 const layout={x:3,z:0};
 const unit=(x,z,kind='imp',hp=900)=>({x,z,kind,hp,age:1,spec:{hp},kx:0,kz:0});
@@ -123,7 +123,7 @@ const bats=fixture('bat-cane');
 bats.game.view.relicArea=(weapon,where,radius,{asset})=>bats.game.view.libraryCast(asset,'area',where,radius,weapon.tone,weapon.element);
 bats.cast();bats.stepTo(.85);
 assert.equal(bats.visuals.filter(id=>id==='shadow-glaive').length,3,'each flock has a catalogue projectile');
-assert.equal(bats.visuals.filter(id=>id==='energy-vortex').length,1,'one catalogue impact finishes the flock');
+assert.equal(bats.visuals.filter(id=>id===bansheeRequiem).length,1,'the original Chiro impact finishes the flock');
 assert.ok(bats.hits.some(({target})=>target===bats.boss),'the flock keeps dealing damage');
 
 const tripwire=fixture('han-spear'),liveWires=[];

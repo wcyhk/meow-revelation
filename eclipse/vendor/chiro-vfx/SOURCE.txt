@@ -15,3 +15,21 @@ or a third-party network request during gameplay.
 cryo-dendrite-nova.webp — camera-matched render of the upstream CryoAbility.
 solar-lotus.webp — camera-matched render of the upstream SolarAbility.
 Both are isolated from the same pinned author scene in the same way.
+prism-cathedral.webp — original PrismAbility and Blender-authored cathedral.glb.
+mercury-hydra.webp — original MercuryAbility with the source reflection probe.
+chrono-fracture.webp — original ChronoAbility.
+sand-djinn.webp — original DjinnAbility and Blender-authored djinn.glb.
+abyssal-spore-bloom.webp — original SporeAbility.
+orbital-lance.webp — original OrbitalAbility, including its volume prepass.
+banshee-requiem.webp — original BansheeAbility and Blender-authored wraith.glb.
+
+Each additional clip was captured independently from its upstream meshes,
+materials and animation, including the original sand/beam ground fissures.
+The camera follows the game's fixed orthographic angle. Tailored framing and
+matte-only cropping remove unused pixels while keeping each frame registered to
+the cast's ground point. Sand debris uses a Three.js Euler matching the
+upstream XYZ rotation values to keep debris orientation in the bake.
+
+Original lighting probe used while capturing these frames:
+Greg Zaal, Spruit Sunrise, Poly Haven, CC0 (https://polyhaven.com/a/spruit_sunrise).
+The probe is present as baked light/reflections. The game loads no HDR there.

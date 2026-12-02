@@ -11,7 +11,7 @@ import {moonPincerPreview} from '../eclipse/warden-moon-assist.mjs';
 import {moonSlashPattern} from '../eclipse/warden-moon-slash.mjs';
 import {wardenReinforcementSpecs,wardenSummonPattern} from '../eclipse/warden-reinforcements.mjs';
 import {telegraph} from '../eclipse/threats.mjs';
-import {auroraLeviathan,spellAsset,spellAssets,spellLoaders} from '../eclipse/spell-library.mjs';
+import {auroraLeviathan,orbitalLance,spellAsset,spellAssets,spellLoaders} from '../eclipse/spell-library.mjs';
 
 const placements=new Set(['aim','line','self','projectile']);
 function verify(pattern,phase,spec={}){
@@ -77,6 +77,9 @@ for(const pattern of ['cleave','eclipse']){
 }
 assert.equal(bossEffect('moonSlash',2,warden,'line').id,'starblade-cataclysm');
 assert.equal(bossEffect('wardenSummon',2,warden,'area').id,'astral-gate');
+assert.equal(bossEffect('eclipse',1,warden,'area').id,orbitalLance);
+assert.equal(bossEffect('eclipse',1,warden,'line').id,'charged-beam');
+assert.ok(bossEffectsFor(warden).includes(orbitalLance));
 assert.equal(bossEffect('cross',0,{effect:'ice'},'line').id,'continuous-beam');
 assert.equal(bossEffect('spiral',0,reinforcement[2],'projectile').id,'spiral-gale');
 const waterBoss={effect:'water',attacks:['ring','cross','feathers']};

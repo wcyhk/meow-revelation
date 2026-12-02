@@ -31,6 +31,8 @@ jobs:
           node tools/test-relic-phantasms.mjs
           node tools/test-boss-vfx.mjs
           node tools/test-branch-skill-effects.mjs
+          node tools/test-native-weapon-effects.mjs
+          node tools/test-library-impacts.mjs
           node tools/test-boss-armor-impact.mjs
           node tools/test-adaptive-score.mjs
           node tools/test-boss-ground-motion.mjs

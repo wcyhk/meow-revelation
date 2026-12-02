@@ -1,5 +1,6 @@
 import {awakeningFx} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
 import {chaseSummon,clearSummonShot,focusSummon,summonEnemy,summonGap as distance} from './summon-combat.mjs';
+import {mercuryHydra} from './spell-library.mjs';
 
 const offset=(point,angle,reach)=>({x:point.x+Math.cos(angle)*reach,z:point.z+Math.sin(angle)*reach});
 const bearing=(a,b)=>Math.atan2(b.z-a.z,b.x-a.x);
@@ -28,6 +29,7 @@ export function castCompanion(game,{origin,center,heading,strike,burst,schedule,
   const familiar=view.relicCompanion(weapon,point,lifetime);
   const tracker={};
   const memory=new WeakMap();
+  let showedHydra=false;
   const fx=(shape,p,settings,color=tint)=>awakeningFx(view,shape,p,color,settings,id);
   const line=(from,to,width,hit)=>{
     const length=distance(from,to);
@@ -112,6 +114,10 @@ export function castCompanion(game,{origin,center,heading,strike,burst,schedule,
     }
     if(!strike(target,point,.61,.26))return;
     if(when!==3)return;
+    if(!showedHydra){
+      view.relicArea?.(weapon,bite,2.1,{asset:mercuryHydra});
+      showedHydra=true;
+    }
     fx('trap',bite,{life:.58,y:.11,size:.57,growth:1.19,spin:-1.4},0x749f7a);
     for(const foe of game.enemies){
       if(!summonEnemy(game,foe)||distance(foe,bite)>2.10)continue;

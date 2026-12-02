@@ -1,3 +1,5 @@
+import {chiroForRelic} from './spell-library.mjs';
+
 // Each primary effect belongs to one relic. Lane effects use the cast direction;
 // land effects start at the first real impact, or at the aimed spot on a miss.
 export const relicVfx = {
@@ -15,7 +17,7 @@ export const relicVfx = {
   'glacier-sword': ['ice-lance-study','lane'], 'snow-axe': ['frost-wheel','lane'],
   'sky-dragon-staff': ['prism-guard','self','prism-parry'],
   'treasure-staff': ['arcane-matrix','aim'], 'red-corporal': ['ice-pillar-skill','aim'],
-  'blue-corporal': ['frost-field','aim','ground-freeze-study'], 'blood-axe': ['smoke-column','land'],
+  'blue-corporal': ['frost-field','aim','ground-freeze-study'], 'blood-axe': ['soul-siphon','lane','smoke-column'],
   'wave-wheel': ['pulse-beam','lane'], 'thunder-sword': ['continuous-beam','lane'],
   'oni-bow': ['arcane-arrow-rain','aim'], 'moon-kukri': ['azure-sweep','self'],
   'dragon-kukri': ['burning-ground','aim','fire-vortex'], 'kali-wheel': ['plasma-bolt','lane'],
@@ -52,7 +54,8 @@ export const practiceHighlights=['nether-bow','seven-blade','earth-beads'];
 
 export function practiceRelicForEffect(effect){
   const entries=Object.entries(relicVfx);
-  return entries.find(([,config])=>config[0]===effect)?.[0]
+  return Object.entries(chiroForRelic).find(([,asset])=>asset===effect)?.[0]
+    ??entries.find(([,config])=>config[0]===effect)?.[0]
     ??entries.find(([,config])=>config[2]===effect)?.[0];
 }
 

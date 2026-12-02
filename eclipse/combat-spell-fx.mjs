@@ -1,18 +1,17 @@
 import * as T from '../three.min.mjs';
 import {relicVfx,relicVfxRadius} from './relic-vfx.mjs';
 import {ultimateRites} from './ultimate-recipes.mjs?v=nightfall-1';
-import {auroraLeviathan,cryoDendriteNova,solarLotus,spellAsset,spellAssets,spellLoaders} from './spell-library.mjs';
+import {chiroForRelic,spellAsset,spellAssets,spellLoaders} from './spell-library.mjs';
+import {nativeRelicEffects} from './native-weapon-effects.mjs';
+import {BattleImpactFrame} from './combat-library-effects.mjs';
 
 const travel=new T.Vector3();
 const projectileTip=new T.Vector3();
 const flameUltimate='lightning-fire-tornado';
 const commonSkillEffects=['prism-parry','shockwave','ice-shatter','arc-ray','energy-burst',
   'burning-ground','quicksand-seal','energy-vortex'];
-const chiroForRelic={qilin:auroraLeviathan,flameblade:solarLotus,frostlute:cryoDendriteNova};
 const accents={
-  [auroraLeviathan]:{seek:.34,speed:3.15,duration:1.94},
-  [solarLotus]:{seek:.45,speed:3.15,duration:1.94},
-  [cryoDendriteNova]:{seek:.45,speed:3.15,duration:1.94},
+  ...Object.fromEntries([...spellAssets.values()].filter(asset=>asset.animation).map(({id,animation})=>[id,animation])),
   'magic-barrier':{seek:.78,speed:1.03},
   'hyperdimensional-meteor-arrow':{seek:1.25,duration:3.1,speed:2},
   'doomsday-meteor':{seek:4.6,duration:3.1,speed:2},
@@ -20,10 +19,14 @@ const accents={
   'sacred-relic-descent':{duration:2.65,speed:2},
   'celestial-arrow-rain':{duration:2.65,speed:2},
   'starblade-cataclysm':{seek:13.1,duration:2.3,speed:2},
+  'anime-flame-shield':{duration:1.55},
+  'interactive-ground-fog':{duration:1.58},
 };
 const primeEffects=new Set(['fireball','dark-lightning','doomsday-meteor','hellfire-pillar','ice-shield-study',
   'meteor-strike','starblade-cataclysm','sustained-arc','hyperdimensional-meteor-arrow','energy-blade-flying-slash',
-  'darkchain-detonation',flameUltimate,...Object.values(chiroForRelic)]);
+  'darkchain-detonation','interactive-ground-fog','smoke-column','anime-flame-shield','flame-magic-bolt',
+  'ice-lance-study',flameUltimate,...Object.values(chiroForRelic)]);
+const whileIdle=callback=>typeof requestIdleCallback==='function'?requestIdleCallback(callback):setTimeout(callback,0);
 
 function keepLocalMaterial(material){
   if(!(material.transmission>0))return;
@@ -66,6 +69,7 @@ export class CombatSpellFx {
     this.bossReserve=new Map();
     this.warmedBossEffects=new Map();
     this.trimmed=[];
+    this.impact=new BattleImpactFrame();
   }
 
   prepare(weaponId,weapon,subdued=false) {
@@ -74,6 +78,7 @@ export class CombatSpellFx {
     const effects=[config[0],config[2],weaponId==='flameblade'?flameUltimate:null].filter(Boolean)
       .map(id=>spellAsset(id,'area',weapon?.element??weapon?.effect));
     if(chiroForRelic[weaponId])effects.push(chiroForRelic[weaponId]);
+    effects.push(...nativeRelicEffects(weaponId));
     for(const shape of ['line','projectile'])effects.push(spellAsset(config[0],shape,weapon?.element??weapon?.effect));
     for(const id of effects)this.loadWithFallback(id);
     if(this.equipped===weaponId||!weapon||!this.renderer||!this.camera)return;
@@ -82,10 +87,13 @@ export class CombatSpellFx {
     this.selection=slot;
     for(const {fx} of this.reserve.values())fx.dispose();
     this.reserve.clear();
+    if(effects.includes('impact-frame'))whileIdle(()=>{
+      void Promise.resolve(this.load('impact-frame')).then(create=>{
+        if(create&&this.selection===slot)this.impact.prepare(create,this.renderer);
+      }).catch(()=>{});
+    });
     for(const id of effects.filter(value=>primeEffects.has(value))){
-      const prepare=()=>void this.prime(id,weapon,subdued,slot);
-      if(typeof requestIdleCallback==='function')requestIdleCallback(prepare);
-      else setTimeout(prepare,0);
+      whileIdle(()=>void this.prime(id,weapon,subdued,slot));
     }
   }
 
@@ -151,6 +159,7 @@ export class CombatSpellFx {
     const quantity=parameters?.quantity;
     const fx=create({...color,size,speed:accents[id]?.speed??(id===flameUltimate?2:1.6),
       density:subdued?.16:this.mobile?.25:.50,detail:this.mobile?.45:.75,
+      renderer:this.renderer,mobile:this.mobile,
       liteSweep:id==='starblade-cataclysm',
       ...(quantity?{quantity:Math.max(quantity.min,Math.min(quantity.max,this.mobile?24:42))}:{})});
     keepSingleScenePass(fx.group);
@@ -177,6 +186,14 @@ export class CombatSpellFx {
 
   cue(id,point,radius,duration,tint,follow,subdued,options={}) {
     if(!spellLoaders[id]||options.track?.ended)return false;
+    if(id==='impact-frame'){
+      if(this.impact.cue(point,options.angle,subdued))return true;
+      if(!this.impact.effect)return this.cue('energy-burst',point,radius,duration,tint,follow,subdued,options);
+      return false;
+    }
+    if(id==='interactive-ground-fog'&&!this.renderer?.extensions.has('EXT_color_buffer_float')){
+      return this.cue('ground-fog',point,radius,duration,tint,follow,subdued,options);
+    }
     if(this.play(id,point,radius,duration,tint,follow,subdued,options))return true;
     if(this.modules.has(id))return false;
     const fallback=spellAssets.get(id)?.fallback;
@@ -232,6 +249,10 @@ export class CombatSpellFx {
       }
       else effect=this.make(id,create,radius,tint,subdued);
       if(count>=limit)this.release(oldest);
+      if(id==='interactive-ground-fog'){
+        const previous=this.active.findIndex(entry=>entry.id===id);
+        if(previous>=0)this.release(previous);
+      }
       effect.group.quaternion.identity();
       effect.group.position.copy(start);
       if(track)effect.group.position.set(track.x,track.y,track.z);
@@ -253,7 +274,12 @@ export class CombatSpellFx {
         effect.setSweepPath(new T.Vector3(),path);
       }
       if(effect.setAim)effect.setAim(end);
-      if(effect.attachWeapon&&options.socket)effect.attachWeapon(options.socket,{base:[0,0,0],tip:[.85,0,0]});
+      if(effect.setFlight&&options.target)effect.setFlight(start,end,options.travelSeconds);
+      if(effect.attachWeapon&&options.socket){
+        effect.group.position.set(0,0,0);
+        effect.group.quaternion.identity();
+        effect.attachWeapon(options.socket,{base:options.bladeBase,tip:options.bladeTip});
+      }
       const seek=options.seek??accent?.seek;
       if(!seek&&(projectile||meta?.category==='beam')&&effect.lifecycle?.start>0){
         effect.update(effect.lifecycle.start/(effect.settings?.speed??1.6)+.001);
@@ -293,7 +319,7 @@ export class CombatSpellFx {
       effect.reset();
       this.bossReserve.set(key,{fx:effect,key});
     }else if(!boss&&primeEffects.has(id)&&
-      (relicVfx[this.equipped]?.includes(id)||chiroForRelic[this.equipped]===id||
+      (relicVfx[this.equipped]?.includes(id)||chiroForRelic[this.equipped]===id||nativeRelicEffects(this.equipped).includes(id)||
         this.equipped==='flameblade'&&id===flameUltimate)&&
       effect.reset&&!this.reserve.has(id)){
       effect.reset();
@@ -304,6 +330,7 @@ export class CombatSpellFx {
   update(dt) {
     if(dt<=0)return;
     this.elapsed+=dt;
+    this.impact.update(dt);
     for(let index=this.active.length-1;index>=0;index--){
       const entry=this.active[index];
       const {effect,follow,track}=entry;
@@ -361,7 +388,12 @@ export class CombatSpellFx {
         node.visible=false;this.trimmed.push(node);
       });
     }
-    try{renderer.render(scene,camera);}finally{
+    const fog=this.active.findLast(({effect})=>effect.group.visible&&effect.renderArena)?.effect;
+    try{
+      if(fog)fog.renderArena(renderer,scene,camera);
+      else renderer.render(scene,camera);
+      this.impact.render(renderer,camera);
+    }finally{
       for(const node of this.trimmed)node.visible=true;
       this.trimmed.length=0;
     }
@@ -369,6 +401,7 @@ export class CombatSpellFx {
 
   clear() {
     this.epoch++;
+    this.impact.reset();
     while(this.active.length)this.release(this.active.length-1);
   }
 
@@ -376,6 +409,7 @@ export class CombatSpellFx {
     this.selection=null;
     this.equipped=null;
     this.clear();
+    this.impact.dispose();
     for(const {fx} of this.reserve.values())fx.dispose();
     this.reserve.clear();
     for(const {fx} of this.bossReserve.values())fx.dispose();

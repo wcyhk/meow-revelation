@@ -1,5 +1,6 @@
 import * as T from '../three.min.mjs';
-import {effects,loaders} from './vendor/00gamedevs/catalogue.mjs';
+import {loaders} from './vendor/00gamedevs/catalogue.mjs';
+import {orbitalLance,spellAssets,spellLoaders} from './spell-library.mjs';
 import {language,t} from './locale.mjs';
 import {practiceRelicForEffect} from './relic-vfx.mjs';
 
@@ -13,6 +14,7 @@ const [title,searchLabel,replayLabel,backLabel,pending,failure]=labels[language]
 const east=new T.Vector3(1,0,0);
 const target=new T.Vector3(2.65,1.1,0);
 const source=new T.Vector3(-2.65,1.1,0);
+const effects=[...spellAssets.values()];
 
 export class EffectStage {
   constructor(canvas) {
@@ -57,14 +59,16 @@ export class EffectStage {
     this.clear();
     this.entry=entry;
     const options={};
-    if(entry.level==='high'&&entry.parameters.density?.min)options.density=Math.max(.25,entry.parameters.density.min);
+    if(entry.level==='high'&&entry.parameters?.density?.min)options.density=Math.max(.25,entry.parameters.density.min);
+    if(entry.source==='chiro-vfx')options.size=.88;
     if(entry.type==='postprocess'&&matchMedia('(prefers-reduced-motion: reduce)').matches)options.intensity=.35;
     this.effect=create(options);
     const fx=this.effect;
     this.age=0;this.ending=false;
     this.dummy.visible=entry.category==='beam'||entry.category==='projectile'||entry.type==='postprocess';
     this.blade.visible=!!fx.attachWeapon;
-    this.wide=['starblade-cataclysm','celestial-arrow-rain','hellfire-pillar','meteor-strike','lightning-fire-tornado'].includes(entry.id);
+    this.wide=entry.source==='chiro-vfx'||
+      ['starblade-cataclysm','celestial-arrow-rain','hellfire-pillar','meteor-strike','lightning-fire-tornado'].includes(entry.id);
     if(entry.type==='postprocess'){
       const ratio=this.renderer.getPixelRatio();
       this.buffer=new T.WebGLRenderTarget(Math.round(this.width*ratio),Math.round(this.height*ratio));
@@ -142,7 +146,7 @@ export class EffectStage {
   }
 }
 
-export function openEffectLab(tryWeapon) {
+export function openEffectLab(tryWeapon,tryWarden) {
   const dialog=document.createElement('dialog');
   dialog.className='weapon-viewer fx-lab';
   dialog.setAttribute('aria-label',title);
@@ -161,8 +165,9 @@ export function openEffectLab(tryWeapon) {
   query.placeholder=searchLabel;
   query.setAttribute('aria-label',searchLabel);
   select.setAttribute('aria-label',title);
-  const name=entry=>language==='en'||language==='ja'?entry.name.en:t(entry.name.zh);
-  const description=entry=>language==='en'||language==='ja'?entry.description.en:t(entry.description.zh);
+  const name=entry=>language==='ja'?entry.name.ja??entry.name.en:language==='en'?entry.name.en:t(entry.name.zh);
+  const description=entry=>entry.description?
+    language==='en'||language==='ja'?entry.description.en:t(entry.description.zh):'';
   let stage,frame,sequence=0,last=0,active=false,drag;
   function options(){
     const current=select.value,filter=query.value.trim().toLowerCase();
@@ -174,13 +179,14 @@ export function openEffectLab(tryWeapon) {
   async function play(){
     const version=++sequence;
     const entry=effects.find(item=>item.id===select.value);
-    tryIt.hidden=!tryWeapon||!practiceRelicForEffect(entry?.id);
+    tryIt.hidden=entry?.id===orbitalLance?!tryWarden:!tryWeapon||!practiceRelicForEffect(entry?.id);
     status.textContent=entry?pending:'';
     replay.disabled=true;
     stage?.clear();
     if(!entry)return;
     try{
-      const {default:create}=await loaders[entry.id]();
+      const sourceLoaders=entry.source==='chiro-vfx'?spellLoaders:loaders;
+      const {default:create}=await sourceLoaders[entry.id]();
       if(version!==sequence||!dialog.open)return;
       stage??=new EffectStage(canvas);
       stage.layout(canvas.clientWidth,canvas.clientHeight);
@@ -213,6 +219,11 @@ export function openEffectLab(tryWeapon) {
   select.addEventListener('change',play);
   replay.addEventListener('click',play);
   tryIt.addEventListener('click',()=>{
+    if(select.value===orbitalLance&&tryWarden){
+      dialog.close();
+      tryWarden();
+      return;
+    }
     const weapon=practiceRelicForEffect(select.value);
     if(!weapon)return;
     dialog.close();

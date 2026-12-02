@@ -1,6 +1,6 @@
 import {relicVfx} from './relic-vfx.mjs';
 import {feintAttacks} from './boss-feint.mjs';
-import {auroraLeviathan,spellAsset} from './spell-library.mjs';
+import {auroraLeviathan,orbitalLance,spellAsset} from './spell-library.mjs';
 
 const aim=(id,duration=1.15)=>({id,placement:'aim',duration});
 const line=(id,duration=1.05)=>({id,placement:'line',duration});
@@ -52,7 +52,7 @@ const elements={
 
 const warden=[
   {cleave:line('azure-sweep'),eclipse:aim('celestial-arrow-rain',1.45),lance:line('radiant-beam')},
-  {cleave:line('comic-ink-arcs'),eclipse:aim('starblade-explosion',1.45),sweep:line('flame-surge')},
+  {cleave:line('comic-ink-arcs'),eclipse:aim(orbitalLance,1.45),sweep:line('flame-surge')},
   {cleave:line('energy-blade-flying-slash'),eclipse:aim('binding-curse',1.45)},
 ];
 

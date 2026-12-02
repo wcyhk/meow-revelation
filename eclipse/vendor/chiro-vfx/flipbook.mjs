@@ -2,14 +2,15 @@ import * as T from '../../../three.min.mjs';
 
 const columns=8;
 const rows=8;
-const cell=204;
 const gutter=2;
-const stride=cell+2*gutter;
 const frameStep=.1;
 const frameStart=.17;
 const frames=columns*rows;
 
-export function flipbook({size=1,speed=3.15,density=.50}={},image) {
+export function flipbook({size=1,speed=3.15,density=.50}={},image,framing={}) {
+  const {cellWidth=204,cellHeight=204,width=21.2,height=21.2,anchor=[-.2,2.3,0]}=framing;
+  const strideX=cellWidth+2*gutter;
+  const strideY=cellHeight+2*gutter;
   // Texture clones share the same Source/GPU upload. UVs belong to each cast.
   const map=image.clone();
   const material=new T.SpriteMaterial({
@@ -19,13 +20,13 @@ export function flipbook({size=1,speed=3.15,density=.50}={},image) {
   const group=new T.Group();
   const sprite=new T.Sprite(material);
   group.scale.setScalar(size*.50);
-  sprite.position.set(-.2,2.3,0);
-  sprite.scale.set(21.2,21.2,1);
+  sprite.position.set(...anchor);
+  sprite.scale.set(width,height,1);
   sprite.renderOrder=50;
   group.add(sprite);
-  const imageWidth=columns*stride;
-  const imageHeight=rows*stride;
-  map.repeat.set((cell-1)/imageWidth,(cell-1)/imageHeight);
+  const imageWidth=columns*strideX;
+  const imageHeight=rows*strideY;
+  map.repeat.set((cellWidth-1)/imageWidth,(cellHeight-1)/imageHeight);
   let time=frameStart, shown=-1;
   function showFrame() {
     const index=Math.max(0,Math.min(frames-1,Math.floor((time-frameStart)/frameStep)));
@@ -33,8 +34,8 @@ export function flipbook({size=1,speed=3.15,density=.50}={},image) {
     shown=index;
     const col=index%columns;
     const row=Math.floor(index/columns);
-    map.offset.set((col*stride+gutter+.5)/imageWidth,
-      1-(row*stride+gutter+cell-.5)/imageHeight);
+    map.offset.set((col*strideX+gutter+.5)/imageWidth,
+      1-(row*strideY+gutter+cellHeight-.5)/imageHeight);
   }
   showFrame();
   return {

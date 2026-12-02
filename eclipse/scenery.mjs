@@ -1702,7 +1702,8 @@ export class Scenery {
     const {weapon,aim}=cue;
     const extra=relicVfx[weapon.id]?.[2];
     if(extra&&extra!=='prism-parry'&&!cue.extraPlayed){
-      this.showRelicVfx(weapon,extra,point,aim,{primary:false});
+      const primary=['smoke-column','interactive-ground-fog','anime-flame-shield'].includes(extra);
+      this.showRelicVfx(weapon,extra,point,aim,{primary});
       cue.extraPlayed=true;
     }
   }

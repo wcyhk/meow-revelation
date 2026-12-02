@@ -3,7 +3,7 @@ import * as T from '../three.min.mjs';
 import {arms} from '../eclipse/armory.mjs';
 import {invokeArm} from '../eclipse/combat.mjs';
 import {CombatSpellFx} from '../eclipse/combat-spell-fx.mjs';
-import {auroraLeviathan,cryoDendriteNova,solarLotus,spellAsset,spellAssets,spellLoaders,threatSpellGeometry} from '../eclipse/spell-library.mjs';
+import {auroraLeviathan,chiroForRelic,cryoDendriteNova,solarLotus,spellAsset,spellAssets,spellLoaders,threatSpellGeometry} from '../eclipse/spell-library.mjs';
 import {relicVfx} from '../eclipse/relic-vfx.mjs';
 import {updateRelicCompanions} from '../eclipse/relic-cast.mjs';
 
@@ -85,6 +85,10 @@ function run(weapon,dx,dz){
     tint:0x828fc5,effect:'void',damage:10,hp:4e4};
   const target={...center,hp:4e4,age:4,kind:'boss',spec:baseSpec};
   const lesser={x:hero.x+dx*3.8-dz*.47,z:hero.z+dz*3.8+dx*.47,hp:4e4,age:4,kind:'imp',spec:{...baseSpec,hp:4e4}};
+  if(weapon.id==='treasure-staff'||weapon.id==='dragon-fish'){
+    lesser.x=hero.x+dx*1.5;
+    lesser.z=hero.z+dz*1.5;
+  }
   const runtime=[];
   const emit=(id,shape,where,radius,tint,element,options={})=>{
     const asset=spellAsset(id,shape,element??weapon.element??weapon.effect);
@@ -140,6 +144,12 @@ function run(weapon,dx,dz){
     updateRelicCompanions(game,.033);
   }
   assert.ok(runtime.length,weapon.id+' must produce its library-based visual through a real cast');
+  if(chiroForRelic[weapon.id]){
+    const native=runtime.filter(cue=>cue.asset===chiroForRelic[weapon.id]);
+    assert.equal(native.length,1,weapon.id+' casts its own Chiro effect');
+    assert.ok(damage.some(hit=>Math.hypot(hit.at.x-native[0].where.x,hit.at.z-native[0].where.z)<1e-5),
+      weapon.id+' renders its Chiro effect at the actual strike');
+  }
   const signature={qilin:auroraLeviathan,flameblade:solarLotus,frostlute:cryoDendriteNova}[weapon.id];
   if(signature){
     assert.equal(runtime.filter(cue=>cue.asset===signature).length,1);

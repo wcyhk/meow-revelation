@@ -562,8 +562,16 @@ export class Game {
             bossDossier(bossDossiers.find(entry=>entry.floor===100),this.difficulty),this.view.feedback.subdued);
         })),
       makeButton({ja:'エフェクト試演',en:'Effect Lab','zh-Hans':'特效演练','zh-Hant':'特效演練'}[language],
-        ()=>import('./effect-lab.mjs?v=skill-choreography-1').then(module=>{
-          if(this.state==='practice-loadout')module.openEffectLab(id=>tryWeapon(arms.find(weapon=>weapon.id===id)));
+        ()=>import('./effect-lab.mjs?v=library-coverage-2').then(module=>{
+          if(this.state!=='practice-loadout')return;
+          module.openEffectLab(id=>{
+            this.practiceDraft.spellTuning='original';
+            tryWeapon(arms.find(weapon=>weapon.id===id));
+          },()=>{
+            this.setPracticeBoss(bossDossiers.find(entry=>entry.floor===100));
+            this.practiceDraft.phase=1;
+            this.startPractice();
+          });
         })),
     ];
     const content=practiceLoadout(this.practiceDraft,{weapons:arms,heads:bossDossiers,icons:this.view.armIcons,

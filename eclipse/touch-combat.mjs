@@ -1,6 +1,6 @@
 import {t as textForLocale} from './locale.mjs';
 import {skillSigil} from './skill-sigils.mjs?v=weapon-audit-1';
-import {isTouchFlick} from './touch-settings.mjs';
+import {isTouchFlick} from './touch-settings.mjs?v=mobile-combat-ui-1';
 
 const moveThreshold=11;
 const moveRadius=38;

@@ -1,0 +1,93 @@
+#boss-hud .boss-target-row {
+  display:grid;
+  align-content:center;
+  width:100%;
+  min-height:38px;
+  padding:4px 8px;
+  border:1px solid transparent;
+  border-radius:7px;
+  background:transparent;
+  box-shadow:none;
+  color:inherit;
+  font:inherit;
+  letter-spacing:inherit;
+  text-align:center;
+  touch-action:manipulation;
+  pointer-events:auto;
+}
+#boss-hud .boss-target-row:disabled {pointer-events:none;opacity:1}
+#boss-hud .boss-target-row[aria-pressed="true"] {
+  background:#221c25df;
+  border-color:#fff1c5;
+}
+#boss-hud .boss-target-row:focus-visible,#boss-target-switch:focus-visible {
+  outline:2px dashed #fff1c5;
+  outline-offset:3px;
+}
+.boss-target-name {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-width:0;
+  line-height:1.15;
+  overflow-wrap:anywhere;
+}
+.boss-target-mark {
+  color:#fff1c5;
+  visibility:hidden;
+  font-size:16px;
+  line-height:1;
+}
+.boss-target-row[aria-pressed="true"] .boss-target-mark {visibility:visible}
+#boss-hud .boss-track,#boss-fill,#boss-echo-fill {display:block;width:100%}
+
+.boss-target-sr {
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  overflow:hidden;
+  white-space:nowrap;
+  clip-path:inset(50%);
+  pointer-events:none;
+}
+
+#boss-target-switch {display:none}
+#hud.touch-controls #boss-hud .boss-target-row {min-height:44px}
+#hud.touch-controls #boss-target-switch {
+  --boss-switch-gap:calc(var(--spell-size) / 2 + 28px);
+  --boss-switch-offset:var(--boss-switch-gap);
+  --boss-switch-skill-x:clamp(
+    calc(max(12px,env(safe-area-inset-left)) + var(--spell-size) / 2),
+    var(--touch-preference-x,50%),
+    calc(100% - max(12px,env(safe-area-inset-right)) - var(--spell-size) / 2)
+  );
+  display:grid;
+  place-content:center;
+  justify-items:center;
+  gap:0;
+  position:absolute;
+  z-index:2;
+  left:calc(var(--boss-switch-skill-x) + var(--boss-switch-offset));
+  bottom:calc(var(--spell-bottom) + (var(--spell-size) - 44px) / 2);
+  translate:-50% 0;
+  width:44px;
+  height:44px;
+  padding:0;
+  border:1px solid #a9927b;
+  border-radius:50%;
+  background:#1c1722ee;
+  color:#ffe5bd;
+  font:700 17px/1 system-ui,sans-serif;
+  pointer-events:auto;
+  touch-action:manipulation;
+}
+#hud.touch-controls[data-touch-offset-right] #boss-target-switch {
+  --boss-switch-offset:calc(0px - var(--boss-switch-gap));
+}
+#boss-target-switch small {font:700 10px/1 system-ui,sans-serif}
+#hud.touch-controls #boss-target-switch[data-locked="true"] {
+  border-color:#fff1c5;
+  box-shadow:inset 0 0 0 2px #fff1c549;
+}

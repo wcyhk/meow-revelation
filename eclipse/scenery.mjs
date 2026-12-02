@@ -38,7 +38,9 @@ import {battleCloseupMix,frameBattleCloseup} from './battle-closeup.mjs';
 import {WardenGround,wardenStrikeLook} from './warden-ground.mjs?v=warden-echo-1';
 import {friendlyWarningInk,wardenThreatPhase} from './threats.mjs?v=world-3d-1';
 import {bossEffect,bossEffectsFor} from './boss-vfx.mjs';
-import {AttackWarnings} from './attack-warnings.mjs?v=forged-arsenal-1';
+import {AttackWarnings} from './attack-warnings.mjs?v=mobile-combat-ui-1';
+import {defaultWarningAppearance,warningAppearance,warningPatternGLSL,
+  dangerColor,dangerEdge,allyColor,allyEdge} from './hud-warning-style.mjs';
 import {CombatSpellFx} from './combat-spell-fx.mjs?v=boss-skill-cues-1';
 import {relicVfx,relicVfxRadius} from './relic-vfx.mjs';
 import {relicPerformances} from './relic-performances.mjs?v=forged-arsenal-1';
@@ -219,10 +221,10 @@ function circle(radius, width, fraction = Math.PI * 2) {
   return geometry;
 }
 
-function laneEdges(length,width) {
+function laneEdges(length,width,stroke=.045) {
   const vertices=[];
   for (const sign of [-1,1]) {
-    const z=width*sign, inner=(width-.045)*sign;
+    const z=width*sign, inner=Math.max(0,width-stroke)*sign;
     const a=[-length*.5,0,z],b=[length*.5,0,z],c=[length*.5,0,inner],d=[-length*.5,0,inner];
     vertices.push(...a,...b,...c,...a,...c,...d);
   }
@@ -231,10 +233,12 @@ function laneEdges(length,width) {
 
 function warningMaterial() {
   return new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
-    uniforms:{life:{value:0},opacity:{value:.41},ink:{value:new T.Color()},shaded:{value:0}},
+    uniforms:{life:{value:0},opacity:{value:.41},ink:{value:new T.Color()},shaded:{value:0},
+      pattern:{value:0},patternEdge:{value:new T.Color()}},
     vertexShader:`varying vec2 tex; void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`
-      varying vec2 tex; uniform float life,opacity,shaded; uniform vec3 ink;
+      varying vec2 tex; uniform float life,opacity,shaded,pattern; uniform vec3 ink,patternEdge;
+      ${warningPatternGLSL}
       void main(){
         float threads=pow(.5+.5*sin((tex.x+tex.y*.43)*68.-life*9.),4.);
         float grid=pow(.5+.5*sin(tex.x*32.-life*12.)*sin(tex.y*41.+life*6.),8.);
@@ -242,8 +246,14 @@ function warningMaterial() {
         float urgency=smoothstep(.52,.99,life);
         vec3 red=vec3(.46+threads*.22+sparks*.29,.025+threads*.04+sparks*.05,.014);
         vec3 blue=ink*(.29+threads*.31+sparks*.38);
-        gl_FragColor=vec4(mix(red,blue,shaded),
-          opacity*(.55+urgency*.20+threads*.27+grid*.12));
+        vec3 color=mix(red,blue,shaded);
+        float alpha=opacity*(.55+urgency*.20+threads*.27+grid*.12);
+        if(pattern>.5){
+          float mark=warningMark(pattern);
+          color=mix(color,patternEdge,mark*.76);
+          alpha=max(alpha,mark*opacity*1.32);
+        }
+        gl_FragColor=vec4(color,alpha);
         #include <colorspace_fragment>
       }
     `});
@@ -2090,51 +2100,89 @@ export class Scenery {
     this.shake=Math.max(this.shake,phase==='entrance'?.21:.32);
   }
 
+  setHudAccessibility(settings) {
+    const appearance=warningAppearance(settings);
+    const previous=this.hudWarningAppearance??defaultWarningAppearance;
+    if(appearance.scale===previous.scale&&appearance.patterns===previous.patterns)return;
+    this.hudWarningAppearance=appearance;
+    this.attackWarnings.setAppearance(appearance);
+    for(const effect of this.effects)effect.applyWarningAppearance?.(appearance);
+    this.backdropDirty=true;
+  }
+
   warning(kind,x,z,radius,time,angle=0,width=0,tint=0xffb780,active,elapsed,warningInk) {
     if(this.attackWarnings?.show(kind,x,z,radius,time,angle,width,warningInk,active,elapsed,this.feedback.subdued))return;
-    const priority=this.mobile&&warningInk!==friendlyWarningInk;
+    const friendly=warningInk===friendlyWarningInk;
+    const priority=this.mobile&&!friendly;
+    const appearance=this.hudWarningAppearance??defaultWarningAppearance;
     const point={x,y:.049,z};
     const paint=(geometry,location,tint,settings)=>{
       const effect=this.addEffect(geometry,location,tint,time,settings);
       effect.combatClock=true;
       effect.active=active;
       effect.elapsed=elapsed;
+      return effect;
     };
     const shade=(geometry,settings)=>{
       const materialKey='attack-warning';
       const material=this.effectMaterial(materialKey,warningMaterial);
       material.uniforms.life.value=0;
       material.uniforms.opacity.value=.41;
-      material.uniforms.shaded.value=warningInk===undefined?0:1;
-      if(warningInk!==undefined)material.uniforms.ink.value.setHex(warningInk);
-      paint(geometry,point,0xde442f,{...settings,material,materialKey,opacity:.47,order:35});
+      const fx=paint(geometry,point,0xde442f,{...settings,material,materialKey,opacity:.47,order:35});
+      const uniforms=material.uniforms;
+      fx.applyWarningAppearance=({patterns})=>{
+        uniforms.shaded.value=warningInk!==undefined||patterns?1:0;
+        uniforms.pattern.value=patterns?(friendly?2:1):0;
+        uniforms.ink.value.setHex(patterns?(friendly?allyColor:dangerColor):warningInk??0xde442f);
+        uniforms.patternEdge.value.setHex(friendly?allyEdge:dangerEdge);
+      };
+      fx.applyWarningAppearance(appearance);
     };
-    const edge=(geometry,settings)=>paint(geometry,{...point,y:.055},priority?0xffd6aa:warningInk??0xff8c60,
-      {...settings,opacity:.92,order:priority?104:37});
+    const edge=(geometryFor,settings,location={...point,y:.055},base=priority?0xffd6aa:warningInk??0xff8c60)=>{
+      let applied=appearance.scale;
+      const geometry=geometryFor(applied);
+      const fx=paint(geometry,location,base,{opacity:.92,order:priority?104:37,
+        ...settings,owned:geometry!==this.ring});
+      fx.applyWarningAppearance=({scale,patterns})=>{
+        fx.mesh.material.color.setHex(patterns?(friendly?allyEdge:dangerEdge):base);
+        if(scale===applied)return;
+        if(fx.owned)fx.mesh.geometry.dispose();
+        fx.mesh.geometry=geometryFor(scale);
+        fx.owned=fx.mesh.geometry!==this.ring;
+        applied=scale;
+      };
+      fx.applyWarningAppearance(appearance);
+    };
+    const roundEdge=scale=>scale===1?this.ring:circle(1,.038*scale);
     if (kind === 'line') {
       const fill=new T.PlaneGeometry(radius,width*2).rotateX(-PI/2);
       shade(fill,{owned:true,angle});
-      edge(laneEdges(radius,width),{owned:true,angle});
+      edge(scale=>laneEdges(radius,width,.045*scale),{angle});
       return;
     }
     if (kind==='ring') {
       shade(circle(radius,width),{owned:true});
-      edge(circle(radius,.061),{owned:true});
-      edge(circle(radius-width,.052),{owned:true});
+      edge(scale=>circle(radius,Math.min(width,.061*scale)),{});
+      edge(scale=>{
+        const inner=radius-width;
+        const inward=Math.min(inner,.052);
+        const outward=Math.min(width,.052*(scale-1));
+        return circle(inner+outward,inward+outward);
+      },{});
       return;
     }
     if (kind==='cone') {
       const fan=new T.CircleGeometry(radius,34,-width,width*2).rotateX(-PI/2);
       shade(fan,{owned:true,angle});
-      edge(new T.RingGeometry(radius-.065,radius,36,1,-width,width*2).rotateX(-PI/2),{owned:true,angle});
+      edge(scale=>new T.RingGeometry(Math.max(0,radius-.065*scale),radius,36,1,-width,width*2).rotateX(-PI/2),{angle});
       return;
     }
     if (kind==='aura') {
-      paint(this.ring,point,tint,{scale:radius,opacity:.73,order:37});
+      edge(roundEdge,{scale:radius,opacity:.73,order:37},point,tint);
       return;
     }
     shade(this.disc,{scale:radius});
-    edge(this.ring,{scale:radius});
+    edge(roundEdge,{scale:radius});
   }
 
   moonEscapeGuide(route,duration,active,elapsed) {
@@ -2151,6 +2199,12 @@ export class Scenery {
     effect.active=active;
     effect.elapsed=elapsed;
     effect.combatClock=true;
+    effect.applyWarningAppearance=({scale,patterns})=>{
+      material.color.setHex(patterns?allyEdge:0x9bf4cf);
+      effect.stretchZ=scale;
+      effect.mesh.scale.z=scale;
+    };
+    effect.applyWarningAppearance(this.hudWarningAppearance??defaultWarningAppearance);
   }
 
   threatImpact(hazard) {

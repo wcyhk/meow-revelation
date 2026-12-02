@@ -18,6 +18,7 @@ import {moonSlashPattern} from './warden-moon-slash.mjs';
 import {moonPincerPreview} from './warden-moon-assist.mjs';
 import {wardenReinforcementSpecs,wardenSummonPattern} from './warden-reinforcements.mjs';
 import {local,weaponDetailRows,weaponSummary,weaponTheme,weaponThemeInk} from './journey-copy.mjs';
+import {relicSwapComparison} from './relic-swap-comparison.mjs';
 const paoForms=new Set();
 const skillBufferPrimer=sculptedEnergy();
 skillBufferPrimer.uniforms.opacity.value=0;
@@ -174,6 +175,8 @@ export class WeaponViewer {
     this.motions.setAttribute('aria-label',textForLocale('頭目動作預覽'));
     this.detail=node('p','weapon-viewer-description');
     this.notes=node('details','weapon-notes');
+    this.comparison=node('div','weapon-viewer-comparison');
+    this.comparison.hidden=true;
     this.choose=button('',()=>{
       const {commit}=this;
       this.dialog.close();
@@ -189,7 +192,7 @@ export class WeaponViewer {
     const actions=node('div','weapon-viewer-actions');
     actions.append(this.practiceChoice,this.choose);
     footer.append(this.detail,actions);
-    this.dialog.append(header,this.stage,this.pincerTools,this.tools,this.weakness,this.motions,this.attacks,this.notes,footer);
+    this.dialog.append(header,this.comparison,this.stage,this.pincerTools,this.tools,this.weakness,this.motions,this.attacks,this.notes,footer);
     document.getElementById('game').append(this.dialog);
     this.dialog.addEventListener('close',()=>{
       if(this.dialog.open)return;
@@ -287,7 +290,7 @@ export class WeaponViewer {
     if(ray.ray.intersectPlane(floor,groundPoint))return this.practice.controls.point={x:groundPoint.x,z:groundPoint.z};
   }
 
-  show(weapon,commit){
+  show(weapon,commit,comparison){
     this.boss=null;
     this.weapon=weapon;
     this.phaseControls?.forEach(control=>control.remove());
@@ -301,8 +304,10 @@ export class WeaponViewer {
     }
     this.notes.replaceChildren(node('summary','',local('詳細效果','详细效果','Detailed effects','詳しい効果')),notes);
     const brief=weaponSummary(weapon);
-    this.openViewer({title:weapon.name,role:weaponTheme(weapon)+' · '+brief.attack,ink:weaponThemeInk(weapon),choice:'選擇'+weapon.name,
-      image:this.main.armIcons.get(weapon.id),description:brief.effect,commit:commit&&(()=>commit(weapon))});
+    const compare=comparison&&relicSwapComparison(comparison.equipped,weapon,comparison,this.main.armIcons);
+    const choice=compare?local('換上此神器','换上此神器','Equip this relic','この神器を装備'):'選擇'+weapon.name;
+    this.openViewer({title:weapon.name,role:weaponTheme(weapon)+' · '+brief.attack,ink:weaponThemeInk(weapon),choice,
+      image:this.main.armIcons.get(weapon.id),description:brief.effect,commit:commit&&(()=>commit(weapon)),compare});
   }
 
   showBoss(dossier,names,makePractice,commit,practice){
@@ -356,7 +361,7 @@ export class WeaponViewer {
     ...this.motions.querySelectorAll('button'),
     ...(this.boss?this.weakness.querySelectorAll('button'):[])];}
 
-  openViewer({title,role,choice,ink,image,description,commit,practice}){
+  openViewer({title,role,choice,ink,image,description,commit,practice,compare}){
     this.clear();
     this.commit=commit;
     this.practiceAction=practice;
@@ -368,6 +373,9 @@ export class WeaponViewer {
     this.choose.textContent=textForLocale(choice);
     this.choose.hidden=!commit;
     this.dialog.dataset.subject=this.boss?'boss':'weapon';
+    this.dialog.classList.toggle('has-relic-comparison',!!compare);
+    this.comparison.hidden=!compare;
+    this.comparison.replaceChildren(...(compare?[compare]:[]));
     this.dialog.classList.toggle('warden-viewer',!!this.boss?.phaseTransition);
     this.dialog.classList.toggle('pao-viewer',paoForms.has(this.boss?.bestiary?.id));
     this.dialog.style.setProperty('--preview-ink',ink);
@@ -385,6 +393,7 @@ export class WeaponViewer {
     this.image.hidden=!image;
     this.zoomTools.hidden=true;
     this.dialog.showModal();
+    this.dialog.scrollTop=0;
     for(const control of this.controls)control.disabled=false;
     this.showModel();
   }

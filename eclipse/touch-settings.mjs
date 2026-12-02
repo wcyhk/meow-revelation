@@ -29,6 +29,7 @@ function applyValues(element,{position,rise,scale}){
   element.style.setProperty('--touch-preference-x',`${position}%`);
   element.style.setProperty('--touch-preference-rise',`${rise}px`);
   element.style.setProperty('--touch-preference-scale',String(scale/100));
+  element.toggleAttribute('data-touch-offset-right',position>50);
 }
 
 export class TouchSettings {

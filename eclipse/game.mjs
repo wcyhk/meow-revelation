@@ -2,12 +2,14 @@ import './page-locale.mjs';
 import {format, language, t as textForLocale} from './locale.mjs';
 import {bossMoveNames,monsterBattle,monsterCatalogue} from './monster-bestiary.mjs?v=boss-foundry-1';
 import {EncounterPlan} from './encounter-plan.mjs';
+import {BossTargeting,bossTargetHeading,isHostileBoss} from './boss-targeting.mjs';
 import {bossDossier,bossDossiers,drillEncounter} from './boss-dossiers.mjs?v=twin-rig-2';
 import {practiceLoadout} from './catalogue.mjs?v=journey-expansion-1';
-import {WeaponViewer} from './weapon-viewer.mjs?v=skill-choreography-1';
+import {WeaponViewer} from './weapon-viewer.mjs?v=relic-swap-1';
 import {damageHud,damageReport,PracticeDamage} from './practice-damage.mjs?v=dojo-1';
 import {completedMedals,medalCopy,medalLimit,medalReport} from './practice-medals.mjs';
-import {Scenery} from './scenery.mjs?v=encounter-plan-1';
+import {Scenery} from './scenery.mjs?v=mobile-combat-ui-1';
+import {HudAccessibility} from './hud-accessibility.mjs';
 import {OnlinePlayer} from './online-player.mjs';
 import {PlayerUI} from './player-ui.mjs';
 import {ActiveRunClock} from './challenge-records.mjs';
@@ -21,7 +23,7 @@ import {StoryDepth} from './story-depth.mjs?v=afterglow-1';
 import {titleFlare} from './title-flare.mjs?v=golden-veil-1';
 import {heroFrames} from './actor-art.mjs?v=ascendant-1';
 import {Audio} from './audio.mjs?v=skill-choreography-1';
-import {Input} from './input.mjs?v=journey-expansion-1';
+import {Input} from './input.mjs?v=mobile-combat-ui-1';
 import {Soundtrack} from './soundtrack.mjs?v=opening-pace-1';
 import {arms} from './armory.mjs?v=emberlight-1';
 import {ending,storyPrimer} from './campaign.mjs?v=story-repair-1';
@@ -186,7 +188,9 @@ export class Game {
       'boss-primary','boss-echo','boss-echo-name','boss-echo-fill','run-kills','run-time','run-gold','entry-gold','training','records','bestiary','time-fracture',
       'modal-kicker','modal-title','modal-copy','modal-mark','modal-content','modal-actions','journal','inspect','equipped','field-support','spell-cooldown','practice-edit',...actionIds].map(id=>[id,$(id)]));
     this.meter = this.ui['hp-fill'].parentElement;
+    this.hudAccessibility=new HudAccessibility(this.ui.hud,{onChange:settings=>this.view.setHudAccessibility(settings)});
     this.input = new Input(view.canvas,action=>{if(!this.weaponViewer.open)(action==='journal'?this.showJournal():this.togglePause());},()=>this.state==='play');
+    this.bossTargeting=new BossTargeting(this,this.ui.hud);
     this.fusionTracker=new FusionTracker();
     this.highlights=new HighlightRecorder();
     const shared=new URL(location.href).searchParams.has('challenge')?decodeChallenge(location.href,arms):null;
@@ -307,7 +311,7 @@ export class Game {
     this.progress.refresh();
     this.state='training';
     const content=document.createElement('div');
-    content.append(trainingPanel(this.progress,()=>this.updateEntryBalance()),this.input.mobileSettings());
+    content.append(this.hudAccessibility.panel(),trainingPanel(this.progress,()=>this.updateEntryBalance()),this.input.mobileSettings());
     this.openModal({kind:'training',mark:'♨',kicker:'林門外',title:'守燈訓練所',
       copy:'用帶返入口嘅金幣練成能力，下次入林就會生效。',
       content,
@@ -616,12 +620,14 @@ export class Game {
     this.audio.start().catch(() => {});
     this.state='armory';
     this.audio.active=milestone;
+    const comparison=milestone&&this.weapon?{equipped:this.weapon,floor:this.stage.floor,
+      relics:this.relics,training:this.training,fusionPin:this.fusionPin}:null;
     if(this.testRun||(!milestone&&this.testMode&&!shared)){
       const content=document.createElement('div');
       content.className='ascendant-arsenal';
       if(!milestone)content.append(this.difficultyPicker());
       content.append(weaponCatalogue(arms,this.view.armIcons,weapon=>this.weaponViewer.show(weapon,
-        item=>milestone?this.swapWeapon(item):this.start(item))));
+        item=>milestone?this.swapWeapon(item):this.start(item),comparison)));
       const back=milestone?makeButton('保留目前神器',()=>{
         this.advanceAfterReward();
       }):makeButton('返回主畫面',()=>this.showCover());
@@ -638,7 +644,7 @@ export class Game {
     const seed=shared?.seed??newChallengeSeed();
     const getChallenge=()=>({seed,difficulty:this.difficulty.id,weapons:choices.map(weapon=>weapon.id)});
     const select=weapon=>this.weaponViewer.show(weapon,milestone?item=>this.swapWeapon(item)
-      :item=>this.start(item,null,false,getChallenge(),!!shared));
+      :item=>this.start(item,null,false,getChallenge(),!!shared),comparison);
     for (const weapon of choices) {
       const choice=makeButton('',()=>select(weapon),'arm-card');
       choice.dataset.arm=weapon.id;
@@ -876,6 +882,7 @@ export class Game {
 
   clearActors(options) {
     this.clearReversal();
+    this.bossTargeting?.clear();
     this.waveArrival=null;
     this.twinArrival=null;
     clearAwakenings(this);
@@ -1340,17 +1347,23 @@ export class Game {
       direction=this.screenDirection(drag.x,drag.y);
       reach*=drag.strength;
     }else{
-      let nearest=Infinity;
-      for(const enemy of this.enemies){
-        if(enemy.hp<=0||enemy.possessed||enemy.turnedUntil>this.t||enemy.age<.23)continue;
-        const x=enemy.x-h.x,z=enemy.z-h.z,gap=Math.hypot(x,z);
-        if(gap<=.03||gap>range+(enemy.kind==='boss'?.65*(enemy.bodyScale??1):.22)||gap>=nearest)continue;
-        nearest=gap;
-        direction=[x/gap,z/gap];
-        reach=Math.min(gap,range);
+      const lock=bossTargetHeading(h,this.bossTargeting?.unit());
+      if(lock){
+        direction=[lock.dx,lock.dz];
+        reach=Math.min(lock.gap,range);
+      }else{
+        let nearest=Infinity;
+        for(const enemy of this.enemies){
+          if(enemy.hp<=0||enemy.possessed||enemy.turnedUntil>this.t||enemy.age<.23)continue;
+          const x=enemy.x-h.x,z=enemy.z-h.z,gap=Math.hypot(x,z);
+          if(gap<=.03||gap>range+(enemy.kind==='boss'?.65*(enemy.bodyScale??1):.22)||gap>=nearest)continue;
+          nearest=gap;
+          direction=[x/gap,z/gap];
+          reach=Math.min(gap,range);
+        }
       }
     }
-    const [dx,dz]=direction??this.aim({},range);
+    const [dx,dz]=direction??(drag?[h.dx,h.dz]:this.aim({},range));
     const center={x:h.x+dx*reach,z:h.z+dz*reach};
     this.bound(center);
     return {dx,dz,center};
@@ -1363,6 +1376,9 @@ export class Game {
       const x=input.aim.x-center.x,y=input.aim.y-center.y;
       const direction=Math.hypot(x,y)>7?this.screenDirection(x,y,center):null;
       if(direction)return direction;
+    }else{
+      const lock=bossTargetHeading(h,this.bossTargeting?.unit());
+      if(lock)return [lock.dx,lock.dz];
     }
     let nearest = null;
     let shortest = Infinity;
@@ -1556,7 +1572,8 @@ export class Game {
 
   attack(input) {
     const h = this.hero;
-    if(castAwakeningMove(this,input))return;
+    const formAim=!input.aim&&activeAwakening(this)&&this.bossTargeting?.unit()?this.skillAim():null;
+    if(castAwakeningMove(this,input,formAim))return;
     h.projectileAim=null;
     const [dx,dz] = this.aim(input);
     h.dx = dx; h.dz = dz;
@@ -1640,7 +1657,7 @@ export class Game {
   cast(input,link=this.readyLink()) {
     const h = this.hero;
     const weapon=this.weapon, performance=relicPerformances[weapon.id];
-    const aim=input.spellAim&&!link?this.skillAim(input.spellAim.drag):null;
+    const aim=!link&&(input.spellAim||!input.aim&&this.bossTargeting?.unit())?this.skillAim(input.spellAim?.drag):null;
     this.view.releaseSigil(h);
     if(castAwakeningMove(this,input,aim))return;
     const hunter=this.pursuitLamp?.consumeEcho(weapon)
@@ -2752,8 +2769,9 @@ export class Game {
       this.meter.setAttribute('aria-valuenow',hp);
     }
     const arena=this.bossArena;
-    const independentBoss=unit=>unit.kind==='boss'&&unit.hp>0&&!unit.summoner;
-    const boss=arena?.boss?.hp>0?arena.boss:this.enemies.find(unit=>independentBoss(unit)&&!unit.spec.secondary);
+    const independentBoss=unit=>isHostileBoss(unit,this.t);
+    const boss=independentBoss(arena?.boss)&&this.enemies.includes(arena.boss)
+      ?arena.boss:this.enemies.find(unit=>independentBoss(unit)&&!unit.spec.secondary);
     const echo=this.enemies.find(unit=>unit!==boss&&independentBoss(unit));
     let summons=0,echoHp=0,echoMax=0;
     for(const unit of this.enemies)if(unit.summoner&&unit.hp>0){
@@ -2780,6 +2798,7 @@ export class Game {
       if(this.ui['boss-name'].textContent!==name)this.ui['boss-name'].textContent=name;
       this.ui['boss-fill'].style.transform='scaleX('+clamp(boss.hp/boss.spec.hp,0,1)+')';
     }
+    this.bossTargeting.update(boss,echo);
     const arenaHint=this.ui['boss-arena-hint'];
     arenaHint.hidden=!boss||!arena?.phase||!!boss.phaseChange;
     arenaHint.classList.toggle('tactic',!!boss&&arena?.tactics.cueTime>0);
@@ -3483,6 +3502,7 @@ export class Game {
     });
     setting.append(checkbox,'減少閃光與震動');
     const pauseContent=document.createElement('div');
+    pauseContent.append(this.hudAccessibility.panel());
     if(content)pauseContent.append(content);
     if(!rehearsal)pauseContent.append(this.fusionTracker.panel(this.weapon,this.relics));
     if(this.input.touchMode)pauseContent.append(this.input.mobileSettings());

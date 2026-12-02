@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="./gilded.css?v=gilded-1">
   <link rel="stylesheet" href="./touch.css?v=journey-expansion-1">
   <link rel="stylesheet" href="./relic-interface.css?v=armory-art-1">
-  <link rel="stylesheet" href="./weapon-viewer.css?v=skill-choreography-1">
+  <link rel="stylesheet" href="./weapon-viewer.css?v=relic-swap-1">
   <link rel="stylesheet" href="./afterglow.css?v=afterglow-1">
   <link rel="stylesheet" href="./ascendant.css?v=golden-veil-1">
   <link rel="stylesheet" href="./title-menu.css?v=trailer-fire-1">
@@ -27,9 +27,11 @@
   <link rel="stylesheet" href="./journey.css?v=journey-expansion-1">
   <link rel="stylesheet" href="./challenge-replay.css?v=1">
   <link rel="stylesheet" href="./campaign-features.css?v=1">
+  <link rel="stylesheet" href="./hud-accessibility.css?v=1">
+  <link rel="stylesheet" href="./boss-targeting.css?v=1">
   <script type="module" src="./title-fire.mjs?v=trailer-fire-1"></script>
   <script type="module" src="./traffic.mjs"></script>
-  <script type="module" src="./game.mjs?v=journey-expansion-1"></script>
+  <script type="module" src="./game.mjs?v=mobile-combat-ui-1"></script>
   <script type="module" src="./offline.mjs?v=locale-1"></script>
 </head>
 <body>
@@ -100,16 +102,22 @@
       <section id="practice-damage" aria-label="即時傷害統計" hidden></section>
       <div id="boss-hud" hidden>
         <div id="boss-primary">
-          <div><i aria-hidden="true">◆</i> <span id="boss-name"></span> <i aria-hidden="true">◆</i></div>
-          <div class="boss-track"><div id="boss-fill"></div></div>
+          <button id="boss-primary-target" class="boss-target-row" type="button" aria-pressed="false" disabled>
+            <span class="boss-target-name"><span class="boss-target-mark" aria-hidden="true">◎</span><span id="boss-name"></span></span>
+            <span class="boss-track" aria-hidden="true"><span id="boss-fill"></span></span>
+          </button>
           <div id="boss-arena-hint"></div>
           <div id="boss-weakness" hidden></div>
         </div>
         <div id="boss-echo" hidden>
-          <div><i aria-hidden="true">◇</i> <span id="boss-echo-name"></span> <i aria-hidden="true">◇</i></div>
-          <div class="boss-track"><div id="boss-echo-fill"></div></div>
+          <button id="boss-echo-target" class="boss-target-row" type="button" aria-pressed="false" disabled>
+            <span class="boss-target-name"><span class="boss-target-mark" aria-hidden="true">◎</span><span id="boss-echo-name"></span></span>
+            <span class="boss-track" aria-hidden="true"><span id="boss-echo-fill"></span></span>
+          </button>
         </div>
       </div>
+      <button id="boss-target-switch" type="button" hidden><span aria-hidden="true">◎</span><small aria-hidden="true"></small></button>
+      <span id="boss-target-status" class="boss-target-sr" role="status"></span>
       <div id="mission-status" hidden>
         <strong id="mission-title"></strong>
         <span id="mission-text"></span>

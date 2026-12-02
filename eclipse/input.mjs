@@ -1,5 +1,5 @@
-import {TouchCombat} from './touch-combat.mjs?v=touch-preferences-1';
-import {TouchSettings} from './touch-settings.mjs';
+import {TouchCombat} from './touch-combat.mjs?v=mobile-combat-ui-1';
+import {TouchSettings} from './touch-settings.mjs?v=mobile-combat-ui-1';
 
 const $ = id => document.getElementById(id);
 const gameplay = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyJ','KeyQ','Space','KeyE','KeyL','Escape']);

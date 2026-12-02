@@ -1,9 +1,11 @@
-import {createWarningIndicator} from './vendor/00gamedevs/spell-indicator.mjs?v=forged-arsenal-1';
+import {createWarningIndicator} from './vendor/00gamedevs/spell-indicator.mjs?v=mobile-combat-ui-1';
 import {friendlyWarningInk} from './threats.mjs?v=world-3d-1';
+import {defaultWarningAppearance,dangerColor,dangerEdge,allyColor,allyEdge} from './hud-warning-style.mjs';
 
 const shapes={circle:'circle',cone:'sector',line:'rectangle',ring:'circle'};
 const freeLimit=12;
 const fits=value=>value>=.25&&value<=20;
+const hex=ink=>`#${ink.toString(16).padStart(6,'0')}`;
 
 export class AttackWarnings {
   constructor(scene,mobile=false) {
@@ -11,6 +13,29 @@ export class AttackWarnings {
     this.mobile=mobile;
     this.active=[];
     this.free={circle:[],sector:[],rectangle:[]};
+    this.appearance=defaultWarningAppearance;
+  }
+
+  styleOptions(ink) {
+    const allied=ink===friendlyWarningInk;
+    const {scale,patterns}=this.appearance;
+    return {color:hex(patterns?(allied?allyColor:dangerColor):ink??0xff303e),
+      edgeScale:scale,pattern:patterns?(allied?2:1):0};
+  }
+
+  styleEdge(indicator,ink) {
+    const edge=indicator.group.children[0].material.uniforms.uEdgeColor.value;
+    if(this.appearance.patterns)edge.setHex(ink===friendlyWarningInk?allyEdge:dangerEdge);
+    else if(this.mobile&&ink!==friendlyWarningInk)edge.setHex(0xffd6aa);
+  }
+
+  setAppearance(appearance) {
+    if(this.appearance.scale===appearance.scale&&this.appearance.patterns===appearance.patterns)return;
+    this.appearance=appearance;
+    for(const {indicator,ink} of this.active){
+      indicator.setOptions(this.styleOptions(ink));
+      this.styleEdge(indicator,ink);
+    }
   }
 
   show(kind,x,z,radius,duration,angle,width,ink,active,elapsed,subdued) {
@@ -20,9 +45,8 @@ export class AttackWarnings {
       (kind==='cone'&&(angleDeg<5||angleDeg>360)))return false;
 
     const indicator=this.free[shape].pop()??createWarningIndicator(shape);
-    const color=`#${(ink??0xff303e).toString(16).padStart(6,'0')}`;
     indicator.reset();
-    indicator.setOptions({color,size:radius,length:radius,width:width*2,angleDeg,
+    indicator.setOptions({...this.styleOptions(ink),size:radius,length:radius,width:width*2,angleDeg,
       innerRadius:kind==='ring'?1-width/radius:0,
       fillMode:'center-out',detail:subdued?.25:1});
     // The imported surface adds .01 units above its group.
@@ -31,9 +55,9 @@ export class AttackWarnings {
     const surface=indicator.group.children[0];
     const priority=this.mobile&&ink!==friendlyWarningInk;
     surface.renderOrder=priority?104:37;
-    if(priority)surface.material.uniforms.uEdgeColor.value.setHex(0xffd6aa);
+    this.styleEdge(indicator,ink);
     this.scene.add(indicator.group);
-    this.active.push({shape,indicator,duration,active,elapsed,age:0,subdued});
+    this.active.push({shape,indicator,duration,active,elapsed,age:0,subdued,ink});
     return true;
   }
 

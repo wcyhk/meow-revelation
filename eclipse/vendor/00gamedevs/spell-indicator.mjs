@@ -54,6 +54,7 @@ THE SOFTWARE.
 // Adapted from the circle, sector and rectangle exports (00GameDevs).
 // The three exports share this runtime. Shapes use the same local +X axis.
 import * as THREE from "../../../three.min.mjs";
+import {warningPatternGLSL} from "../../hud-warning-style.mjs";
 
 function normalizeSpellIndicatorOptions(spec, options = {}) {
 	const finite = (value, fallback, min, max) => Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
@@ -66,6 +67,8 @@ function normalizeSpellIndicatorOptions(spec, options = {}) {
 			fillMode: options.fillMode === "center-out" ? "center-out" : "forward"
 		} : {},
 		detail: finite(options.detail, 1, .25, 2),
+		edgeScale: finite(options.edgeScale, 1, 1, 1.75),
+		pattern: finite(options.pattern, 0, 0, 2),
 		innerRadius: finite(options.innerRadius, 0, 0, 1),
 		angleDeg: spec.indicatorShape !== "sector" ? 360 : finite(options.angleDeg, 90, 5, 360),
 		warningDuration: finite(options.warningDuration, 2, .1, 30),
@@ -87,6 +90,8 @@ function createSpellIndicatorEffect(THREE, spec, options = {}) {
 		uHalfAngle: { value: Math.PI },
 		uInnerRadius: { value: 0 },
 		uDetail: { value: 1 },
+		uEdgeScale: { value: 1 },
+		uPattern: { value: 0 },
 		uOpacity: { value: 1 },
 		uFlash: { value: 0 },
 		uColor: { value: new THREE.Color() },
@@ -108,12 +113,14 @@ function createSpellIndicatorEffect(THREE, spec, options = {}) {
       void main(){vPoint=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
 		fragmentShader: `
       uniform float uTime,uProgress,uHalfAngle,uInnerRadius,uDetail,uOpacity,uFlash;
+      uniform float uEdgeScale,uPattern;
       uniform vec3 uColor,uEdgeColor;
       uniform vec2 uRectangleSize;
       uniform float uCenterOut;
       varying vec2 vPoint;
       const float PI=3.14159265359;
       float rayDistance(vec2 p,vec2 direction){return length(p-direction*clamp(dot(p,direction),0.0,1.0));}
+      ${warningPatternGLSL}
       void main(){
         vec2 p=vPoint;
         #ifdef RECTANGLE_INDICATOR
@@ -149,9 +156,9 @@ function createSpellIndicatorEffect(THREE, spec, options = {}) {
         float wave=pow(.5+.5*sin(radius*28.0-angle*2.0-uTime*2.6),8.0);
         #endif
         float coverage=smoothstep(-aa,aa,boundary);
-        float edge=1.0-smoothstep(.007,.014+aa,boundary);
-        float halo=1.0-smoothstep(.014,.075+aa,boundary);
-        float seam=smoothstep(.018,.027,boundary)*(1.0-smoothstep(.039,.061+aa,boundary));
+        float edge=1.0-smoothstep(.007*uEdgeScale,.014*uEdgeScale+aa,boundary);
+        float halo=1.0-smoothstep(.014*uEdgeScale,.075*uEdgeScale+aa,boundary);
+        float seam=smoothstep(.018*uEdgeScale,.027*uEdgeScale,boundary)*(1.0-smoothstep(.039*uEdgeScale,.061*uEdgeScale+aa,boundary));
         float closing=smoothstep(.66,.97,uProgress);
         float flow=wave*(.35+.65*filled)*(.018*uDetail);
         float alpha=(.105+.17*filled+.12*halo+flow+.22*front+(.57+.12*closing)*edge+.16*seam)*coverage*uOpacity;
@@ -161,6 +168,11 @@ function createSpellIndicatorEffect(THREE, spec, options = {}) {
         color=mix(color,mix(uEdgeColor,vec3(1.,.94,.83),.53),closing*(.47*edge+.40*front));
         color=mix(color,mix(uEdgeColor,vec3(1.0),.35),uFlash*edge);
         alpha=min(1.0,alpha+uFlash*edge*.18*coverage*uOpacity);
+        if(uPattern>0.5){
+          float mark=warningMark(uPattern)*(.65+.35*filled);
+          color=mix(color,uEdgeColor,mark*.76);
+          alpha=max(alpha,mark*.69*coverage*uOpacity);
+        }
         if(alpha<.001)discard;
         gl_FragColor=vec4(color,alpha);
         #include <tonemapping_fragment>
@@ -180,6 +192,8 @@ function createSpellIndicatorEffect(THREE, spec, options = {}) {
 		uniforms.uHalfAngle.value = settings.angleDeg * Math.PI / 360;
 		uniforms.uInnerRadius.value = settings.innerRadius;
 		uniforms.uDetail.value = settings.detail;
+		uniforms.uEdgeScale.value = settings.edgeScale;
+		uniforms.uPattern.value = settings.pattern;
 		uniforms.uColor.value.set(settings.color);
 		const hsl = {};
 		uniforms.uColor.value.getHSL(hsl);

@@ -1,3 +1,11 @@
+import {friendlyWarningInk} from './threats.mjs?v=skill-finish-1';
+
+export function relicWallFootprint(view,start,end,radius,duration,active){
+  const dx=end.x-start.x,dz=end.z-start.z;
+  view.warning?.('line',(start.x+end.x)/2,(start.z+end.z)/2,Math.hypot(dx,dz)+radius*2,
+    duration,-Math.atan2(dz,dx),radius,friendlyWarningInk,active,undefined,friendlyWarningInk);
+}
+
 const libraryShapes={
   mirror:'prism-parry',relay:'arc-ray',wire:'pulse-beam',stone:'magma-fissure',
   ice:'ice-shatter',crown:'astral-convergence',trap:'quicksand-seal',prism:'prism-guard',

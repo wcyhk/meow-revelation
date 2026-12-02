@@ -42,7 +42,7 @@ function closest(game,center,range,except) {
 }
 
 function burst(game,at,radius,tint,effect,damage,force=.62,after) {
-  game.view.threatImpact({...at,kind:'circle',radius,tint,effect,pattern:effect==='ice'?'icicles':'burst'});
+  game.view.libraryCast?.(effect==='ice'?'ice-shatter':'fire-explosion','area',at,radius,tint,effect,{duration:.52,primary:false});
   area(game,at,radius,foe=>{if(game.hit(foe,damage,at,force,tint,'light',undefined,'blessing')) after?.(foe);});
 }
 
@@ -63,7 +63,7 @@ export function giftFinisher(game,strike,unit,kind) {
     const fire=get(game,'ashbrand'),wind=get(game,'reflex');
     if(wind)h.rollCool=Math.max(0,h.rollCool-(.24+.035*Math.min(5,wind-1)));
     if(fire){
-      game.view.sealFx(p.x,p.z,0xff8b59,1.05,.35);
+      game.view.libraryCast?.('burning-ground','area',p,1.05,0xff8b59,'fire',{duration:.26,primary:false});
       game.schedule(.26,()=>burst(game,p,1.64,0xff8b59,'fire',h.damage*.52*curve(fire)));
     }
   }
@@ -71,7 +71,7 @@ export function giftFinisher(game,strike,unit,kind) {
   if(kind!=='break'||!thunder||strike.giftBreak)return;
   strike.giftBreak=true;
   game.schedule(.14,()=>{
-    game.view.bolt(point(p,4.8),point(p,.43),0xafdbff,1.67);
+    game.view.libraryCast?.('thunder-strike','area',p,1.12,0xafdbff,'lightning',{duration:.46,primary:false});
     if(valid(game,unit)&&distance(unit,p)<2.8)game.hit(unit,h.damage*.74*curve(thunder),p,.67,0xafdbff,'light',undefined,'blessing');
     if(hasSeal(h,'shatter'))burst(game,p,2.12,0xc4f8ff,'ice',h.damage*.34,.40,foe=>freeze(foe,.72));
   });
@@ -88,11 +88,12 @@ export function giftCast(game,link) {
   game.schedule(.19,()=>{
     const unit=valid(game,mark.unit)&&distance(mark.unit,p)<2.2?mark.unit:closest(game,p,1.9);
     const origin=unit?{x:unit.x,z:unit.z}:p;
-    game.view.bolt(point(origin,5.5),point(origin,.51),0xb0e5ff,1.75);
+    game.view.libraryCast?.('thunder-strike','area',origin,1.12,0xb0e5ff,'lightning',{duration:.46,primary:false});
     if(unit)game.hit(unit,h.spellDamage*.38*curve(spark),p,.42,0xb0e5ff,'light',undefined,'blessing');
     const next=closest(game,origin,3.45,unit);
     if(!next)return;
-    game.view.bolt(point(origin,.71),point(next,.56),0x9bd8ff,1.40);
+    game.view.libraryCast?.('arc-ray','line',point(origin,.71),.52,0x9bd8ff,'lightning',
+      {target:point(next,.56),duration:.36,primary:false});
     game.hit(next,h.spellDamage*.35*curve(spark),origin,.42,0xb0e5ff,'light',undefined,'blessing');
     if(hasSeal(h,'fireline'))burst(game,{x:next.x,z:next.z},1.72,0xffa05e,'fire',h.spellDamage*.49);
   });
@@ -103,8 +104,8 @@ export function giftRoll(game,from) {
   const gap=distance(from,h);
   if(!n||gap<1.80)return;
   const dx=(h.x-from.x)/gap,dz=(h.z-from.z)/gap;
-  game.view.motion.rush(from,h,0xc9e6b6);
-  game.view.wave(from.x,from.z,dx,dz,gap,0xc9e6b6,true);
+  game.view.libraryCast?.('starblade-cataclysm','line',point(from,.45),.77,0xc9e6b6,'wind',
+    {target:point(h,.45),duration:.38,primary:false});
   for(const unit of game.enemies){
     if(!valid(game,unit))continue;
     const x=unit.x-from.x,z=unit.z-from.z,p=x*dx+z*dz;
@@ -128,7 +129,7 @@ export function giftHurt(game,guarded,barrier) {
     h.sutureUsed=true;
     h.hp=Math.min(h.maxHp,h.hp+h.maxHp*(.12+Math.min(5,n-1)*.013));
     h.ward=Math.max(h.ward,1.15);
-    game.view.sealFx(h.x,h.z,0xffcca9,1.55,.51);
+    game.view.libraryCast?.('revival-bloom','area',h,1.55,0xffcca9,'light',{follow:h,duration:.51,primary:false});
   }
   if(heal&&(guarded||barrier)&&game.t>=(h.votiveAt??0)){
     h.votiveAt=game.t+3.1;

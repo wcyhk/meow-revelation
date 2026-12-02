@@ -8,6 +8,7 @@ const travel=new T.Vector3();
 const projectileTip=new T.Vector3();
 const flameUltimate='lightning-fire-tornado';
 const accents={
+  'magic-barrier':{seek:.78,speed:1.03},
   'hyperdimensional-meteor-arrow':{seek:1.25,duration:3.1,speed:2},
   'doomsday-meteor':{seek:4.6,duration:3.1,speed:2},
   'dark-pillar-burst':{seek:.78,duration:2.2,speed:2},

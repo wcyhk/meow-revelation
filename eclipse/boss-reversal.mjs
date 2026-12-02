@@ -168,7 +168,6 @@ export class BossReversal {
       ()=>unit.hp>0&&unit.attack===attack&&this.windup?.attack===attack);
     if(site.kind==='bell')game.view.warning('circle',site.x,site.z,1.75,time+contact/25,0,0,brass,
       ()=>unit.hp>0&&!site.fallen&&(this.windup?.attack===attack||this.dash?.attack===attack));
-    game.view.chargeBoss(unit);
     game.warnEnemyAttack(unit);
     return true;
   }
@@ -187,7 +186,6 @@ export class BossReversal {
     }
     const {game}=this;
     const {site}=attack;
-    game.view.bolt({...start,y:1.42},{...site,y:.95},site.ink,1.85);
     if(targetLine(game.hero,start,dx,dz,reach,.73))game.hurt(unit.spec.hurt*.75,start.x,start.z,unit,'lance',
       {...rehearsalLane(start,dx,dz,reach,.73,site.ink,unit.spec.effect),notice:attack.windup});
     if(game.state==='play')this.impact(unit,site);

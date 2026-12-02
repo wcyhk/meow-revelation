@@ -55,8 +55,8 @@ export class TsathogguaMouth {
     slot.art.root.scale.setScalar(scale);
     slot.art.root.visible=true;
     poseMaw(slot.art,0,0,-victim.z/scale);
-    this.view.libraryCast('darkchain-detonation','area',slot.art.root.position,1.74*scale,0xb82a4d,'blood',
-      {primary:false,duration:.85});
+    this.view.libraryCast('black-hole','area',slot.art.root.position,1.74*scale,0xb82a4d,'blood',
+      {primary:false,duration:.92,seek:1.12,active:()=>slot.victim===victim});
     game.audio.play('maw-open');
   }
 

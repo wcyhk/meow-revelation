@@ -24,7 +24,7 @@ const record=name=>(...args)=>events.push([name,...args]);
 const hero={x:0,z:0,dx:1,dz:0,rolling:0,maxHp:180,damage:42,invulnerable:0};
 const game={t:0,state:'play',hero,ui:{},enemies:[],view:{
   scene:new T.Scene(),feedback:{subdued:false},spark:record('spark'),elementBurst:record('element'),
-  bolt:record('bolt'),shock:record('shock'),
+  libraryCast:record('libraryCast'),
 },audio:{impact:record('impact'),play:record('audio')},battleTechniques:{notify:record('notice')},
   aim:()=>[1,0],bound(){},isBlocked:()=>false,hurt:record('hurt')};
 const tactics=new AdvancedCombat(game);
@@ -71,6 +71,7 @@ game.t=1;
 const previousCount=events.length;
 tactics.tick(.1);
 assert.ok(events.slice(previousCount).some(event=>event[0]==='hurt'&&event[5]==='platform-lightning'));
+assert.ok(events.slice(previousCount).some(([event,id,shape,center])=>event==='libraryCast'&&id==='thunder-strike'&&shape==='area'&&center===hero));
 hero.terrainLift=0;
 
 const boss={kind:'boss',hp:100,x:0,z:-2,spec:{hurt:28},phaseGuard:0};
@@ -104,6 +105,8 @@ assert.ok(tactics.link);
 game.t=14;
 tactics.tick(.01);
 assert.ok(events.some(event=>event[0]==='hurt'&&event[5]==='twin-link'));
+assert.ok(events.some(event=>event[0]==='libraryCast'&&event[1]==='sustained-arc'&&event[2]==='line'&&
+  event[3].x===boss.x&&event[3].z===boss.z&&event[7].target.x===twin.x&&event[7].target.z===twin.z));
 
 game.t=15;
 const oracle={kind:'oracle',x:3,z:0,spec:{hurt:21}};
@@ -124,6 +127,7 @@ assert.ok(tactics.armSigil(oracle,hero,'marked'));
 game.t+=2.3;
 tactics.tick(.01);
 assert.ok(events.some(event=>event[0]==='hurt'&&event[5]==='sigil'));
+assert.ok(events.some(event=>event[0]==='libraryCast'&&event[1]==='energy-burst'&&event[2]==='area'));
 tactics.paint();
 tactics.clear();
 assert.deepEqual([hero.terrainLift,tactics.root.visible,tactics.adapted.size],[0,false,0]);

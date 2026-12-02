@@ -97,7 +97,6 @@ import {RelicHunt,relicHunterSpec} from './relic-hunt.mjs?v=journey-expansion-1'
 import {relicCounter,updateRelicCompanions} from './relic-cast.mjs?v=skill-choreography-1';
 import {blessingComparison,blessingIcon,blessingLedger,paintBlessingHud,weaponCatalogue,weaponPicker} from './relic-interface.mjs?v=boss-borrow-1';
 import {activeAwakening,awakeningMoveFootprint,castAwakeningMove,clearAwakenings,hunterFormReady,startBossForm,syncAwakening,updateAwakenings,updateTurnedEnemy} from './relic-awakenings.mjs?v=forged-arsenal-1';
-import {wardenStrikeLook} from './warden-ground.mjs';
 import {downingBlow,downingBlowText} from './downing-recap.mjs';
 import {dodgeCopy,rehearsalEscape} from './dodge-rehearsal.mjs';
 import {moonSlashDuration,moonSlashPattern,queueMoonSlash} from './warden-moon-slash.mjs';
@@ -1897,7 +1896,7 @@ export class Game {
         h.rushLink=null;
       }
       if (h.rolling<=0 && h.ember) {
-        this.view.shock(h.x,h.z,0xff783c,2.05,.64);
+        this.view.libraryCast('fire-explosion','area',h,2.10,0xff783c,'fire',{duration:.68,primary:false});
         for (const foe of this.enemies) if (distance(h,foe)<2.1) this.hit(foe,h.ember,h,.6,undefined,undefined,undefined,'blessing');
       }
     } else {
@@ -2245,7 +2244,8 @@ export class Game {
       h.linkFusion=fusion;
       if (h.resonance.ward) {
         h.linkGuard={left:2.8,scale:1-linkResonances.ward.guard[h.resonance.ward],fusion:fusion?.id==='counter'?fusion:null};
-        this.view.sealFx(h.x,h.z,0xa9eee0,1.10,.46);
+        this.view.libraryCast('ice-shield-study','area',h,1.34,0xa9eee0,'ice',
+          {duration:.75,follow:h,primary:false});
       }
       giftCast(this,link);
     } else {
@@ -2575,7 +2575,6 @@ export class Game {
     const finisher=unit.bossPhase===2?unit.spec.lastFinishing??unit.spec.finishing:unit.spec.finishing;
     this.beginEnemyAttack(unit,finisher??unit.spec.attacks[0]);
     this.view.bossCue(unit,'phase');
-    this.view.spark(unit.x,2.6,unit.z,unit.spec.tint,34,1.43,unit.spec.effect);
     const terrain=primary?this.bossArena?.plan:null;
     this.announce(...phaseBanner(unit.spec,unit.bossPhase,terrain,primary&&this.bossArena?.aftershock),2.0);
     this.audio.boss(unit.spec.effect,true);
@@ -2740,7 +2739,6 @@ export class Game {
     const reflected=mirrorEncounter(this,unit,pattern,index,h);
     if(reflected)telegraph(this,pattern,reflected.origin,reflected.target,
       {delay:time+.36,damage:spec.hurt*.67,radius:spec.radius*.74,owner:unit,phase});
-    if(boss)this.view.chargeBoss(unit);
     unit.hunt?.signature(unit.attack,forced);
     if(unit.omen?.id==='echo'&&this.hazards.length<13)telegraph(this,'marked',unit,h,{delay:time+.46,damage:spec.hurt*.58,radius:1.27,owner:unit});
     if (boss && phase>=1 && index%3===2&&pattern!==wardenSummonPattern) {
@@ -2798,15 +2796,15 @@ export class Game {
     }
     if (attack.landing) {
       const {x,z}=attack.landing;
-      this.view.bolt({x:unit.x,y:.72,z:unit.z},{x,y:.61,z},unit.spec.tint,1.65);
+      this.view.libraryCast('smoke-puff','area',unit,1.3,unit.spec.tint,'void',
+        {boss,duration:.48,primary:false});
       unit.x=x;
       unit.z=z;
-      this.view.spark(x,.58,z,unit.spec.tint,18,.86,'void');
+      this.view.libraryCast('spatial-smear','area',{x,z},1.5,unit.spec.tint,'void',
+        {boss,duration:.65,angle:Math.atan2(attack.dz,attack.dx),primary:false});
     }
-    const look=unit.spec.finalWarden?wardenStrikeLook(unit.bossPhase):null;
-    this.view.elementBurst(unit.x,unit.spec.height*.38,unit.z,look?.tint??unit.spec.tint,look?.spark??unit.spec.effect,boss?12:6,
-      boss?1.14:.83,Math.atan2(attack.dz,attack.dx));
-    if(look)this.audio.wardenStrike(unit.bossPhase,'release');
+    if(boss)this.view.bossSkillRelease(unit,Math.atan2(attack.dz,attack.dx));
+    if(unit.spec.finalWarden)this.audio.wardenStrike(unit.bossPhase,'release');
     else this.audio.release(attack.pattern,boss,unit.spec.bestiary?.id);
     if(attack.pattern===wardenSummonPattern)resolveWardenSummon(this,unit,attack);
     if (boss) {
@@ -4399,8 +4397,7 @@ export class Game {
         this.damageFlash=this.hitstop=0;
         this.state='play';
         this.audio.active=true;
-        this.view.shock(hero.x,hero.z,0x9cffda,2.3,.83);
-        this.view.elementBurst(hero.x,.36,hero.z,0x9bffd2,'light',19,1.16);
+        this.view.libraryCast('revival-bloom','area',hero,2.3,0x9bffd2,'light',{duration:1.2});
         this.audio.play('branch-revive');
         this.announce('守燈貓','燈火重燃','已回復一半生命 · 本局廣告復活已用',2.1);
         this.view.canvas.focus({preventScroll:true});

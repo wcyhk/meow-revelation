@@ -438,7 +438,8 @@ export class AdvancedCombat {
       }else if(game.t>=expires){
         this.link=null;
         this.linkCooldown=game.t+7.8;
-        game.view.bolt({x:a.x,y:.35,z:a.z},{x:b.x,y:.35,z:b.z},beamInk,1.05);
+        game.view.libraryCast('sustained-arc','line',{x:a.x,y:.35,z:a.z},.56,beamInk,'lightning',
+          {target:{x:b.x,y:.35,z:b.z},duration:.62,boss:true});
         if(crossesLink(game.hero,a,b))game.hurt((a.spec.hurt+b.spec.hurt)*.51,game.hero.x,game.hero.z,a,'twin-link');
       }
       return;
@@ -470,7 +471,7 @@ export class AdvancedCombat {
     if(this.thunder&&game.t>=this.thunder){
       this.thunder=0;
       if(h.terrainLift>.45){
-        game.view.elementBurst(h.x,.80,h.z,0xffe7a4,'lightning',game.view.mobile?8:14,1.08);
+        game.view.libraryCast('thunder-strike','area',h,1.12,0xffe7a4,'lightning',{duration:.72,boss:true});
         game.hurt(h.maxHp*.12,h.x,h.z,null,'platform-lightning');
       }
       this.raised=h.terrainLift>.45?-1.2:0;
@@ -484,14 +485,14 @@ export class AdvancedCombat {
         game.view.spark(h.x,.55,h.z,0xffc671,game.view.mobile?7:12,.68,'light');
       }else if(game.t>=current.expires){
         this.spore=null;
-        game.view.elementBurst(h.x,.16,h.z,poisonInk,'poison',game.view.mobile?10:16,.85);
+        game.view.libraryCast('venom-pool','area',h,1.6,poisonInk,'poison',{duration:.78,boss:true});
         game.hurt(h.maxHp*.13,h.x,h.z,null,'spore-bloom');
       }
     }
     if(this.target&&game.t>=this.target.expires){
       const sigil=this.target;
       this.target=null;
-      game.view.shock(sigil.x,sigil.z,sigilInk,2.9,.61);
+      game.view.libraryCast('energy-burst','area',sigil,2.9,sigilInk,'void',{duration:.86,boss:true});
       if(distance(h,sigil)<2.9)game.hurt(sigil.damage,sigil.x,sigil.z,sigil.owner,'sigil');
     }
   }

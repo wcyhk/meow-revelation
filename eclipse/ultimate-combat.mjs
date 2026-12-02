@@ -9,6 +9,10 @@ const ultimateAssets={
   frostlute:'frost-lance-rain',chakra:'astral-convergence',reaper:'binding-curse',bell:'shockwave',
   fangs:'darkchain-detonation',cannon:'billowing-airburst',
 };
+const ultimateLanes={
+  dragon:'arc-ray',phoenix:'radiant-beam',qilin:'charged-beam',
+  windhalberd:'starblade-cataclysm',fangs:'sustained-arc',cannon:'pulse-beam',
+};
 
 function bearing(a,b,fallback=[0,-1]) {
   const length=distance(a,b);
@@ -89,7 +93,7 @@ export function launchUltimate(game,link,wind,rite) {
     }
   };
   const beam=(from,to,width,fn,start=-.22,draw=true)=>{
-    if(draw)spell(null,'line',lift(from,.62),width,{target:lift(to,.62),duration:.61});
+    if(draw)spell(ultimateLanes[rite.weapon],'line',lift(from,.62),width,{target:lift(to,.62),duration:.61});
     const reach=distance(from,to);
     const [nx,nz]=bearing(from,to);
     for (const unit of game.enemies) {
@@ -99,15 +103,7 @@ export function launchUltimate(game,link,wind,rite) {
       if (on>=start-margin&&on<=reach+margin&&Math.abs(z*nx-x*nz)<width+margin) fn(unit);
     }
   };
-  const sound=(index=0)=>{
-    if(index===0){
-      const element=rite.weapon==='flameblade'||rite.weapon==='phoenix'?'fire':
-        rite.weapon==='turtle'||rite.weapon==='frostlute'?'ice':
-        ['dragon','stormbow','chakra'].includes(rite.weapon)?'lightning':'light';
-      view.feedback.surge(element,h,1);
-    }
-    game.audio.ultimate(rite.skin,index);
-  };
+  const sound=(index=0)=>game.audio.ultimate(rite.skin,index);
   const focus=()=>valid(game,mark.unit)&&distance(mark,mark.unit)<4?position(mark.unit):position(mark);
 
   switch (rite.weapon) {

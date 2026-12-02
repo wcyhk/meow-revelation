@@ -5,12 +5,10 @@ const bevel=new T.DodecahedronGeometry(1);
 const barrel=new T.CylinderGeometry(1,1,1,8).rotateX(Math.PI/2);
 const cone=new T.ConeGeometry(1,1,8).rotateX(Math.PI/2);
 const collar=new T.TorusGeometry(1,.16,4,10);
-const trailShape=new T.CylinderGeometry(1,1,1,5);
 const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:.4});
 const light=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
-const yAxis=new T.Vector3(0,1,0);
 const shadowShape=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
-const round=new T.Vector3(),direction=new T.Vector3();
+const round=new T.Vector3();
 
 function baked(parts,material) {
   const vertex=[],normal=[],color=[];
@@ -116,33 +114,11 @@ export function createRobot(view,config) {
   const muzzle=new T.Object3D();
   muzzle.position.set(0,0,length);
   gun.add(muzzle);
-  const flash=new T.Mesh(cone,new T.MeshBasicMaterial({color:tint,transparent:true,opacity:0,depthWrite:false,
-    blending:T.AdditiveBlending,toneMapped:false}));
-  flash.position.z=length+.19;
-  flash.scale.set(.15,.15,.48);
-  flash.visible=false;
-  gun.add(flash);
   const shadow=new T.Mesh(shadowShape,new T.MeshBasicMaterial({map:view.shadow,transparent:true,opacity:.7,depthWrite:false}));
   shadow.scale.set(1.38,1,1.23);
   shadow.position.y=.032;
   root.add(shadow);
-  return {root,frame,turret,gun,spinner,muzzle,flash};
-}
-
-export function createTracer() {
-  const tracer=new T.Mesh(trailShape,new T.MeshBasicMaterial({
-    color:0xffffff,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
-  }));
-  tracer.visible=false;
-  return tracer;
-}
-
-export function aimTracer(tracer,from,to,width) {
-  direction.subVectors(to,from);
-  const length=Math.max(.01,direction.length());
-  tracer.position.copy(from).addScaledVector(direction,.5);
-  tracer.quaternion.setFromUnitVectors(yAxis,direction.divideScalar(length));
-  tracer.scale.set(width,length,width);
+  return {root,frame,turret,gun,spinner,muzzle};
 }
 
 export function createRocket(tint) {
@@ -154,7 +130,7 @@ export function createRocket(tint) {
     [box,0xab7351,0,0,-.156,.278,.042,.156],[box,0xab7351,0,0,-.156,.042,.278,.156],
   ],metal));
   root.add(baked([
-    [barrel,tint,0,0,-.209,.056,.056,.05],[cone,0xff9362,0,0,-.34,.058,.058,.25],
+    [barrel,tint,0,0,-.209,.056,.056,.05],
     [collar,0xffd6a3,0,0,-.25,.039,.039,.058],
   ],light));
   root.visible=false;
@@ -169,9 +145,7 @@ export function poseRobot(bot,time,dt) {
   art.frame.rotation.x=-Math.min(.26,bot.recoil*.34);
   art.turret.rotation.y=bot.yaw;
   art.gun.position.z=.18-bot.recoil*.24;
-  art.flash.visible=bot.flash>0;
-  art.flash.material.opacity=Math.min(.91,bot.flash*15);
-  art.spinner.rotation.z+=dt*(bot.shots>0?29:bot.flash>0?18:2);
+  art.spinner.rotation.z+=dt*(bot.shots>0?29:bot.recoil>.11?18:2);
 }
 
 export function muzzlePosition(bot,out) {

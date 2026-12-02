@@ -1,12 +1,20 @@
 import {branches,loadoutSkills,mawSkill} from './progression.mjs?v=story-repair-1';
 import {RobotSquad} from './robot-squad.mjs?v=skill-depth-1';
-import {EnemyMarkers,Medics,SupportSweep} from './tech-support.mjs?v=skill-depth-1';
+import {EnemyMarkers,Medics} from './tech-support.mjs?v=skill-depth-1';
 import {CthunHand} from './cthun-hand.mjs?v=skill-depth-1';
 import {BlackGoatEye} from './black-goat-eye.mjs?v=skill-depth-1';
 import {TsathogguaMouth} from './tsathoggua.mjs?v=skill-depth-1';
 
 const radarRange=13;
 const range=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const branchEffects={
+  'robot-squad':['fireball','fire-explosion','pulse-beam','continuous-beam'],
+  radar:['shockwave'],
+  medic:['revival-bloom'],
+  'cthun-hand':['azure-sweep','soul-siphon','dark-pillar-burst'],
+  'black-goat-eye':['energy-burst'],
+  [mawSkill.id]:['black-hole'],
+};
 
 export class BranchCombat {
   constructor(view) {
@@ -14,7 +22,6 @@ export class BranchCombat {
     this.skills=new Set();
     this.branch=null;
     this.radar=new EnemyMarkers('enemy-radar');
-    this.radarSweep=null;
     this.squad=null;
     this.tendrils=null;
     this.eye=null;
@@ -28,8 +35,8 @@ export class BranchCombat {
     this.branch=branches.find(entry=>entry.id===profile.branch)??null;
     const skills=allSkills?branches.flatMap(branch=>branch.skills):loadoutSkills(profile);
     this.skills=new Set(skills.map(skill=>skill.id));
+    for(const id of this.skills)for(const effect of branchEffects[id]??[])this.view.combatSpellFx?.load(effect);
     if(this.skills.has('robot-squad')) this.squad??=new RobotSquad(this.view);
-    if(this.skills.has('radar')) this.radarSweep??=new SupportSweep(this.view,0xff5576,radarRange,true);
     if(this.skills.has('cthun-hand')) this.tendrils??=new CthunHand(this.view);
     if(this.skills.has('black-goat-eye')) this.eye??=new BlackGoatEye(this.view);
     if(this.skills.has(mawSkill.id)) this.activeMaw=this.maw??=new TsathogguaMouth(this.view);
@@ -39,7 +46,6 @@ export class BranchCombat {
 
   enter(game) {
     this.radar.hide();
-    this.radarSweep?.hide();
     this.radarBeat=null;
     if(this.skills.has('black-goat-eye')) this.eye.update(game);
     this.medics?.hide();
@@ -53,7 +59,6 @@ export class BranchCombat {
     this.eye?.reset();
     this.medics?.hide();
     this.radar.hide();
-    this.radarSweep?.hide();
     this.maw?.reset();
     this.activeMaw=null;
     this.reviveReady=false;
@@ -63,7 +68,6 @@ export class BranchCombat {
 
   render(game) {
     if(this.skills.has('radar')&&game.state==='play') {
-      this.radarSweep.update(game.hero,game.t);
       this.radar.render(this.view,game.enemies,foe=>foe.age>=.23&&range(foe,game.hero)<=radarRange,()=>.045);
       const beat=Math.floor(game.t*.68);
       if(beat!==this.radarBeat){
@@ -72,10 +76,7 @@ export class BranchCombat {
           {follow:game.hero,duration:.84,primary:false});
       }
     }
-    else{
-      this.radar.hide();
-      this.radarSweep?.hide();
-    }
+    else this.radar.hide();
     if(this.skills.has('black-goat-eye')) this.eye.render(game);
   }
 

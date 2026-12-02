@@ -203,7 +203,6 @@ export class BossArena {
       this.game.hazards.push({kind:'circle',x,z,radius,delay,owner:this.boss,damage:this.boss.spec.hurt*.85,
         tint:this.terrain.ink,effect:this.boss.spec.effect,pattern:'burst',arena:this,arenaPhase:this.phase});
       view.warning('circle',x,z,radius,delay,0,0,this.terrain.ink);
-      view.fallingShard(x,z,radius,delay,this.terrain.ink);
       this.game.warnEnemyAttack(this.boss);
       this.game.announce(this.boss.spec.name,this.plan.cast,'紅圈鎖定 · 翻滾閃開',1.12);
     }

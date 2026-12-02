@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {arms} from '../eclipse/armory.mjs';
-import {bossEffect,bossEffectsFor} from '../eclipse/boss-vfx.mjs';
+import {bossCueProfile,bossEffect,bossEffectsFor,bossEffectShapes} from '../eclipse/boss-vfx.mjs';
 import {enemySpec,patterns,stages} from '../eclipse/expedition.mjs';
 import {chapterStage} from '../eclipse/journey-checkpoints.mjs';
 import {twinSpec} from '../eclipse/lantern-route.mjs';
@@ -11,6 +11,8 @@ import {effects} from '../eclipse/vendor/00gamedevs/catalogue.mjs';
 import {moonPincerPreview} from '../eclipse/warden-moon-assist.mjs';
 import {moonSlashPattern} from '../eclipse/warden-moon-slash.mjs';
 import {wardenReinforcementSpecs,wardenSummonPattern} from '../eclipse/warden-reinforcements.mjs';
+import {telegraph} from '../eclipse/threats.mjs';
+import {spellAsset} from '../eclipse/spell-library.mjs';
 
 const catalogue=new Map(effects.map(effect=>[effect.id,effect]));
 const placements=new Set(['aim','line','self','projectile']);
@@ -50,14 +52,42 @@ for(const spec of bosses){
   for(const pattern of moves){
     for(const phase of spec.finalWarden?[0,1,2]:[0]){
       const effect=verify(pattern,phase,spec);
-      assert(preload.has(effect.id),spec.name+' must preload '+effect.id);
+      const shapes=bossEffectShapes(pattern,effect);
+      for(const shape of shapes){
+        const {id}=bossEffect(pattern,phase,spec,shape);
+        assert.equal(id,spellAsset(id,shape,spec.effect),spec.name+' must cast the same asset that it preloads');
+        assert(preload.has(id),spec.name+' must preload '+id);
+      }
     }
+  }
+  for(const event of ['entrance','phase','defeat']){
+    const cue=bossCueProfile(spec,event,spec.finalWarden?2:0);
+    assert.equal(cue.id,spellAsset(cue.id,'area',cue.effect));
+    if(event!=='phase'||spec.phases.length)assert(preload.has(cue.id),spec.name+' must preload '+cue.id);
   }
 }
 for(const pattern of [moonSlashPattern,moonPincerPreview,wardenSummonPattern]){
-  assert(bossEffectsFor(warden).includes(verify(pattern,2,warden).id));
+  const profile=verify(pattern,2,warden);
+  for(const shape of bossEffectShapes(pattern,profile))
+    assert(bossEffectsFor(warden).includes(bossEffect(pattern,2,warden,shape).id));
 }
 for(const pattern of ['cleave','eclipse']){
   assert.equal(new Set([0,1,2].map(phase=>verify(pattern,phase,warden).id)).size,3);
+}
+assert.equal(bossEffect('moonSlash',2,warden,'line').id,'starblade-cataclysm');
+assert.equal(bossEffect('wardenSummon',2,warden,'area').id,'astral-gate');
+assert.equal(bossEffect('cross',0,{effect:'ice'},'line').id,'continuous-beam');
+assert.equal(bossEffect('spiral',0,reinforcement[2],'projectile').id,'spiral-gale');
+for(const pattern of Object.keys(patterns)){
+  const spec={name:'coverage',effect:'fire',tint:0xffaa66,chapterTrial:true};
+  const owner={kind:'boss',x:0,z:0,spec,summons:0,hp:4};
+  const game={stage:{ bearing:.3, room:6, zone:{color:spec.tint,effect:spec.effect} },hazards:[],
+    view:{warning(){}},bound(){},isBlocked:()=>false};
+  telegraph(game,pattern,owner,{x:3,z:4},{owner,delay:1,damage:1,radius:2,phase:1});
+  const shapes=bossEffectShapes(pattern,bossEffect(pattern,1,spec));
+  for(const hazard of game.hazards){
+    const shape=hazard.kind==='line'||hazard.kind==='cone'?'line':hazard.kind==='release'?'projectile':'area';
+    assert(shapes.includes(shape),pattern+' must preload this actual '+hazard.kind+' hazard');
+  }
 }
 console.log(`${regular.length} regular patterns, ${bosses.length} boss variants, ${hunters.length} hunters and all Warden phases covered.`);

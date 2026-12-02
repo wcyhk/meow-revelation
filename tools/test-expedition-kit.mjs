@@ -31,8 +31,8 @@ function fixture(arm,targets){
     hero:{x:0,z:0,hp:104,naturalMaxHp:110,maxHp:110,dx:1,dz:0,spellDamage:40,spellCool:5,rolling:0},
     stage:{floor:1},state:'play',t:10,redraws:0,enemies:targets,
     view:{
-      mobile:true,threatImpact:shape=>shots.push(shape),
-      sealFx:(...args)=>marks.push(args),spark:()=>{},shock:()=>{},thrust:()=>{},
+      mobile:true,libraryCast:(asset,shape,point,radius,tint,element,options)=>shots.push({asset,shape,point,radius,options}),
+      warning:(...args)=>marks.push(args),spark:()=>{},
     },
     audio:{impact:()=>{},play:()=>{}},announce:()=>{},bound:()=>{},
     moveUnit:(unit,x,z)=>{unit.x+=x;unit.z+=z;},
@@ -53,7 +53,9 @@ wall.invoke(room.game,aim,true);
 assert.equal(room.pending.length,4);
 room.pending.forEach(resolve=>resolve());
 assert.equal(room.shots.length,4);
-assert.ok(room.shots.every((wave,i)=>i===0||wave.x>room.shots[i-1].x));
+assert.ok(room.shots.every(({asset,shape,point,radius,options},i)=>
+  asset==='radiant-beam'&&shape==='line'&&(i===0||point.x>room.shots[i-1].point.x)&&
+  radius===.79&&point.x===options.target.x&&point.z===-2.42&&options.target.z===2.42));
 assert.deepEqual(room.damage.map(impact=>[impact.unit,impact.source]),[[target,'link']]);
 
 const trap=kit({mod:'mark'});
@@ -65,6 +67,7 @@ assert.equal(trap.canDetonate(10.1),true);
 assert.equal(room2.marks[0][4],4);
 assert.equal(trap.detonate(room2.game),true);
 assert.equal(trap.detonate(room2.game),false);
+assert.deepEqual(room2.shots.map(({asset})=>asset),['fire-explosion']);
 assert.equal(room2.damage.length,1);
 assert.equal(room2.game.hero.spellCool,5);
 trap.invoke(room2.game,aim,false);
@@ -112,6 +115,7 @@ assert.equal(room6.game.redraws,0);
 const shield=kit({tool:'shield'});
 const shieldRoom=fixture(shield,[]);
 assert.ok(shield.useTool(shieldRoom.game));
+assert.equal(shieldRoom.shots[0].asset,'prism-guard');
 assert.equal(shield.tool,null);
 assert.equal(shield.useTool(shieldRoom.game),false);
 assert.ok(shield.blocksShot(shieldRoom.game,1,0,{kind:'projectile',dx:-1,dz:0}));
@@ -128,6 +132,7 @@ assert.equal(hook.useTool(hookRoom.game),false);
 assert.equal(hook.tool,'hook');
 hookRoom.game.enemies.push(guard);
 assert.equal(hook.useTool(hookRoom.game),true);
+assert.equal(hookRoom.shots[0].asset,'soul-siphon');
 assert.ok(guard.x<2.0&&guard.guardOpen>0);
 assert.equal(boss.x,2.0);
 assert.equal(hook.tool,null);

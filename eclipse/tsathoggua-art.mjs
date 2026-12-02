@@ -1,6 +1,7 @@
 import * as T from '../three.min.mjs';
 
-const disc=new T.PlaneGeometry(2.6,2.6).rotateX(-Math.PI/2);
+const disc=new T.CircleGeometry(.90,24).rotateX(-Math.PI/2);
+const throat=new T.MeshBasicMaterial({color:0x180811});
 const bone=new T.ConeGeometry(1,1,6);
 const joint=new T.SphereGeometry(1,7,5);
 const tendon=new T.CylinderGeometry(.72,1,1,6);
@@ -34,45 +35,12 @@ function segment(mesh,index,from,to,width) {
   mesh.setMatrixAt(index,dummy.matrix);
 }
 
-const vertex=`
-  varying vec2 p;
-  void main(){p=(uv-.5)*2.6;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
-`;
-const fragment=`
-  uniform float opening,clock;
-  varying vec2 p;
-  void main(){
-    vec2 uv=p/vec2(1.,.79);
-    float r=length(uv);
-    if(opening<=0.||r>=1.32)discard;
-    float a=atan(uv.y,uv.x);
-    float jag=sin(a*11.+clock*9.)*.032+sin(a*23.)*.021;
-    float lip=.87*opening+jag;
-    float edge=r-lip;
-    float folds=sin(a*17.+r*28.+sin(a*5.)*2.+clock*6.)*.5+.5;
-    float wet=exp(-abs(edge)*37.)*(.36+.64*folds);
-    float crack=(1.-smoothstep(.014,.055,abs(sin(a*8.+sin(r*28.)*.28))))*
-      smoothstep(lip*.69,lip+.06,r)*(1.-smoothstep(.94,1.26,r))*opening;
-    float inside=1.-smoothstep(-.018,.022,edge);
-    float groove=(edge+.045)*10.;
-    float gum=exp(-groove*groove)*(.48+.52*folds);
-    vec3 ink=mix(vec3(.022,.004,.027),vec3(.49,.037,.11),max(gum,crack*.7));
-    ink+=vec3(.67,.18,.23)*wet;
-    ink+=vec3(.22,.033,.105)*crack*(.44+folds*.56);
-    float alpha=max(inside*.99,max(gum*.84,crack*.82))*smoothstep(.0,.17,opening);
-    gl_FragColor=vec4(ink,alpha);
-    #include <colorspace_fragment>
-  }
-`;
-
 export function createMaw(view) {
   const root=new T.Group();
   root.name='撒托古亞之口';
   root.visible=false;
-  const hole=new T.Mesh(disc,new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,
-    transparent:true,depthWrite:false,uniforms:{opening:{value:0},clock:{value:0}}}));
-  hole.position.y=.076;
-  hole.renderOrder=27;
+  const hole=new T.Mesh(disc,throat);
+  hole.position.y=.061;
   root.add(hole);
   const teeth=batch(root,bone,ivory,18);
   const arms=batch(root,tendon,flesh,4);
@@ -88,8 +56,8 @@ export function poseMaw(art,age,corpseX,corpseZ) {
   const {hole,teeth,arms,palms,nails,lips,cords}=art;
   const open=ease(age/.22)*(1-ease((age-.78)/.24));
   const grab=ease((age-.12)/.26)*(1-ease((age-.76)/.21));
-  hole.material.uniforms.opening.value=open;
-  hole.material.uniforms.clock.value=age;
+  hole.visible=open>.02;
+  hole.scale.set(open,1,open*.81);
   for(let i=0;i<lips.count;i++){
     const angle=i*Math.PI*2/lips.count,x=Math.cos(angle),z=Math.sin(angle);
     const lobe=(.86+.08*Math.sin(i*3.4+age*10))*open;

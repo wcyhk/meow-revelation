@@ -119,6 +119,36 @@ tether.stepTo(.95);
 assert.equal(links.length,5,'five live contact pulses draw five wires');
 assert.deepEqual(links.at(-1).to,{x:3.1,y:.92,z:.51});
 assert.equal(tether.hits.filter(hit=>hit.target===tether.boss).length,5);
+const bats=fixture('bat-cane');
+bats.game.view.relicArea=(weapon,where,radius,{asset})=>bats.game.view.libraryCast(asset,'area',where,radius,weapon.tone,weapon.element);
+bats.cast();bats.stepTo(.85);
+assert.equal(bats.visuals.filter(id=>id==='shadow-glaive').length,3,'each flock has a catalogue projectile');
+assert.equal(bats.visuals.filter(id=>id==='energy-vortex').length,1,'one catalogue impact finishes the flock');
+assert.ok(bats.hits.some(({target})=>target===bats.boss),'the flock keeps dealing damage');
+
+const tripwire=fixture('han-spear'),liveWires=[];
+tripwire.game.view.warning=(shape,_x,_z,_length,duration,_bearing,_width,_ink,active)=>liveWires.push({shape,duration,active});
+tripwire.game.view.relicArea=(weapon,where,radius,{asset})=>tripwire.game.view.libraryCast(asset,'area',where,radius,weapon.tone,weapon.element);
+tripwire.cast();
+assert.equal(liveWires.length,3,'all tripwires are visible independently of the mobile spell-effect cap');
+assert.ok(liveWires.every(wire=>wire.shape==='line'&&wire.duration===4&&wire.active()));
+tripwire.stepTo(.42);
+assert.equal(liveWires.filter(wire=>!wire.active()).length,1,'triggered wire deactivates after making contact');
+assert.equal(tripwire.visuals.filter(id=>id==='thorn-crown').length,1,'tripped wire draws one library impact');
+
+for(const wall of [{weapon:'xuanming',markers:1,parts:5,asset:'ice-shield-study'},
+  {weapon:'ice-talisman',markers:2,parts:8,asset:'magic-barrier'}]){
+  const run=fixture(wall.weapon),markers=[];
+  run.game.relicWalls=[];
+  run.game.view.warning=(shape,x,z,length,duration,bearing,width)=>markers.push({shape,x,z,length,duration,bearing,width});
+  run.game.view.relicArea=(weapon,where,radius,{asset})=>run.game.view.libraryCast(asset,'area',where,radius,weapon.tone,weapon.element);
+  run.cast();
+  assert.equal(run.game.relicWalls.length,wall.parts);
+  assert.equal(run.visuals.filter(id=>id===wall.asset).length,1,'one shield render no matter how many collision segments');
+  assert.equal(markers.length,wall.markers,'all shield lanes retain independent friendly outlines');
+  for(const m of markers)assert.ok(m.shape==='line'&&m.length>2*m.width&&m.duration>0);
+}
+
 assert.equal(new Set(arms.map(arm=>arm.skill)).size,73,'all registered relics have separately named skills');
 for(const {game} of [reflection,terrain,reel,...['oni-bow','turtle-bow','zhurong-axe','snake','western-rifle'].map(fixture)]){
   for(const key of ['skill','detail'])assert.equal(catalogue[game.weapon[key]].filter(Boolean).length,3,game.weapon.id+' translated '+key);

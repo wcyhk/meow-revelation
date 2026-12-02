@@ -1,4 +1,4 @@
-import {awakeningFx} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
+import {awakeningFx,relicWallFootprint} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
 import {strongestSummonTarget,summonEnemy,summonGap as distance} from './summon-combat.mjs';
 
 const PI=Math.PI;
@@ -30,14 +30,14 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
   const at=(p,a,d)=>({x:p.x+Math.cos(a)*d,z:p.z+Math.sin(a)*d});
   const inside=(p,a,d)=>{const q=at(p,a,d);game.bound(q);return q;};
   const ring=(p,count,r,start=bearing)=>Array.from({length:count},(_,i)=>inside(p,start+2*PI*i/count,r));
-  const circle=(p,size,power,force=.86)=>burst(p,size,power,0,false,force);
+  const circle=(p,size,power,force=.86,asset)=>burst(p,size,power,0,Boolean(asset),force,undefined,asset);
   const fx=(shape,p,options,color=tint)=>awakeningFx(view,shape,p,color,options,weapon.id);
   const trace=(shape,a,b,life,size=.65,y=.66)=>fx(shape,a,{y,size,life,angle:-angle(a,b)+PI/2,dx:b.x-a.x,dz:b.z-a.z});
   const ray=(a,b,size=.68,y=.46,life=.27)=>fx('thread',a,{y,size,life,angle:PI/2-angle(a,b),stretchZ:distance(a,b)/size});
   const foes=(p,r)=>game.enemies.filter(foe=>summonEnemy(game,foe)&&distance(p,foe)<=r);
   const targets=()=>[...game.enemies,...game.breakables(),...(game.bossArena?.targets??[])];
-  const line=(a,b,width,power,force=.8,contact)=>{
-    view.relicLine?.(weapon,a,b,width);
+  const line=(a,b,width,power,force=.8,contact,visual)=>{
+    if(visual!==false)view.relicLine?.(weapon,a,b,width,visual);
     const dx=b.x-a.x,dz=b.z-a.z,span=dx*dx+dz*dz;
     for(const unit of targets()){
       if(unit.hp<=0||unit.turnedUntil>game.t)continue;
@@ -83,7 +83,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
         hero.rollCool=0;
         for(let i=1;i<path.length;i++){
           const a=path[i-1],b=path[i];
-          trace('blade',a,b,.20,.7);line(a,b,.67,.73);
+          line(a,b,.67,.73,undefined,undefined,{asset:'starblade-cataclysm',duration:.28});
         }
         circle(hero,1.42,1.26,1.2);
       });
@@ -92,8 +92,12 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
     case 'fire-nails': {
       const nails=ring(center,4,2.4);
       nails.forEach((p,i)=>schedule(i*.13,()=>{
-        fx('needle',p,{size:.8,y:4.1,lift:-3.6,life:.24});
-        schedule(.22,()=>{ray(p,center,1.95,.18);circle(p,.95,1.18);line(p,center,.50,.68);});
+        view.libraryCast?.('fireball','projectile',lift(p,4.1),.8,tint,'fire',
+          {target:lift(p,.50),travelSeconds:.22,primary:i===0});
+        schedule(.22,()=>{
+          circle(p,.95,1.18);
+          line(p,center,.50,.68,undefined,undefined,{asset:'radiant-beam',duration:.26,primary:false});
+        });
       }));
       schedule(.83,()=>{fx('sun',center,{size:1.13,y:.35,lift:1.4,life:.53});pulse(center,1.77,1.80,1.12);});
       break;
@@ -126,12 +130,10 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
     case 'sun-counter': {
       hero.ward=Math.max(hero.ward,3);
       view.relicAura(weapon,hero,3);
-      fx('sun',hero,{size:1.15,y:.18,lift:1.25,life:.68});
       hero.relicCounter={weapon,fire:attacker=>{
         const from=position(hero),end=attacker?inside(from,angle(from,attacker),Math.max(3.4,distance(from,attacker)+.7))
           :inside(from,bearing,4.6);
-        ray(from,end,3.6,1.04,.39);
-        line(from,end,1.25,3.25,1.2);
+        line(lift(from,1.04),lift(end,.71),1.25,3.25,1.2,undefined,{asset:'radiant-beam',duration:.39});
       }};
       break;
     }
@@ -178,8 +180,8 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
       fx('rift',center,{size:3.35,life:1.65,spin:.70});
       for(let beat=0;beat<8;beat++)schedule(beat*.17,()=>{
         for(const tip of ring(center,3,3.38,bearing+beat*.37)){
-          ray(center,tip,1.45,.32,.18);
-          line(center,tip,.55,.43,.34);
+          line(lift(center,.32),lift(tip,.32),.55,.43,.34,undefined,
+            {asset:'pulse-beam',duration:.18,primary:beat===0});
         }
       });
       break;
@@ -204,11 +206,12 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
     }
     case 'bat-flock':
       ring(center,3,3.6).forEach((start,i)=>schedule(i*.17,()=>{
-        view.relicBats(start,tint,1.38,i);
-        trace('feather',start,center,.32,.74,1.43);
-        line(center,start,1.02,.97,-1.34);
+        const travelSeconds=.10;
+        view.libraryCast?.('shadow-glaive','projectile',lift(start,1.43),1.02,tint,'void',
+          {target:lift(center,.55),travelSeconds});
+        schedule(travelSeconds,()=>line(center,start,1.02,.97,-1.34,undefined,false));
       }));
-      schedule(.66,()=>{fx('vortex',center,{size:2.61,y:.3,life:.46,spin:-5});pulse(center,2.56,1.68,.50);});
+      schedule(.66,()=>circle(center,2.56,1.68,.50,'energy-vortex'));
       break;
     case 'paused-shots':
       fx('hourglass',center,{y:.22,size:2.26,life:1.57,spin:1.18});
@@ -223,9 +226,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
     case 'solar-rays':
       fx('sun',center,{size:1.75,y:1.38,life:1.08,spin:1.7},0xffedb1);
       ring(center,4,3.75,bearing+PI/4).forEach((end,i)=>schedule(.18+i*.16,()=>{
-        trace('sun',center,end,.28,.82,1.37);
-        ray(center,end,2.05,1.22);
-        line(center,end,.91,1.46,1.24);
+        line(lift(center,1.22),lift(end,.72),.91,1.46,1.24,undefined,{asset:'radiant-beam',duration:.34});
       }));
       break;
     case 'standing-stones': {
@@ -260,16 +261,15 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
         const target=strongestSummonTarget(game,center,range*1.22);
         const end=target?position(target):inside(center,bearing+(i%3-1)*.48,range*.63);
         trace('lens',source,center,.19,.50,.74);
-        trace('spur',center,end,.29,.81,1.32);
-        fx('thread',center,{life:.25,y:1.30,size:1.25,angle:PI/2-angle(center,end),stretchZ:distance(center,end)/1.25},color);
-        line(center,end,.63,1.45,1.12);
+        view.libraryCast?.('radiant-beam','line',lift(center,1.30),.63,color,'light',{target:lift(end,.91),duration:.29});
+        line(center,end,.63,1.45,1.12,undefined,false);
       });
       schedule(1.08,()=>{
         if(reflected)return;
         const target=strongestSummonTarget(game,center,range*.76);
         const end=target?position(target):inside(center,bearing,2.6);
-        trace('lens',center,end,.19,.81,.91);
-        line(center,end,.73,1.31,.89);circle(center,1.05,.64);
+        line(lift(center,.91),lift(end,.64),.73,1.31,.89,undefined,{asset:'radiant-beam',duration:.23});
+        circle(center,1.05,.64);
       });
       break;
     }
@@ -287,13 +287,13 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
       for(let i=0;i<3;i++)schedule(i*.20,()=>pulse(hero,1.6+i*1.20,.87,i===2?1.75:1.03));
       break;
     case 'folded-screen': {
+      const duration=.90,wallRadius=.48;
       for(const side of [-1,1]){
-        for(let i=0;i<4;i++){
-          const p=inside(center,bearing+side*(PI*.5+.26),i*.72);
-          wall(p,.48,.90);
-          if(i||side===1)fx('glass',p,{size:.90,y:.74,angle:-bearing,life:.93});
-        }
+        const wing=Array.from({length:4},(_,i)=>inside(center,bearing+side*(PI*.5+.26),i*.72));
+        for(const p of wing)wall(p,wallRadius,duration);
+        relicWallFootprint(view,wing[0],wing.at(-1),wallRadius,duration);
       }
+      view.relicArea?.(weapon,center,1.28,{asset:'magic-barrier',angle:bearing,duration});
       schedule(.89,()=>{
         const end=inside(center,bearing,4.6);
         trace('ice',center,end,.27,1.20,.72);
@@ -309,8 +309,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
         spent=true;reel.ttl=reel.age+.15;field.ttl=field.age+.15;
         for(const side of [-1,1]){
           const start=inside(from,angle(from,to)+side*PI/2,.50);
-          trace('spur',start,to,.30,.91,.55);
-          view.relicLine?.(weapon,lift(start,.54),lift(to,.69),.58);
+          view.relicLine?.(weapon,lift(start,.54),lift(to,.69),.58,{asset:'arc-ray',duration:.30,primary:false});
         }
         line(from,to,dodged?1.26:.85,dodged?2.55:1.58,1.24);
         circle(to,1.38,dodged?.83:.45,.79);
@@ -362,9 +361,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
         fx('relay',pivot,{y:1.33,size:1.02,life:.30});
         for(const side of [-1,1]){
           const end=inside(pivot,bearing+side*.53,range*.59);
-          ray(pivot,end,2.35,1.04);
-          view.relicLine?.(weapon,lift(pivot,1.11),lift(end,.59),.65);
-          line(pivot,end,.83,1.55,1.22);
+          line(lift(pivot,1.11),lift(end,.59),.83,1.55,1.22,undefined,{asset:'arc-ray'});
         }
       });
       break;

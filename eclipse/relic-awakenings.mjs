@@ -1,4 +1,4 @@
-import {awakeningFx} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
+import {awakeningFx,relicWallFootprint} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
 import {chaseSummon,clearSummonShot,focusSummon} from './summon-combat.mjs?v=boss-borrow-1';
 import {castMiracle,miracleFootprint} from './relic-miracles.mjs?v=forged-arsenal-1';
 import {blendPose,enemyPose} from './combat-motion.mjs?v=forged-arsenal-1';
@@ -324,7 +324,7 @@ export function castAwakening(game,context){
   const tint=weapon.tone;
   const ahead=(p,a,d)=>{const q=point(p,a,d);game.bound(q);return q;};
   const fx=(shape,p,options={})=>awakeningFx(view,shape,p,tint,options,weapon.id);
-  const burst=(p,r,power=1,force=.8)=>context.burst(p,r,power,0,false,force);
+  const burst=(p,r,power=1,force=.8,asset)=>context.burst(p,r,power,0,Boolean(asset),force,undefined,asset);
   const line=(a,b,width,scale,force,visited=new Set())=>{
     view.relicLine?.(weapon,a,b,width);
     for(const foe of [...game.enemies,...game.breakables(),...(game.bossArena?.targets??[])]){
@@ -374,7 +374,7 @@ export function castAwakening(game,context){
         const a=nodes[i],b=nodes[(i+1)%3];
         line(a,b,.78,.49,.52);
       });
-      schedule(.84,()=>{view.relicColumn(weapon,center,radius*1.02);burst(center,radius*1.08,1.92,1.2);});
+      schedule(.84,()=>burst(center,radius*1.08,1.92,1.2,'sacred-relic-descent'));
       break;
     }
     case 'capacitor': {
@@ -382,8 +382,9 @@ export function castAwakening(game,context){
       for(let i=0;i<5;i++)schedule(.11+i*.20,()=>{
         const next=nearest(game,i?current:center,i?4.2:radius+1.2,used);
         if(!next){if(i===0){trace(origin,center,'relay');burst(center,1.35,.81);}return;}
-        used.add(next);trace(current,next,'relay',.17,.47+i*.10);
-        view.relicLine?.(weapon,height(current),height(next,1.1),.69);strike(next,current,1.05+i*.29,.77);
+        used.add(next);
+        view.relicLine?.(weapon,height(current),height(next,1.1),.69,{asset:'arc-ray',duration:.23});
+        strike(next,current,1.05+i*.29,.77);
         current={x:next.x,z:next.z};
       });
       break;
@@ -402,15 +403,15 @@ export function castAwakening(game,context){
       const traps=Array.from({length:3},(_,i)=>{
         const p=ahead(origin,bearing,1.45+i*1.61);
         const ends=[point(p,bearing+Math.PI/2,1.6),point(p,bearing-Math.PI/2,1.6)];
-        fx('wire',p,{size:1.60,angle:-bearing,life:4.0});fx('trap',p,{size:.53,life:4.0});
-        return {p,ends,sprung:false};
+        const trap={p,ends,sprung:false};
+        relicWallFootprint(view,ends[0],ends[1],.76,4,()=>!trap.sprung);
+        return trap;
       });
       for(let i=0;i<20;i++)schedule(.09+i*.20,()=>{
         for(const trap of traps){
           if(trap.sprung||!game.enemies.some(u=>eligible(u,game.t)&&segmentDistance(u,...trap.ends)<.76))continue;
           trap.sprung=true;
-          for(let j=-2;j<=2;j++)fx('fang',point(trap.p,bearing+Math.PI/2,j*.59),{size:.81,y:.48,lift:.44,life:.42});
-          burst(trap.p,1.95,1.65,1.28);
+          burst(trap.p,1.95,1.65,1.28,'thorn-crown');
         }
       });
       break;
@@ -426,7 +427,6 @@ export function castAwakening(game,context){
       for(let i=0;i<4;i++)schedule(.04+i*.115,()=>{
         const a=bearing+i*Math.PI/2;
         view.relicArea?.(weapon,hero,3.95,{asset:'azure-sweep',angle:a});
-        if(i===0)fx('reapingEdge',hero,{y:.52,size:2.48,growth:.67,life:.26,angle:-a,spin:6});
         for(const u of [...game.enemies,...game.breakables(),...(game.bossArena?.targets??[])]){
           if(u.hp<=0||seen.has(u)||gap(hero,u)>3.95+(u.kind==='boss'?.70:0))continue;
           const turn=angle(hero,u)-a;
@@ -493,12 +493,11 @@ export function castAwakening(game,context){
       }
       break;
     case 'dam': {
-      for(let i=-2;i<=2;i++){
-        const p=ahead(center,bearing+Math.PI/2,i*.94),duration=3.2;
-        game.relicWalls.push({...p,radius:.61,until:game.t+duration});
-        view.relicWall(weapon,p,bearing,duration);
-        fx('ice',p,{size:1.35,y:.84,life:duration});
-      }
+      const duration=3.2,wallRadius=.61;
+      const stones=Array.from({length:5},(_,i)=>ahead(center,bearing+Math.PI/2,(i-2)*.94));
+      for(const p of stones)game.relicWalls.push({...p,radius:wallRadius,until:game.t+duration});
+      relicWallFootprint(view,stones[0],stones.at(-1),wallRadius,duration);
+      view.relicArea?.(weapon,center,1.53,{asset:'ice-shield-study',angle:bearing,duration});
       schedule(.27,()=>{
         const end=ahead(center,bearing,3.2);
         line(center,end,2.55,2.12,1.65);
@@ -546,9 +545,7 @@ export function castAwakening(game,context){
     case 'cyclone':
       for(let i=0;i<7;i++)schedule(i*.12,()=>{
         const p=ahead(origin,bearing,.82+range*i/6);
-        fx('vortex',p,{size:1.3+i*.09,y:.36,lift:.91,life:.40,spin:4.2});
-        view.relicArea?.(weapon,p,1.28+i*.10,{asset:'energy-vortex'});
-        burst(p,i===6?2.84:1.57,i===6?1.54:.66,i===6?2.1:-1.28);
+        burst(p,i===6?2.84:1.57,i===6?1.54:.66,i===6?2.1:-1.28,'energy-vortex');
       });
       break;
     case 'wheels': {
@@ -598,9 +595,8 @@ export function castAwakening(game,context){
       for(let i=0;i<5;i++)schedule(.08+i*.37,()=>{
         connected=connected&&eligible(victim,game.t)&&gap(hero,victim)<range+.9;
         if(!connected)return;
-        const a=angle(victim,hero);
-        trace(victim,point(victim,a,gap(hero,victim)),'toxin',.28,.56,1.18);
-        view.relicLine?.(weapon,height(victim,.83),height(hero,1.12),.60);strike(victim,hero,1.60,.12);
+        view.relicLine?.(weapon,height(victim,.83),height(hero,1.12),.60,{asset:'soul-siphon',duration:.32});
+        strike(victim,hero,1.60,.12);
       });
       break;
     }

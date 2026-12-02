@@ -164,7 +164,9 @@ let chrome,ws;
   assert.equal(await ev('qa.state==="transition" && !qa.ui.modal.hidden && qa.elapsed===0 && qa.enemies.length===0'),true,
     'Skipping the prologue during GPU preparation must keep the run clock and enemies paused');
   await ev('completeOpeningWarmup();true');
-  await wait('qa.state==="play" && !qa.soundtrack.media.paused');
+  await wait(`qa.state==="play" && (qa.soundtrack.selected
+    ? !qa.soundtrack.media.paused
+    : qa.audio.score.tracks?.length > 0 && qa.audio.score.bus?.gain.value > .05)`);
   await ev('qa.hero.invulnerable=10000;qa.relicHunt=null;true');
   await sleep(1400);
   await capture('warm-rooms-mobile-combat');
@@ -288,17 +290,22 @@ let chrome,ws;
     const v=qa.view;
     for(const fx of v.effects)v.release(fx);
     v.effects.length=0;
-    for(let i=0;i<130;i++)v.fallingShard(i/20,1,.45,.4,i%2===0?0xbadaff:0xffc690);
+    v.sealFx(0,0,0xffffff,1);
+    const sample=v.effects.pop();
+    const glyph=sample.mesh.geometry;
+    v.release(sample);
+    for(let i=0;i<130;i++)v.addEffect(glyph,{x:i/20,y:.08,z:1},i%2===0?0xbadaff:0xffc690,.4,
+      {map:v.battleTextures.glyph,opacity:.47,order:30});
     v.updateEffects(.1);
     v.renderEffectBatches();
-    const {mesh,opacity}=v.shardBatches.get(34);
+    const {mesh,opacity}=v.glyphBatch;
     const active=v.effects.filter(fx=>fx.mesh.layers.isEnabled(0)).length;
     const expected=v.effects[0].mesh.material.opacity;
     return {batched:mesh.count,active,gain:Math.abs(opacity.getX(0)-expected)<1e-6,
       particles:v.motes.items.length,interleaved:v.motes.geometry.attributes.alpha.data===v.motes.geometry.attributes.position.data};
   })()`);
   assert.deepEqual(batchTest,{batched:128,active:2,gain:true,particles:215,interleaved:true},
-    'Keep each shard\'s opacity and draw overflow at full quality, with the same particle count');
+    'Keep each glyph\'s opacity and draw overflow at full quality, with the same particle count');
   const memory=await ev(`(async()=>{
     const v=qa.view,{stages,enemySpec}=await import(new URL('expedition.mjs?v=story-repair-1',document.baseURI));
     const samples=[];

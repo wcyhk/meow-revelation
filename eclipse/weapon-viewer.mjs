@@ -711,7 +711,7 @@ export class WeaponViewer {
     Object.assign(view,{scene,renderer:this.renderer,camera:battleCamera,cameraUp:axis,mobile:source.mobile,
       atlas:source.atlas,halo:source.halo,shadow:source.shadow,battleTextures:source.battleTextures,
       sigilTextures:source.sigilTextures,ring:source.ring,disc:source.disc,effects:[],time:0,shake:0,
-      projectileShape:source.projectileShape,coinShape:source.coinShape,shardShape:source.shardShape,
+      projectileShape:source.projectileShape,coinShape:source.coinShape,
       elementBudget:0,elementSeed:857302,stage:room??{dread:this.boss ? .45 : 0}});
     view.combatSpellFx=new CombatSpellFx(scene,view.mobile,this.renderer,battleCamera);
     view.motes=view.createParticleSystem(view.mobile?125:220);

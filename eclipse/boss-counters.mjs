@@ -132,6 +132,10 @@ export class BossCounters {
     if (!this.active) return;
     const {boss,weakness}=this;
     if (attack.pattern==='counterCharge') {
+      const angle=Math.atan2(attack.dz,attack.dx);
+      const center=pointAt(boss,attack.dx,attack.dz,attack.length*.5);
+      this.game.view.bossSpell?.({owner:boss,windup:attack,kind:'line',pattern:attack.pattern,
+        ...center,radius:attack.length,width:.77,angle,tint:boss.spec.tint});
       this.charge={dx:attack.dx,dz:attack.dz,left:attack.length,hitHero:false,origin:{x:boss.x,z:boss.z},
         length:attack.length,notice:attack.windup};
       return;

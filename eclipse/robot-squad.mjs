@@ -18,7 +18,7 @@ export class RobotSquad {
     this.bots=models.map((config,i)=>{
       const art=createRobot(view,config);
       this.root.add(art.root);
-      return {config,art,phase:i*2.1,x:0,z:0,yaw:0,tilt:0,anchor:{x:0,z:0},cool:0,recoil:0,flash:0,shots:0,wait:0,target:null};
+      return {config,art,phase:i*2.1,x:0,z:0,yaw:0,tilt:0,anchor:{x:0,z:0},cool:0,recoil:0,shots:0,wait:0,target:null};
     });
     this.rocket={mesh:createRocket(models[0].tint),from:new T.Vector3(),to:new T.Vector3(),age:0,duration:0};
     this.root.add(this.rocket.mesh);
@@ -40,8 +40,7 @@ export class RobotSquad {
       bot.target=null;
       bot.searchAt=0;
       bot.shots=0;
-      bot.flash=bot.recoil=0;
-      bot.art.flash.visible=false;
+      bot.recoil=0;
     }
   }
 
@@ -87,7 +86,6 @@ export class RobotSquad {
       const clear=inRange&&clearSummonShot(game,bot,target);
       if(!target)this.follow(game,bot,dt);
       else if(!clear)chaseSummon(game,bot,target,dt*(bot.config.id==='smg'?10:8.2),.27);
-      bot.flash=Math.max(0,bot.flash-dt);
       bot.recoil*=Math.exp(-12*dt);
       bot.cool-=dt;
       if(clear)this.attack(game,bot,dt);
@@ -112,12 +110,11 @@ export class RobotSquad {
     const origin=muzzlePosition(bot,this.from);
     const target=bot.target;
     this.to.set(target.x,target.spec.height*.48,target.z);
-    bot.flash=config.id==='rocket'?.18:.09;
     bot.recoil=config.id==='rocket'?1:config.id==='smg'?.65:.38;
     game.audio.play('robot-'+config.id);
     if(config.id==='rocket') this.launchRocket(origin,this.to);
     else {
-      game.view.libraryCast(config.id==='smg'?'pulse-beam':'arc-ray','line',origin,
+      game.view.libraryCast(config.id==='smg'?'pulse-beam':'continuous-beam','line',origin,
         config.id==='smg'?.27:.18,config.tint,'lightning',{target:this.to,duration:.10,primary:false});
       game.hit(target,game.hero.damage*config.power,bot,.045,config.tint,'light',undefined,'support');
     }
@@ -137,7 +134,7 @@ export class RobotSquad {
     const path=rocket.mesh.position;
     const track=rocket.track={get x(){return path.x;},get y(){return path.y;},get z(){return path.z;},
       dx:to.x-from.x,dy:to.y-from.y,dz:to.z-from.z,remaining:rocket.duration+.20,ended:false};
-    this.view.libraryCast('fireball','projectile',path,1.2,models[0].tint,'fire',{track,primary:false});
+    this.view.libraryCast('fireball','projectile',path,.74,models[0].tint,'fire',{track,primary:false});
   }
 
   flyRocket(game,dt) {
@@ -150,7 +147,7 @@ export class RobotSquad {
     if(progress<1&&!game.isBlocked(point,.06)) return;
     rocket.duration=0;
     rocket.mesh.visible=false;
-    Object.assign(rocket.track,{ended:true,impact:true});
+    rocket.track.ended=true;
     const config=models[0];
     game.view.libraryCast('fire-explosion','area',point,1.62,config.tint,'fire',{primary:false});
     game.audio.play('robot-impact');

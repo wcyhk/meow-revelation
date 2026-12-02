@@ -25,7 +25,7 @@ warnings.clear();
 const noop=()=>{};
 const makeGame=(stage,routeSeed)=>({
   t:0,state:'play',routeSeed,stage,hero:{...stage.spawn},
-  view:{warning:noop,chargeBoss:noop,bolt:noop,shock:noop,spark:noop,feedback:{kick:noop}},
+  view:{warning:noop,bolt:noop,shock:noop,spark:noop,feedback:{kick:noop}},
   audio:{play:noop},warnEnemyAttack:noop,
   hurt(){throw Error('The player should have moved away from the telegraph');},
   hit(unit,amount,origin,knock,tint,weight,report,source){
@@ -52,7 +52,7 @@ for(const stage of stages){
 const executionStage=stages[94];
 const executionGame=makeGame(executionStage,238);
 Object.assign(executionGame,{hazards:[],objective:noop,announce:noop,setupMissionPins:noop});
-Object.assign(executionGame.view,{fallingShard:noop,transformBossArena:noop});
+executionGame.view.transformBossArena=noop;
 const executionBoss=boss(0,-3.2);
 const executionArena=new BossArena(executionGame,bossArenas.get(95),executionBoss,238);
 executionGame.bossArena=executionArena;

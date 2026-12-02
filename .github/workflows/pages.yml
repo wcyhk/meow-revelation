@@ -28,6 +28,9 @@ jobs:
         run: |
           node tools/test-library-alignment.mjs
           node tools/test-relic-variants.mjs
+          node tools/test-relic-phantasms.mjs
+          node tools/test-boss-vfx.mjs
+          node tools/test-branch-skill-effects.mjs
           node tools/test-boss-armor-impact.mjs
           node tools/test-adaptive-score.mjs
           node tools/test-boss-ground-motion.mjs

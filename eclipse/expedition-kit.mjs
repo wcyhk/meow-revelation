@@ -280,7 +280,10 @@ export class ExpeditionKit {
     if(hero.hp<=0||hero.rolling>0)return false;
     if(this.tool==='shield'){
       this.shield={until:game.t+1.5,dx:hero.dx,dz:hero.dz};
-      view.sealFx(hero.x,hero.z,teal,1.42,1.5,()=>!!this.shield&&game.t<this.shield.until);
+      const shield=this.shield;
+      view.libraryCast('prism-guard','area',hero,1.42,teal,'ice',{
+        duration:1.5,follow:hero,active:()=>this.shield===shield&&game.t<shield.until,
+      });
       game.audio.impact('block','armor');
     }else{
       const dx=hero.dx,dz=hero.dz;
@@ -297,7 +300,8 @@ export class ExpeditionKit {
         return false;
       }
       const gap=dist(hero,target),px=(target.x-hero.x)/gap,pz=(target.z-hero.z)/gap;
-      view.thrust(hero.x,hero.z,px,pz,gap,amber,false);
+      view.libraryCast('soul-siphon','line',{x:target.x,y:.7,z:target.z},.50,amber,'gold',
+        {target:{x:hero.x,y:.73,z:hero.z},duration:.62});
       const travel=Math.min(3.4,gap-1.05);
       const steps=Math.max(1,Math.ceil(travel/.42));
       for(let i=0;i<steps;i++)game.moveUnit(target,-px*travel/steps,-pz*travel/steps,.37);
@@ -328,8 +332,7 @@ export class ExpeditionKit {
       const spot={x:aim.center.x,z:aim.center.z};
       const record={spot,until:game.t+4,power:hero.spellDamage*(linked?2.11:1.83),linked};
       this.trap=record;
-      view.sealFx(spot.x,spot.z,fire,2.04,4,()=>this.trap===record);
-      view.spark(spot.x,.42,spot.z,amber,view.mobile?7:11,.79,'fire');
+      view.warning('aura',spot.x,spot.z,2.52,4,0,0,fire,()=>this.trap===record);
       return;
     }
     const {dx,dz}=aim;
@@ -339,15 +342,14 @@ export class ExpeditionKit {
     const touched=new Set();
     for(let i=1;i<=4;i++)game.schedule((i-1)*.12,()=>{
       const x=origin.x+dx*range*i*.25,z=origin.z+dz*range*i*.25;
-      const wave={x,z,kind:'line',angle:Math.atan2(dz,dx)+Math.PI/2,radius:4.65,width:.56,tint:fire,effect:'fire',pattern:'sweep'};
+      const wave={x,z};
       game.bound(wave);
-      view.threatImpact(wave);
-      for(const offset of (view.mobile?[-1,1]:[-1.33,0,1.33])){
-        view.relicWall?.({tone:fire},{x:wave.x-dz*offset,z:wave.z+dx*offset},wave.angle,.18);
-      }
+      const half=2.42;
+      view.libraryCast('radiant-beam','line',{x:wave.x+dz*half,y:.44,z:wave.z-dx*half},.79,fire,'fire',
+        {target:{x:wave.x-dz*half,y:.44,z:wave.z+dx*half},duration:.42});
       for(const unit of game.enemies){
         const ex=unit.x-wave.x,ez=unit.z-wave.z;
-        if(Math.abs(ex*dx+ez*dz)>.79||Math.abs(-ex*dz+ez*dx)>2.42||touched.has(unit)||!enemy(unit,game.t))continue;
+        if(Math.abs(ex*dx+ez*dz)>.79||Math.abs(-ex*dz+ez*dx)>half||touched.has(unit)||!enemy(unit,game.t))continue;
         if(game.hit(unit,power,wave,.67,fire,'heavy',undefined,linked?'link':'skill'))touched.add(unit);
       }
     });
@@ -358,8 +360,7 @@ export class ExpeditionKit {
     const {spot,power,linked}=this.trap;
     this.trap=null;
     const radius=2.52;
-    game.view.threatImpact({...spot,kind:'circle',radius,tint:fire,effect:'fire',pattern:'burst'});
-    game.view.shock(spot.x,spot.z,amber,radius,.91);
+    game.view.libraryCast('fire-explosion','area',spot,radius,fire,'fire',{duration:.9});
     game.audio.play('warning');
     for(const unit of game.enemies){
       if(enemy(unit,game.t)&&dist(spot,unit)<=radius)game.hit(unit,power,spot,1.16,fire,'heavy',undefined,linked?'link':'skill');

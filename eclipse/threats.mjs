@@ -40,7 +40,6 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
     if(warned){
       game.view.warning(kind,center.x,center.z,size,wait,-angle,width,tint,active,undefined,
         friendly?friendlyWarningInk:undefined);
-      if(pattern==='icicles')game.view.fallingShard(center.x,center.z,size,wait,tint,active);
     }
   };
   const ring=(center,outer,band,wait)=>zone('ring',center,outer,wait,band);
@@ -135,7 +134,7 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
       break;
     case 'summon':
       circle(source,1.40,delay);
-      if (!preview&&(friendly||owner?.summons<2)) game.hazards.push({kind:'summon',...source,delay,owner,tint,windup,friendly});
+      if (!preview&&(friendly||owner?.summons<2)) game.hazards.push({kind:'summon',...source,pattern,delay,owner,tint,windup,friendly});
       break;
     case wardenSummonPattern:
       if(preview)preview({kind:'circle',...aim,radius:1.3,delay});
@@ -149,7 +148,6 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
       if(!friendly)break;
       const seals=[around(aim,bearing+Math.PI/2,2.9),around(aim,bearing-Math.PI/2,2.9)];
       for(const [index,seal] of seals.entries()){
-        if(!preview)game.view.sealFx(seal.x,seal.z,tint,1.15,delay+.65);
         const slashBearing=Math.atan2(aim.z-seal.z,aim.x-seal.x)+(index?-.15:.15);
         line(around(seal,slashBearing,4.1),7.4,.85,slashBearing,delay+index*.27);
         if(pattern===moonPincerPreview)
@@ -384,13 +382,16 @@ export function advanceThreats(game,dt) {
       continue;
     }
     if (hazard.kind==='summon') {
-      view.bossSpell?.(hazard);
-      if(hazard.friendly)hazard.friendly.summon(hazard);
+      if(hazard.friendly){
+        hazard.friendly.summon(hazard);
+        view.bossSpell?.(hazard);
+      }
       else if (hazard.owner.summons<2 && game.enemies.length<5) {
         hazard.owner.summons++;
         const stage=game.stage;
         const location=stage.positions[hazard.owner.summons+2];
         game.spawn(stage.zone.foes[(hazard.owner.summons+stage.chapter)%stage.zone.foes.length],location.x,location.z);
+        view.bossSpell?.({...hazard,x:location.x,z:location.z});
       }
       continue;
     }

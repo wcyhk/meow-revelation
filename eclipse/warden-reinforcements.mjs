@@ -57,7 +57,6 @@ export function queueWardenSummon(game,owner,delay){
   const active=()=>owner.attack===windup&&!windup.interrupted&&isWardenSummoner(game,owner);
   const elapsed=()=>delay-windup.time;
   game.view.warning('aura',point.x,point.z,1.27,delay,0,0,portalTint,active,elapsed);
-  game.view.sealFx(point.x,point.z,portalTint,1.23,delay,active,elapsed);
 }
 
 export function resolveWardenSummon(game,owner,attack){
@@ -71,9 +70,7 @@ export function resolveWardenSummon(game,owner,attack){
   copy.summoner=owner;
   copy.recover=.70;
   copy.cool=1.04;
-  if(!game.view.bossSpell?.({owner,windup:attack,kind:'summon',pattern:wardenSummonPattern,x,z,radius:2.8,tint:portalTint}))
-    game.view.spellAccent(copy,{action:'summon',element:'void',tint:portalTint,radius:1.55,power:.82,seed:index%65521});
-  game.view.spark(copy.x,.40,copy.z,portalTint,12,.82,'void');
+  game.view.bossSpell?.({owner,windup:attack,kind:'summon',pattern:wardenSummonPattern,x,z,radius:2.8,tint:portalTint});
   return copy;
 }
 

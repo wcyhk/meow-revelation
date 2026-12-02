@@ -1,5 +1,6 @@
 import {relicVfx} from './relic-vfx.mjs';
 import {feintAttacks} from './boss-feint.mjs';
+import {spellAsset} from './spell-library.mjs';
 
 const aim=(id,duration=1.15)=>({id,placement:'aim',duration});
 const line=(id,duration=1.05)=>({id,placement:'line',duration});
@@ -73,7 +74,35 @@ const hunterSubstitutes={
 };
 const signatureLanes=new Set(['return','beam','wave','volley']);
 
-export function bossEffect(pattern,phase=0,spec=null){
+const impactAssets={
+  pounce:{line:'pulse-beam',area:'wind-vortex'},
+  barrage:{area:'arcane-matrix',line:'pulse-beam'},
+  sweep:{line:'starblade-cataclysm'},
+  spiral:{projectile:'spiral-gale'},
+  eclipse:{line:'sustained-arc'},
+  cleave:{line:'starblade-cataclysm'},
+  cinders:{line:'charged-beam'},
+  feathers:{line:'charged-beam'},
+  coins:{area:'golden-chain-rain'},
+  jaws:{line:'soul-siphon'},
+  gravefan:{line:'radiant-beam',projectile:'fireball'},
+  summon:{area:'astral-gate'},
+  counterCharge:{line:'charged-beam'},
+  seal:{line:'sustained-arc'},
+  moonSlash:{line:'starblade-cataclysm'},
+  moonPincer:{line:'charged-beam'},
+};
+const mixedShapes={
+  pounce:['line','area'],barrage:['projectile','area','line'],spiral:['area','projectile'],eclipse:['area','line'],
+  feathers:['projectile','line'],coins:['projectile','area'],gravefan:['line','projectile','area'],moonPincer:['line','area'],
+};
+const wardenLanes=[
+  {cleave:'radiant-beam',eclipse:'radiant-beam'},
+  {cleave:'charged-beam',eclipse:'charged-beam',sweep:'starblade-cataclysm'},
+  {cleave:'starblade-cataclysm',eclipse:'sustained-arc'},
+];
+
+function authoredMove(pattern,phase,spec){
   if(pattern==='relic-signature'){
     const weapon=spec?.relicWeapon;
     const profile=relicVfx[weapon?.id];
@@ -85,6 +114,39 @@ export function bossEffect(pattern,phase=0,spec=null){
   }
   return (spec?.finalWarden?warden[phase]?.[pattern]:null)
     ??elements[spec?.effect]?.[pattern]??moves[pattern]??null;
+}
+
+export function bossEffect(pattern,phase=0,spec=null,shape){
+  const profile=authoredMove(pattern,phase,spec);
+  if(!profile||!shape)return profile;
+  const wardenLane=shape==='line'&&spec?.finalWarden?wardenLanes[phase]?.[pattern]:null;
+  const iceCross=shape==='line'&&pattern==='cross'&&spec?.effect==='ice'?'continuous-beam':null;
+  const asset=wardenLane??iceCross??impactAssets[pattern]?.[shape]??profile.id;
+  return {...profile,id:spellAsset(asset,shape,spec?.effect)};
+}
+
+const entranceAssets={
+  fire:'hellfire-pillar',lightning:'thunder-strike',ice:'ice-pillar-skill',water:'tidal-surge',
+  wind:'wind-vortex',poison:'venom-pool',blood:'binding-curse',stone:'dust-devil',gold:'golden-chain-rain',
+  light:'prism-parry',root:'thorn-crown',feather:'billowing-airburst',void:'astral-gate',
+};
+const transformationAssets={
+  fire:'magma-fissure',lightning:'energy-burst',ice:'ice-shatter',water:'astral-convergence',
+  wind:'billowing-airburst',poison:'darkchain-detonation',blood:'darkchain-detonation',
+  stone:'shockwave',gold:'energy-burst',light:'revival-bloom',root:'thorn-crown',
+};
+const wardenTransformations=['prism-parry','starblade-explosion','darkchain-detonation'];
+
+export function bossCueProfile(spec,event,phase=0){
+  const {effect,tint}=event==='entrance'?(spec.entrance??spec):spec;
+  const id=event==='defeat'?'smoke-puff':event==='phase'
+    ?(spec.finalWarden?wardenTransformations[phase]:transformationAssets[effect])??'astral-convergence'
+    :entranceAssets[effect]??'astral-gate';
+  return {id,effect,tint,duration:event==='entrance'?1.22:event==='phase'?1.08:.78};
+}
+
+export function bossEffectShapes(pattern,profile){
+  return mixedShapes[pattern]??[profile.placement==='aim'||profile.placement==='self'?'area':profile.placement];
 }
 
 export function bossEffectsFor(spec){
@@ -101,8 +163,11 @@ export function bossEffectsFor(spec){
   for(const pattern of patterns){
     for(const phase of phases){
       const effect=bossEffect(pattern,phase,spec);
-      if(effect)effects.add(effect.id);
+      if(effect)for(const shape of bossEffectShapes(pattern,effect))effects.add(bossEffect(pattern,phase,spec,shape).id);
     }
   }
+  effects.add(bossCueProfile(spec,'entrance').id);
+  effects.add(bossCueProfile(spec,'defeat').id);
+  if(spec.phases?.length)for(const phase of phases)effects.add(bossCueProfile(spec,'phase',phase).id);
   return [...effects];
 }

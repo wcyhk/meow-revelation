@@ -29,7 +29,6 @@ import {relicGrip} from './relic-models.mjs?v=armory-art-1';
 import {huntById} from './relic-arsenal.mjs?v=weapon-audit-1';
 import {pawPositions,weaponGrips} from './weapon-grips.mjs?v=armory-art-1';
 import {elementStyle,particleContours,weaponElements} from './elemental-fx.mjs?v=nightforge-1';
-import {paoArrival,paoCastWindup,paoSharedGeometry} from './pao-effects.mjs?v=emberlight-1';
 import {spellGeometry} from './spell-layers.mjs?v=emberlight-1';
 import {SpellLighting} from './spell-lighting.mjs?v=forgeburst-1';
 import {loadSculptMaterials} from './sculpt-material.mjs?v=sculpted-1';
@@ -37,7 +36,7 @@ import {frameWardenShot,wardenShotMix} from './warden-transformation.mjs';
 import {battleCloseupMix,frameBattleCloseup} from './battle-closeup.mjs';
 import {wardenStrikeLook} from './warden-ground.mjs?v=warden-echo-1';
 import {friendlyWarningInk,wardenThreatPhase} from './threats.mjs?v=journey-handoff-1';
-import {bossEffect,bossEffectsFor} from './boss-vfx.mjs';
+import {bossCueProfile,bossEffect,bossEffectsFor,bossEffectShapes} from './boss-vfx.mjs';
 import {AttackWarnings} from './attack-warnings.mjs?v=mobile-combat-ui-1';
 import {defaultWarningAppearance,warningAppearance,warningPatternGLSL,
   dangerColor,dangerEdge,allyColor,allyEdge} from './hud-warning-style.mjs';
@@ -95,7 +94,6 @@ const moonArrowGeometry=moonArrowSteps.map((_,index)=>{
   return new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(vertices,3));
 });
 const actorPlane = new T.PlaneGeometry(1,1,12,16);
-const relicWallShape=new T.CylinderGeometry(.13,.68,1.72,5);
 const guardianCrest=new T.TorusGeometry(.66,.021,5,32);
 const morphMasks={
   'fox-doll':new T.ConeGeometry(.29,.75,4),
@@ -344,10 +342,7 @@ export class Scenery {
     this.arenaArt=new ArenaArt(this);
     this.projectileShape = new T.OctahedronGeometry(.19);
     this.coinShape=new T.TorusGeometry(.21,.038,5,12);
-    this.shardShape=new T.ConeGeometry(.24,1.38,5);
-    this.shardBatches=new Map([34,70].map(order=>[order,new AdditiveEffectBatch(this.scene,this.shardShape,order)]));
     this.glyphBatch=new AdditiveEffectBatch(this.scene,plane,30,this.battleTextures.glyph);
-    this.effectBatches=[...this.shardBatches.values(),this.glyphBatch];
     this.shake = 0;
     this.time = 0;
     this.lastStamp = 0;
@@ -378,8 +373,8 @@ export class Scenery {
 
   sharedPreviewGeometry(geometry) {
     return geometry===plane||geometry===actorPlane||geometry===this.ring||geometry===this.disc||
-      geometry===this.projectileShape||geometry===this.coinShape||geometry===this.shardShape||
-      paoSharedGeometry.includes(geometry)||spellGeometry.has(geometry)||regionalProjectiles.has(geometry);
+      geometry===this.projectileShape||geometry===this.coinShape||
+      spellGeometry.has(geometry)||regionalProjectiles.has(geometry);
   }
 
   async load() {
@@ -429,9 +424,7 @@ export class Scenery {
     }
     this.setStage(stages[0]);
     await this.prepareCombatEffects();
-    for(const mesh of [this.shardBatches.get(70).mesh,this.glyphBatch.mesh]){
-      await this.renderer.compileAsync(mesh,this.camera,this.scene);
-    }
+    await this.renderer.compileAsync(this.glyphBatch.mesh,this.camera,this.scene);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -670,9 +663,8 @@ export class Scenery {
       const phase=spec.phases?.length?1:0;
       for(const pattern of [spec.attacks?.[0],spec.attacks?.[1],spec.finishing]){
         const profile=bossEffect(pattern,phase,spec);
-        if(profile){
-          const shape=profile.placement==='line'?'line':profile.placement==='projectile'?'projectile':'area';
-          leadEffects.add(spellAsset(profile.id,shape,spec.effect));
+        if(profile)for(const shape of bossEffectShapes(pattern,profile)){
+          leadEffects.add(bossEffect(pattern,phase,spec,shape).id);
         }
       }
     }
@@ -1117,10 +1109,7 @@ export class Scenery {
   }
 
   relicWall(weapon,point,bearing,duration) {
-    const wall=this.addEffect(relicWallShape,{...point,y:.92},weapon.tone,duration,
-      {scale:.85,opacity:.42,angle:-bearing,fade:true,order:65});
-    wall.mesh.rotation.z=.19;
-    this.relicArea(weapon,point,1.05,{asset:'magic-barrier',angle:bearing,duration,primary:false});
+    this.relicArea(weapon,point,1.05,{asset:'magic-barrier',angle:bearing,duration});
   }
 
   relicCompanion(weapon,point,duration) {
@@ -1739,7 +1728,6 @@ export class Scenery {
     const angle=Math.atan2(dz,dx);
     const point={x:hero.x+dx*.24,y:.34,z:hero.z+dz*.24};
     this.spellLighting.emit(point,{action:'weapon-release',element,tint:weapon.tone,radius:1.88,power:.76,sourceHeight:true});
-    if(element==='water'||element==='fire')this.feedback.surge(element,hero,.64);
   }
 
   bossSkillRelease(unit,bearing){
@@ -1793,10 +1781,7 @@ export class Scenery {
     mesh.renderOrder = settings.order ?? 30;
     this.scene.add(mesh);
     const fx = {mesh,ttl:duration,age:0,scale,growth,opacity,owned,fade,materialKey};
-    if(!material&&blend){
-      if(geometry===this.shardShape&&!map)fx.batch=this.shardBatches?.get(mesh.renderOrder);
-      if(geometry===plane&&map===this.battleTextures.glyph&&mesh.renderOrder===30)fx.batch=this.glyphBatch;
-    }
+    if(!material&&blend&&geometry===plane&&map===this.battleTextures.glyph&&mesh.renderOrder===30)fx.batch=this.glyphBatch;
     this.effects.push(fx);
     return fx;
   }
@@ -1905,10 +1890,6 @@ export class Scenery {
     seal.combatClock=!!elapsed;
   }
 
-  chargeBoss(unit) {
-    if(unit.visual?.bestiary?.pao)paoCastWindup(this,unit);
-  }
-
   impact(unit,origin,kind,tint,visual=unit.visual) {
     const {x,z}=unit;
     const angle=Math.atan2(z-origin.z,x-origin.x);
@@ -1943,59 +1924,17 @@ export class Scenery {
     this.spark(x+dx*.37,.12,z+dz*.37,0xb79c86,this.mobile?6:10,.51,'stone');
   }
 
-  fallingShard(x,z,radius,delay,tint,active) {
-    const fx=this.addEffect(this.shardShape,{x,y:6.7,z},tint,delay,{scale:radius*.66,opacity:.47,order:34});
-    fx.drop=6.7;
-    fx.combatClock=true;
-    fx.active=active;
-  }
-
   bossCue(unit,phase) {
-    const {x,z,spec}=unit;
+    const {spec}=unit;
     this.feedback.kick(phase==='phase'?.26:.15,.28,Math.PI*.63);
     if(phase==='phase')this.feedback.surge(spec.effect,unit,1);
     const pao=unit.visual?.bestiary?.pao;
-    if(pao){
-      if(phase==='entrance')pao.entranceAt=this.time;
-      this.spellLighting.emit(unit,{action:phase,element:'water',tint:0x6cf1dd,radius:3.3,power:1.12});
-      paoArrival(this,unit,phase);
-      this.shake=Math.max(this.shake,phase==='phase'?.30:.17);
-      return;
-    }
-    const size=phase==='defeat'?7.6:5.9+(this.stage.dread??0)*2.8;
-    const {tint,effect}=phase==='entrance'?(spec.entrance??spec):spec;
-    this.spellAccent(unit,{action:phase,element:effect,tint,radius:size*.46,
-      seed:spellIndex(spec.bestiary?.id??spec.name??phase),power:1.12});
+    if(pao&&phase==='entrance')pao.entranceAt=this.time;
+    const radius=phase==='defeat'?2.55:2.7+(this.stage.dread??0)*.66;
+    const {id,tint,effect,duration}=bossCueProfile(spec,phase,unit.bossPhase);
     this.shroud=phase==='entrance'?.72:phase==='defeat'?.36:.61;
-    const haze=this.addEffect(plane,{x,y:.063,z},0xffffff,phase==='entrance'?1.3:.86,
-      {map:this.battleTextures.dark,blend:false,scale:size,growth:1.6,opacity:.94,order:12});
-    haze.spin=-.40;
-    this.addEffect(plane,{x,y:.075,z},tint,1.06,{map:this.battleTextures.glyph,scale:size*.83,growth:1.34,
-      opacity:.77,order:15});
-    this.spark(x,.44,z,tint,phase==='defeat'?38:30,1.43,effect);
-    if(spec.relicWeapon)this.relicPulse(spec.relicWeapon,unit,2.7,0);
-    if(phase!=='defeat'){
-      const radius=spec.height*.48;
-      if(effect==='lightning')this.bolt({x,y:spec.height+2,z},{x,y:.2,z},tint,2.12);
-      if(effect==='ice'||effect==='stone'){
-        for(let i=0;i<4;i++){
-          const a=i*PI*.5+.37;
-          this.fallingShard(x+Math.cos(a)*radius,z+Math.sin(a)*radius,radius*.60,.35+i*.07,tint);
-        }
-      }else if(effect==='fire'||effect==='blood'){
-        this.motion.vortex(x,z,radius*1.18,tint,.94);
-      }else if(effect==='water'||effect==='wind'){
-        for(let i=0;i<3;i++){
-          const a=i*PI*2/3;
-          this.wave(x,z,Math.cos(a),Math.sin(a),radius*1.5,tint,true,effect);
-        }
-      }
-      this.elementBurst(x,.48,z,tint,effect,phase==='phase'?24:15,1.28);
-    }
-    if (this.motion.accent()) {
-      this.sealFx(x,z,tint,size*.49,.96);
-      this.motion.vortex(x,z,phase==='entrance'?2.55:3.15,tint);
-    }
+    this.spellLighting.emit(unit,{action:phase,element:effect,tint,radius,power:phase==='phase'?.94:.66});
+    this.libraryCast(id,'area',unit,radius,tint,effect,{boss:true,primary:phase==='phase',duration});
     this.shake=Math.max(this.shake,phase==='entrance'?.21:.32);
   }
 
@@ -2107,33 +2046,30 @@ export class Scenery {
   }
 
   threatImpact(hazard) {
-    const {kind,x,z,radius,tint,effect}=hazard;
+    const {kind,radius,tint,effect}=hazard;
     const phase=wardenThreatPhase(hazard);
     this.bossSpell(hazard);
     const look=phase===null?null:wardenStrikeLook(phase);
     this.spellLighting.emit(hazard,{action:kind,element:look?.light??effect,tint:look?.tint??tint,radius,
       power:look?.power??.68,sourceHeight:true});
-    if((kind==='circle'||kind==='ring')&&radius>=2.45&&['fire','water','ice'].includes(effect)&&
-       Math.hypot(x-this.focus?.x,z-this.focus?.z)<radius+3.8){
-      this.feedback.surge(effect,hazard,Math.min(.93,radius*.18));
-    }
   }
 
   bossSpell(hazard) {
     if(!this.combatSpellFx||hazard.kind==='release'||hazard.kind==='projectile')return false;
     this.shownSpellHazards??=new WeakSet();
     if(this.shownSpellHazards.has(hazard))return true;
-    this.shownSpellHazards.add(hazard);
     const {owner,kind}=hazard;
     const pattern=hazard.tactic??(hazard.arena?'arenaBait':hazard.pattern??kind);
     const phase=hazard.bossPhase??hazard.arenaPhase??owner?.bossPhase??0;
     const spec=hazard.relicWeapon?{...owner?.spec,relicWeapon:hazard.relicWeapon}:owner?.spec;
-    const profile=bossEffect(pattern,phase,spec);
     const {shape,from,to,radius,angle}=threatSpellGeometry(hazard);
+    const profile=bossEffect(pattern,phase,spec,shape);
     const element=hazard.effect??spec?.effect;
     const asset=kind==='summon'?(profile?.id??'astral-gate'):profile?.id;
-    return this.libraryCast(asset,shape,from,radius??1.35,hazard.tint??spec?.tint,element,
+    const shown=this.libraryCast(asset,shape,from,radius??1.35,hazard.tint??spec?.tint,element,
       {boss:owner?.kind==='boss',duration:profile?.duration??.98,target:to,angle});
+    if(shown)this.shownSpellHazards.add(hazard);
+    return shown;
   }
 
   lingeringThreat(hazard,duration) {
@@ -2173,7 +2109,7 @@ export class Scenery {
       const {hazard,dx,dz}=flight;
       const phase=hazard.bossPhase??hazard.owner?.bossPhase??0;
       const spec=hazard.owner?.spec;
-      const asset=bossEffect(pattern,phase,spec)?.id;
+      const asset=bossEffect(pattern,phase,spec,'projectile')?.id;
       const track={x,y:.57,z,dx,dz,remaining:2.95,ended:false,shown:false};
       dart.userData.spellTrack=track;
       this.libraryCast(asset,'projectile',track,1.1,tint,effect,
@@ -2441,7 +2377,6 @@ export class Scenery {
           material.uniforms.life.value=age;
           material.uniforms.opacity.value=opacity;
         } else material.opacity=opacity;
-        if (fx.drop) fx.mesh.position.y=.4+fx.drop*(1-age)**1.65;
         if (running && fx.spin) fx.mesh.rotation.y+=fx.spin*dt;
         if(fx.follow){
           const orbit=fx.orbit??0;
@@ -2464,16 +2399,16 @@ export class Scenery {
   }
 
   renderEffectBatches(){
-    if(!this.effectBatches)return;
-    for(const batch of this.effectBatches)batch.reset();
+    if(!this.glyphBatch)return;
+    this.glyphBatch.reset();
     // Source-over smoke at this draw order must keep its original compositing.
     const separateGlyphs=this.effects.some(({mesh})=>mesh.renderOrder===30&&mesh.material.blending!==T.AdditiveBlending);
     for(const {batch,mesh} of this.effects){
       if(!batch)continue;
-      if(batch===this.glyphBatch&&separateGlyphs)mesh.layers.enable(0);
+      if(separateGlyphs)mesh.layers.enable(0);
       else batch.push(mesh);
     }
-    for(const batch of this.effectBatches)batch.upload();
+    this.glyphBatch.upload();
   }
 
   renderParticles(dt,ambient=true) {

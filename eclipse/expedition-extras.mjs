@@ -1,4 +1,4 @@
-import {language} from './locale.mjs';
+import {language,t} from './locale.mjs';
 import {local} from './journey-copy.mjs';
 
 const day=86400000;
@@ -12,6 +12,7 @@ const schoolNames={
 const ruleIds=['double-charge','counter-recharge'];
 const integer=(value,max)=>Number.isSafeInteger(value)&&value>=0?Math.min(max,value):0;
 const positive=(value,max)=>Number.isFinite(value)&&value>0?Math.min(max,value):0;
+const aidNames={flower:'白花',spring:'引泉',star:'流星露',shell:'琥珀甲'};
 
 export function weeklyRuleAt(time=Date.now()){
   const hongKongDate=new Date(time+8*60*60*1000);
@@ -106,11 +107,16 @@ export class ExpeditionSummary {
   constructor(snapshot){
     this.counters=integer(snapshot?.counters,99999);
     this.blessingDamage=positive(snapshot?.blessingDamage,1e9);
+    this.reclaimed=positive(snapshot?.reclaimed,1e8);
     this.schools=Object.fromEntries(Object.keys(schoolNames).map(key=>[key,{
       damage:positive(snapshot?.schools?.[key]?.damage,1e9),
       procs:integer(snapshot?.schools?.[key]?.procs,99999),
     }]));
     this.danger=Array.from({length:101},(_,floor)=>positive(snapshot?.danger?.[floor],1e6));
+    this.aid=Object.fromEntries(Object.keys(aidNames).map(id=>[id,{
+      heal:positive(snapshot?.aid?.[id]?.heal,1e8),shield:positive(snapshot?.aid?.[id]?.shield,1e8),
+      saves:integer(snapshot?.aid?.[id]?.saves,99999),
+    }]));
     this.lastCounter=-Infinity;
   }
 
@@ -122,6 +128,14 @@ export class ExpeditionSummary {
   }
 
   school(key){if(Object.hasOwn(this.schools,key)) this.schools[key].procs++;}
+
+  blessingAid(id,{heal=0,shield=0,save=false}){
+    if(!Object.hasOwn(this.aid,id))return;
+    const item=this.aid[id];
+    item.heal+=positive(heal,1e8);
+    item.shield+=positive(shield,1e8);
+    if(save)item.saves++;
+  }
 
   damageBlessing(before,after,key){
     const dealt=Math.max(0,before-Math.max(0,after));
@@ -136,7 +150,8 @@ export class ExpeditionSummary {
   }
 
   snapshot(){
-    return {counters:this.counters,blessingDamage:this.blessingDamage,schools:this.schools,danger:this.danger};
+    return {counters:this.counters,blessingDamage:this.blessingDamage,schools:this.schools,danger:this.danger,aid:this.aid,
+      reclaimed:this.reclaimed};
   }
 
   result(){
@@ -171,5 +186,27 @@ export function expeditionScoreCard(summary,weekly){
     rows.append(row);
   }
   card.append(rows);
+  const contributions=Object.entries(summary.aid).filter(([,item])=>item.heal>=.5||item.shield>=.5||item.saves);
+  if(contributions.length){
+    const section=node('section');
+    section.className='run-blessing-contributions';
+    section.append(node('h4',local('祝福實戰支援','祝福实战支援','Blessing support','祝福の戦闘支援')));
+    const list=node('dl');
+    for(const [id,item] of contributions){
+      const {heal,shield,saves}=item;
+      const measures=[];
+      if(heal>=.5)measures.push(local('回復 '+digits.format(heal),'回复 '+digits.format(heal),
+        'Healed '+digits.format(heal),'回復 '+digits.format(heal)));
+      if(shield>=.5)measures.push(local('擋傷 '+digits.format(shield),'减伤 '+digits.format(shield),
+        'Damage prevented '+digits.format(shield),'軽減 '+digits.format(shield)));
+      if(saves)measures.push(local('救命 '+digits.format(saves)+' 次','救命 '+digits.format(saves)+' 次',
+        'Lethal hits survived '+digits.format(saves),'致命打を耐えた回数 '+digits.format(saves)));
+      const row=node('div');
+      row.append(node('dt',t(aidNames[id])),node('dd',measures.join(' · ')));
+      list.append(row);
+    }
+    section.append(list);
+    card.append(section);
+  }
   return card;
 }

@@ -70,7 +70,7 @@ function eligible(mesh){
 
 // The rig still controls every joint independently. Only opaque rigid pieces
 // share a draw. Cloth, particles and translucent geometry keep their own passes.
-export function packRigidRig(root,meshes,materials,branches){
+export function packRigidRig(root,meshes,materials,branches,onPack){
   const partitions=new Map();
   for(const mesh of meshes){
     if(!eligible(mesh))continue;
@@ -126,7 +126,11 @@ export function packRigidRig(root,meshes,materials,branches){
         if(source.emissive)material.emissiveIntensity=source.emissiveIntensity;
       };
       anchor.add(batch);
+      let offset=0;
       for(const mesh of entries){
+        const count=mesh.geometry.attributes.position.count;
+        onPack?.(mesh,batch.geometry,offset,count);
+        offset+=count;
         mesh.removeFromParent();
         mesh.geometry.dispose();
       }

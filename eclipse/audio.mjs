@@ -1,5 +1,5 @@
 import {huntById} from './relic-arsenal.mjs?v=weapon-audit-1';
-import {PulseScore} from './score.mjs?v=opening-pace-1';
+import {battleMusicCue,PulseScore} from './score.mjs?v=adaptive-score-1';
 import {playWardenVoice} from './warden-voices.mjs';
 import {playRelicVoice} from './relic-voices.mjs?v=forged-arsenal-1';
 import {readComfort} from './comfort-settings.mjs';
@@ -93,6 +93,21 @@ export class Audio {
     else this.limiter.connect(destination);
   }
 
+  behindStone(emit){
+    this.muffled=true;
+    try{emit();}finally{this.muffled=false;}
+  }
+
+  routeCue(envelope){
+    const bus=this.cueBus??this.impactBus??this.master;
+    if(!this.muffled){envelope.connect(bus);return;}
+    const filter=this.context.createBiquadFilter();
+    filter.type='lowpass';
+    filter.frequency.value=900;
+    filter.Q.value=.45;
+    envelope.connect(filter).connect(bus);
+  }
+
   note(freq, endFreq, when, duration, volume, shape = 'sine', attack = .012) {
     if (!this.context || this.muted) return;
     const osc = this.context.createOscillator();
@@ -103,7 +118,7 @@ export class Audio {
     envelope.gain.setValueAtTime(.0001,when);
     envelope.gain.exponentialRampToValueAtTime(volume,when+attack);
     envelope.gain.exponentialRampToValueAtTime(.0001,when+duration);
-    osc.connect(envelope).connect(this.cueBus??this.impactBus??this.master);
+    this.routeCue(osc.connect(envelope));
     osc.start(when);
     osc.stop(when+duration);
   }
@@ -120,7 +135,7 @@ export class Audio {
     env.gain.setValueAtTime(volume,when);
     env.gain.exponentialRampToValueAtTime(.0001,when+duration);
     source.buffer = this.noise;
-    source.connect(filter).connect(env).connect(this.cueBus??this.impactBus??this.master);
+    this.routeCue(source.connect(filter).connect(env));
     source.start(when);
     source.stop(when+duration);
   }
@@ -319,6 +334,17 @@ export class Audio {
     } else if (boss) this.note(233,97,now,.16,.092,'triangle',.012);
   }
 
+  weaponContact(kind){
+    if(!this.context||this.muted)return;
+    const now=this.context.currentTime;
+    if(now-(this.lastWeaponContact??-Infinity)<.11)return;
+    this.lastWeaponContact=now;
+    if(kind==='glance'){
+      this.rasp(now,.072,.086,3650);
+      this.note(842,492,now,.08,.045,'triangle',.009);
+    }else this.rasp(now,.035,.048,2180);
+  }
+
   attack(weapon,step,phase,pulse=0) {
     if (!this.context||this.muted) return;
     const {noise,pitch,shape}=attackVoices[weapon]??attackVoices[huntById.get(weapon)?.combo]??attackVoices.tiger;
@@ -434,8 +460,16 @@ export class Audio {
     playRelicVoice(this,id,'hit',linked);
   }
 
+  setMusicScene(state,enemies,time) {
+    const cue=state==='play'?battleMusicCue(enemies,time):'reward';
+    if(cue===this.musicCue)return;
+    this.musicCue=cue;
+    this.update();
+  }
+
   update() {
     this.soundtrack?.sync();
-    this.score.mix(this.active&&!this.soundtrack?.available,this.danger,this.counterDuck);
+    const active=this.active&&!globalThis.document?.hidden&&!this.soundtrack?.selected;
+    this.score.mix(active,this.musicCue??(this.danger?'boss':'explore'),this.counterDuck);
   }
 }

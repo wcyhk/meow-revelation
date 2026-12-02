@@ -1,4 +1,4 @@
-import {mountBestiary,poseBestiary,removeBestiary} from './bestiary-models.mjs?v=journey-handoff-1';
+import {mountBestiary,poseBestiary,removeBestiary,markBestiaryImpact} from './bestiary-models.mjs?v=journey-handoff-1';
 import {ModelReserve} from './model-reserve.mjs?v=twin-rig-1';
 import {format, t as textForLocale} from './locale.mjs';
 import {shapeAura} from './boss-aura.mjs?v=emberlight-1';
@@ -25,35 +25,27 @@ import {loadPaintedActors} from './actor-art.mjs?v=ascendant-1';
 import {GroveLight} from './grove-light.mjs?v=emberlight-1';
 import {skillSigil} from './skill-sigils.mjs?v=weapon-audit-1';
 import {summonModel,summonMuzzle} from './relic-summons.mjs?v=relic-awakenings-1';
-import {awakeningFx} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
-import {hasRelicSkillSculpt,relicSkillSculpt} from './relic-skill-sculpts.mjs?v=forged-arsenal-1';
 import {relicGrip} from './relic-models.mjs?v=armory-art-1';
 import {huntById} from './relic-arsenal.mjs?v=weapon-audit-1';
 import {pawPositions,weaponGrips} from './weapon-grips.mjs?v=armory-art-1';
 import {elementStyle,particleContours,weaponElements} from './elemental-fx.mjs?v=nightforge-1';
-import {paoArrival,paoCastWindup,paoSharedGeometry,paoStrike} from './pao-effects.mjs?v=emberlight-1';
-import {ornamentSpell,spellGeometry} from './spell-layers.mjs?v=emberlight-1';
+import {paoArrival,paoCastWindup,paoSharedGeometry} from './pao-effects.mjs?v=emberlight-1';
+import {spellGeometry} from './spell-layers.mjs?v=emberlight-1';
 import {SpellLighting} from './spell-lighting.mjs?v=forgeburst-1';
 import {loadSculptMaterials} from './sculpt-material.mjs?v=sculpted-1';
 import {frameWardenShot,wardenShotMix} from './warden-transformation.mjs';
 import {battleCloseupMix,frameBattleCloseup} from './battle-closeup.mjs';
-import {WardenGround,wardenStrikeLook} from './warden-ground.mjs?v=warden-echo-1';
+import {wardenStrikeLook} from './warden-ground.mjs?v=warden-echo-1';
 import {friendlyWarningInk,wardenThreatPhase} from './threats.mjs?v=journey-handoff-1';
 import {bossEffect,bossEffectsFor} from './boss-vfx.mjs';
 import {AttackWarnings} from './attack-warnings.mjs?v=mobile-combat-ui-1';
 import {defaultWarningAppearance,warningAppearance,warningPatternGLSL,
   dangerColor,dangerEdge,allyColor,allyEdge} from './hud-warning-style.mjs';
-import {CombatSpellFx} from './combat-spell-fx.mjs?v=boss-skill-cues-1';
+import {CombatSpellFx} from './combat-spell-fx.mjs?v=library-alignment-1';
 import {relicVfx,relicVfxRadius} from './relic-vfx.mjs';
-import {relicPerformances} from './relic-performances.mjs?v=forged-arsenal-1';
-import {relicGestureFx} from './relic-performance-fx.mjs?v=forged-arsenal-1';
+import {spellAsset,threatSpellGeometry} from './spell-library.mjs';
 
 const PI = Math.PI;
-const baseCastLooks={
-  tiger:'line',dragon:'rain',phoenix:'wave',turtle:'guard',qilin:'storm',flameblade:'rain',
-  stormbow:'line',windhalberd:'cone',frostlute:'wave',chakra:'ring',reaper:'drain',
-  bell:'ring',fangs:'cone',cannon:'volley',
-};
 const spellIndex=(id='')=>Array.from(id).reduce((hash,char)=>(hash*31+char.charCodeAt(0))%65521,0);
 const projectileProfiles={
   ice:{shape:new T.IcosahedronGeometry(.18,0),stretch:2.08,width:.61,glow:.64},
@@ -103,21 +95,12 @@ const moonArrowGeometry=moonArrowSteps.map((_,index)=>{
   return new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(vertices,3));
 });
 const actorPlane = new T.PlaneGeometry(1,1,12,16);
-const relicShard=new T.OctahedronGeometry(1);
 const relicWallShape=new T.CylinderGeometry(.13,.68,1.72,5);
 const guardianCrest=new T.TorusGeometry(.66,.021,5,32);
 const morphMasks={
   'fox-doll':new T.ConeGeometry(.29,.75,4),
   hundun:new T.IcosahedronGeometry(.65,0),
 };
-const fallingRock=new T.DodecahedronGeometry(1,0);
-const fallingTower=[.73,.53,.32].map((width,index)=>new T.CylinderGeometry(width*.66,width,.43-index*.045,4));
-const featherBlade=new T.OctahedronGeometry(1).scale(.24,.10,.08);
-const batWing=new T.ConeGeometry(.31,.62,3).rotateZ(Math.PI/2);
-const fallingStar=new T.TorusKnotGeometry(.34,.087,28,5,2,3);
-const beamColumn=new T.CylinderGeometry(.08,.24,1,8);
-const handPalm=new T.SphereGeometry(.58,8,6);
-const handFinger=new T.CapsuleGeometry(.13,.39,3,5);
 const floorPose = new T.Quaternion().setFromEuler(new T.Euler(-PI/2,0,0));
 const sceneAngle = new T.Vector3(0, 13.65, 23.5).normalize();
 const followHeight=1.04;
@@ -463,10 +446,6 @@ export class Scenery {
     this.sealFx(0,0,tint,2);
     this.motion.ribbon(this.motion.cut,point,tint,.3);
     this.motion.impactLight(point,tint,1,0);
-    ornamentSpell(this,point,{action:'line',element:'lightning',tint,radius:2});
-    ornamentSpell(this,point,{action:'entrance',element:'stone',tint,radius:2});
-    awakeningFx(this,'lens',point,tint,{y:.75,life:.5});
-    awakeningFx(this,'hourglass',point,tint,{y:.75,life:.5},'ice-orb');
     const group=new T.Group();
     const samples=this.effects.splice(0);
     for(const {mesh} of samples)group.add(mesh);
@@ -630,7 +609,7 @@ export class Scenery {
     if(!valid())return;
     const scratch=Object.create(this);
     const group=new T.Group();
-    Object.assign(scratch,{scene:group,stage,effects:[],feedback:{subdued:this.feedback.subdued,kick(){},surge(){}},
+    Object.assign(scratch,{scene:group,stage,effects:[],combatSpellFx:null,feedback:{subdued:this.feedback.subdued,kick(){},surge(){}},
       spellLighting:{emit(){}},spark(){},elementBurst(){}});
     scratch.motion=Object.assign(Object.create(this.motion),{view:scratch,budget:0});
     const samples=[];
@@ -653,8 +632,6 @@ export class Scenery {
         this.cutaway.material(mirror.material);
         samples.push(mirror);
         if(specs.some(guard=>guard.finalWarden)){
-          this.wardenGround??=new WardenGround(this.scene,this.mobile);
-          this.wardenGround.warmup(group);
           scratch.moonEscapeGuide({from:{x:0,z:0},angle:0,length:2.7},.5);
         }
         scratch.bossCue({x:0,z:0,spec},'phase');
@@ -693,7 +670,10 @@ export class Scenery {
       const phase=spec.phases?.length?1:0;
       for(const pattern of [spec.attacks?.[0],spec.attacks?.[1],spec.finishing]){
         const profile=bossEffect(pattern,phase,spec);
-        if(profile)leadEffects.add(profile.id);
+        if(profile){
+          const shape=profile.placement==='line'?'line':profile.placement==='projectile'?'projectile':'area';
+          leadEffects.add(spellAsset(profile.id,shape,spec.effect));
+        }
       }
     }
     return this.combatSpellFx.warmBossEffects(leadEffects,this.feedback.subdued,
@@ -706,7 +686,6 @@ export class Scenery {
     this.bossFrame={zoom:1,x:0,y:0};
     this.feedback.clear();
     this.spellLighting.reset();
-    this.wardenGround?.reset();
     this.sigilPreview.visible=this.sigilBurst.visible=false;
     this.previewAim(null);
     this.sigilPreview.material.opacity=0;
@@ -1111,166 +1090,55 @@ export class Scenery {
   }
 
   relicPulse(weapon,point,radius,index=0) {
-    this.elementBurst(point.x,.35,point.z,weapon.tone,weapon.effect,index===0?12:7,.91+radius*.08);
-    if(index===0)this.spellAccent(point,{action:weapon.spell.action==='storm'?'storm':'circle',
-      element:weapon.element,tint:weapon.tone,radius,seed:weapon.sigil,power:.72});
-    if(index===0||index%3===2){
-      const crest=this.addEffect(plane,{...point,y:.091},weapon.tone,.51,
-        {map:this.relicTexture(weapon.id),scale:radius*1.46,growth:.54,opacity:.67,fade:true,order:36});
-      crest.spin=(weapon.sigil%2?1:-1)*(.36+weapon.sigil%7*.18);
-    }
-    if(index%2===0){
-      const size=.19+radius*.20;
-      const shard=this.addEffect(relicShard,{...point,y:.63},weapon.tone,.29,
-        {scale:size,growth:size*.48,opacity:.66,angle:index*.82+weapon.sigil*.23,fade:true,order:68});
-      shard.mesh.rotation.z=.46+weapon.sigil%6*.17;
-    }
+    return this.relicArea(weapon,point,radius,{primary:index===0,duration:.94});
   }
 
   relicFall(weapon,point,radius,index) {
-    const {look}=weapon.spell;
-    const landing={...point,y:.11};
-    const fall=(shape,x,z,scale,y=0,tint=weapon.tone)=>{
-      const fx=this.addEffect(shape,{x,y:4+y,z},tint,.25,
-        {scale,opacity:.96,angle:Math.PI/4+index*.7,blend:false,order:65});
-      fx.vertical={from:4+y,to:.28+y,duration:.18};
-      fx.combatClock=true;
-      return fx;
-    };
-    if(look==='thunderfall'){
-      this.bolt({...point,y:5.4},landing,weapon.tone,2.0);
-    }else if(look==='pagoda'){
-      fallingTower.forEach((tier,i)=>fall(tier,point.x,point.z,.86+radius*.18,.34+i*.30,
-        i%2?0xffedc3:weapon.tone));
-    }else if(look==='fallen-arm'){
-      const blade=forge(weapon);
-      const fx=this.addEffect(relicShard,{...point,y:4},weapon.tone,.27,{opacity:0,order:69});
-      blade.rotation.z=Math.PI;
-      blade.scale.setScalar(.82);
-      fx.mesh.add(blade);
-      fx.vertical={from:4,to:.72,duration:.18};
-      fx.cleanup=()=>disposeForge(blade);
-      fx.combatClock=true;
-      if(weapon.element==='lightning')this.bolt({...point,y:4.7},landing,weapon.tone,1.22);
-    }else if(look==='boulder'){
-      for(let i=0;i<3;i++){
-        const angle=i*2.399+index*.9;
-        const rock=fall(fallingRock,point.x+Math.cos(angle)*.67,point.z+Math.sin(angle)*.67,.28+(i===0?.31:.07),i*.39);
-        rock.spin=5+i;
-      }
-    }else{
-      const shape=look==='stars'?fallingStar:look==='thunder-orbs'?handPalm:relicShard;
-      const fx=fall(shape,point.x,point.z,.32+radius*.21);
-      fx.spin=7.4;
-      if(look==='thunder-orbs')this.sealFx(point.x,point.z,weapon.tone,radius,.82);
-    }
-  }
-
-  relicOrbShot(shot,duration,tint) {
-    const {origin,dx,dz,reach}=shot;
-    const orb=this.addEffect(handPalm,origin,tint,duration,{scale:.26,opacity:.94,order:94});
-    orb.travel={x:dx*reach/duration,z:dz*reach/duration};
-    orb.spin=12;
-    orb.combatClock=true;
-    this.motion.flash(origin,tint,.82);
-  }
-
-  relicFeatherShot(shot,duration,tint) {
-    const {origin,dx,dz,reach}=shot;
-    const feather=this.addEffect(featherBlade,origin,tint,duration,
-      {scale:2.0,opacity:.94,angle:-Math.atan2(dz,dx),order:94});
-    feather.travel={x:dx*reach/duration,z:dz*reach/duration};
-    feather.combatClock=true;
-    this.spark(origin.x,origin.y,origin.z,tint,4,.54,'gold',Math.atan2(dz,dx));
-  }
-
-  relicBats(point,tint,radius,index) {
-    const angle=index*2.399;
-    for(let i=0;i<(this.mobile?2:3);i++){
-      const a=angle+i*2.09;
-      for(const side of [-1,1]){
-        const wing=this.addEffect(batWing,{x:point.x+Math.cos(a)*radius*.42,
-          y:.64+i*.16,z:point.z+Math.sin(a)*radius*.42+side*.22},tint,.36,
-          {scale:.65,opacity:.86,angle:-a+side*.62,order:81,fade:true});
-        wing.travel={x:Math.cos(a+1.9)*2.9,z:Math.sin(a+1.9)*2.9};
-        wing.animate=()=>wing.mesh.rotation.x=Math.sin(wing.age*32)*side*.62;
-      }
-    }
+    const origin={x:point.x,y:Math.min(7,3.9+radius*.42),z:point.z};
+    const destination={x:point.x,y:.20,z:point.z};
+    return this.relicProjectile(weapon,origin,destination,.18,1.15,{primary:index===0,duration:.48});
   }
 
   relicColumn(weapon,point,radius) {
-    const top={...point,y:3.2};
-    const jewel=this.addEffect(handPalm,top,weapon.tone,.37,{scale:.37,growth:.25,opacity:.98,order:75,fade:true});
-    jewel.spin=6.2;
-    const beam=this.addEffect(beamColumn,{...point,y:1.65},weapon.tone,.28,
-      {scale:radius*.70,opacity:.65,order:73,fade:true});
-    beam.stretchY=3.25/(radius*.70);
-    const core=this.addEffect(beamColumn,{...point,y:1.63},0xfff6e2,.23,
-      {scale:.31,opacity:.88,order:74,fade:true});
-    core.stretchY=10.15;
-    this.motion.flash(top,weapon.tone,1.24);
+    return this.relicLine(weapon,{x:point.x,y:3.2,z:point.z},{x:point.x,y:.22,z:point.z},
+      radius,{duration:.65});
   }
 
   relicRise(weapon,point,bearing,radius) {
-    const hand=weapon.spell.look==='hand';
-    const reach=(hand?.78:1.0)+radius*.16;
-    for(let i=0;i<(hand?6:4);i++){
-      const angle=bearing+i*2.399;
-      const gap=(i?(.25+.11*(i%3))*radius:0);
-      const fx=this.addEffect(hand?(i?handFinger:handPalm):weapon.element==='ice'?relicShard:fallingRock,
-        {x:point.x+Math.cos(angle)*gap,y:.08,z:point.z+Math.sin(angle)*gap},i%2?weapon.tone:0xe4d4bc,.43,
-        {scale:i===0?.74:.43,opacity:.9,blend:false,angle,order:69,fade:true});
-      fx.vertical={from:-.23,to:(i?reach*.62:reach)*(.72+(i%3)*.19),duration:.13};
-      fx.mesh.rotation.z=i===0?-.16:Math.sin(angle)*.45;
-      fx.stretchY=weapon.element==='ice'?2.5:hand?1.8:1.57;
-    }
+    return this.relicArea(weapon,point,radius,{angle:bearing,primary:false});
   }
 
   relicStorm(weapon,point,radius,duration) {
-    const {look}=weapon.spell;
-    if(look==='blade-wheel'){
-      this.motion.spinningDisk(point.x,point.z,1,0,0,weapon.tone,0,true,duration,radius*.82);
-    }else{
-      this.motion.vortex(point.x,point.z,radius,weapon.tone,duration);
-    }
-    this.elementBurst(point.x,.34,point.z,weapon.tone,weapon.effect,this.mobile?6:11,1.11);
+    return this.relicArea(weapon,point,radius,{duration});
   }
 
-  relicAura(weapon,unit,duration,morph=false) {
-    const seal=this.addEffect(plane,{x:unit.x,y:.095,z:unit.z},weapon.tone,duration,
-      {map:this.relicTexture(weapon.id),scale:3.4,growth:.36,opacity:.49,fade:true,order:31});
-    seal.follow=unit;
-    seal.spin=1.34;
-    if(morph){
-      for(const side of [-1,1]){
-        const mask=this.addEffect(relicShard,{x:unit.x,y:1.2,z:unit.z},weapon.tone,duration,
-          {scale:.61,growth:.23,opacity:.76,angle:side*.65,fade:true,order:75});
-        mask.follow=unit;
-        mask.orbit=side*(.60+weapon.sigil%4*.055);
-        mask.mesh.rotation.z=side*.43;
-      }
-    }
+  relicAura(weapon,unit,duration) {
+    return this.relicArea(weapon,unit,relicVfxRadius(weapon),{follow:unit,duration});
   }
 
   relicWall(weapon,point,bearing,duration) {
     const wall=this.addEffect(relicWallShape,{...point,y:.92},weapon.tone,duration,
-      {scale:.85,growth:.13,opacity:.65,angle:-bearing,fade:true,order:65});
+      {scale:.85,opacity:.42,angle:-bearing,fade:true,order:65});
     wall.mesh.rotation.z=.19;
+    this.relicArea(weapon,point,1.05,{asset:'magic-barrier',angle:bearing,duration,primary:false});
   }
 
   relicCompanion(weapon,point,duration) {
-    this.spellAccent(point,{action:'minion',element:weapon.element,tint:weapon.tone,radius:1.78,seed:weapon.sigil,power:.87});
-    this.elementBurst(point.x,.14,point.z,weapon.tone,weapon.effect,this.mobile?7:12,1.14);
+    this.relicArea(weapon,point,1.78,{asset:'astral-gate',duration:1.12});
     return summonModel(this,weapon,point,duration);
   }
 
-  relicShot(summon,point,angle,target,tint) {
+  relicShot(summon,point,angle,target,tint,clock) {
     const origin=summonMuzzle(summon,point,angle,target);
     const {dx,dz}=origin;
     const reach=Math.max(.04,(target.x-origin.x)*dx+(target.z-origin.z)*dz);
     const duration=Math.max(.065,reach/27);
-    this.motion.rifle(origin,dx,dz,reach,tint,duration,true);
-    return {origin,dx,dz,reach,duration};
+    const start=clock();
+    const travel=()=>reach*Math.min(1,Math.max(0,(clock()-start)/duration));
+    const projectile={get x(){return this.contact?.x??origin.x+dx*travel();},
+      get z(){return this.contact?.z??origin.z+dz*travel();},y:origin.y,dx,dz,remaining:duration+.20,ended:false};
+    this.libraryCast('arcane-missile','projectile',origin,1.12,tint,'gold',{track:projectile});
+    return {origin,dx,dz,reach,duration,projectile};
   }
 
   relicLunge(familiar,from,target,angle) {
@@ -1470,6 +1338,9 @@ export class Scenery {
         weaponPoint.set(unit.dx*.62,.76,unit.dz*.62).normalize();
         if(mount)aimMount(model,mount,unit.dx,unit.dz);
         else model.quaternion.setFromUnitVectors(weaponUp,weaponPoint);
+      }else if(spec.carry>.15&&!fall&&!roll){
+        model.rotateX(.50*spec.carry);
+        model.rotateZ(direction*.43*spec.carry);
       }
       if (fall>0) {
         handPoint.y=Math.max(.10,handPoint.y);
@@ -1805,49 +1676,57 @@ export class Scenery {
 
   spellAccent(point,spec) {
     this.spellLighting.emit(point,spec);
-    return ornamentSpell(this,point,spec);
+    const {action,element,tint,radius,angle=0}=spec;
+    if(!this.combatSpellFx)return;
+    if(action==='line'||action==='cone'){
+      const target={x:point.x+Math.cos(angle)*radius,y:point.y??.42,z:point.z+Math.sin(angle)*radius};
+      return this.libraryCast(spec.asset,'line',point,radius*.36,tint,element,{target,angle});
+    }
+    return this.libraryCast(spec.asset,'area',point,radius,tint,element);
   }
 
-  prepareSkill(hero,weapon,aim,visual,wind) {
-    const angle=Math.atan2(aim.dz,aim.dx);
-    const hand=visual?.weapon?.model?.position;
-    const point={x:hand?.x??hero.x+aim.dx*.35,y:Math.max(.55,hand?.y??.87),z:hand?.z??hero.z+aim.dz*.35};
-    const performance=relicPerformances[weapon.id];
-    if(performance&&this.motion.accent())awakeningFx(this,performance.opening[1],point,weapon.tone,
-      {y:point.y,size:.57,growth:-.48,opacity:.81,life:wind+.12,angle:-angle,spin:3.8});
-    const config=relicVfx[weapon.id];
-    if(config?.[1]!=='self')this.addEffect(this.disc,{x:aim.center.x,y:.073,z:aim.center.z},weapon.tone,
-      wind+.18,{scale:.44,growth:.45,opacity:.32,fade:true,order:26});
+  libraryCast(asset,shape,point,radius,tint,element,options={}) {
+    const id=spellAsset(asset,shape,element);
+    const {duration=1.05,follow=null,primary=true,...motion}=options;
+    return this.combatSpellFx?.cue(id,point,radius,duration,tint,follow,this.feedback.subdued,{primary,...motion});
+  }
+
+  relicArea(weapon,point,radius,options={}){
+    return this.libraryCast(options.asset??relicVfx[weapon.id]?.[0],'area',{x:point.x,y:point.y??.055,z:point.z},
+      radius,weapon.tone,weapon.element??weaponElements[weapon.id]??weapon.effect,options);
+  }
+
+  relicLine(weapon,from,to,radius,options={}){
+    const start={x:from.x,y:from.y??.55,z:from.z};
+    const target={x:to.x,y:to.y??start.y,z:to.z};
+    return this.libraryCast(options.asset??relicVfx[weapon.id]?.[0],'line',start,radius,weapon.tone,
+      weapon.element??weaponElements[weapon.id]??weapon.effect,{...options,angle:Math.atan2(to.z-from.z,to.x-from.x),target});
+  }
+
+  relicProjectile(weapon,origin,destination,travelSeconds,radius,options={}){
+    return this.libraryCast(options.asset??relicVfx[weapon.id]?.[0],'projectile',origin,radius,weapon.tone,
+      weapon.element??weaponElements[weapon.id]??weapon.effect,{...options,target:destination,travelSeconds});
+  }
+
+  relicRush(weapon,hero){
+    const track={get x(){return hero.x;},get z(){return hero.z;},y:.55,
+      dx:hero.rollX,dz:hero.rollZ,get ended(){return hero.rolling<=0;},remaining:hero.rollDuration+.2};
+    this.libraryCast('spiral-gale','projectile',track,.9,weapon.tone,weapon.element,{track});
+  }
+
+  prepareSkill(hero,weapon,aim,visual) {
+    const grip=visual?.weapon?.model?.position;
+    const point={x:grip?.x??hero.x+aim.dx*.35,y:Math.max(.55,grip?.y??.87),z:grip?.z??hero.z+aim.dz*.35};
+    this.spellLighting.emit(point,{action:'weapon-release',tint:weapon.tone,radius:1.24,power:.61,sourceHeight:true});
   }
 
   showRelicVfx(weapon,id,point,aim,options={}) {
-    const {primary=true,follow=null,socket=null}=options;
-    const radius=relicVfxRadius(weapon);
-    const duration=id==='rift-arrowfall'?1.35:primary?1.22:.88;
-    const angle=Math.atan2(aim.dz,aim.dx);
-    this.combatSpellFx.cue(id,point,radius,duration,weapon.tone,follow,this.feedback.subdued,
-      {primary,target:{...aim.center,y:.40},angle,socket});
-  }
-
-  releaseRelicVfx(hero,weapon,aim,visual,cue){
-    const config=relicVfx[weapon.id];
-    if(!config||config[1]==='land')return;
-    const [id,location]=config;
-    const target=aim.center;
-    const hand=visual?.weapon?.model?.position;
-    const source=location==='lane'?{x:hand?.x??hero.x+aim.dx*.48,y:Math.max(.54,hand?.y??.81),z:hand?.z??hero.z+aim.dz*.48}:hero;
-    const point=location==='aim'?target:source;
-    this.showRelicVfx(weapon,id,point,aim,{socket:visual?.weapon?.model,follow:location==='self'?hero:null});
-    if(cue)cue.signature=true;
+    this.relicArea(weapon,point,relicVfxRadius(weapon),{...options,asset:id,angle:Math.atan2(aim.dz,aim.dx)});
   }
 
   relicImpactVfx(cue,point){
     const {weapon,aim}=cue;
-    const [id,location,extra]=relicVfx[weapon.id]??[];
-    if(location==='land'&&!cue.signature){
-      this.showRelicVfx(weapon,id,point,aim);
-      cue.signature=true;
-    }
+    const extra=relicVfx[weapon.id]?.[2];
     if(extra&&extra!=='prism-parry'&&!cue.extraPlayed){
       this.showRelicVfx(weapon,extra,point,aim,{primary:false});
       cue.extraPlayed=true;
@@ -1859,16 +1738,7 @@ export class Scenery {
     const element=weapon.element??weaponElements[weapon.id]??weapon.effect;
     const angle=Math.atan2(dz,dx);
     const point={x:hero.x+dx*.24,y:.34,z:hero.z+dz*.24};
-    this.elementBurst(point.x,point.y,point.z,weapon.tone,element,12,1.0,angle);
-    const performance=relicPerformances[weapon.id];
-    if(performance){
-      this.spellLighting.emit(point,{action:'weapon-release',element,tint:weapon.tone,radius:1.88,power:.76,sourceHeight:true});
-      relicGestureFx(this,performance.opening,point,weapon.tone,angle,false,hasRelicSkillSculpt(weapon.id));
-    }else if(!weapon.awakening){
-      this.spellAccent({x:hero.x,y:.15,z:hero.z},{action:weapon.spell?.action??baseCastLooks[weapon.id],element,
-        tint:weapon.tone,radius:weapon.spell?.action==='minion'?1.64:2.06,angle,
-        seed:weapon.sigil??spellIndex(weapon.id),power:.87});
-    }
+    this.spellLighting.emit(point,{action:'weapon-release',element,tint:weapon.tone,radius:1.88,power:.76,sourceHeight:true});
     if(element==='water'||element==='fire')this.feedback.surge(element,hero,.64);
   }
 
@@ -1876,20 +1746,12 @@ export class Scenery {
     const {effect,tint,height}=unit.spec;
     const point={x:unit.x+Math.cos(bearing)*.38,y:Math.max(.35,height*.36),z:unit.z+Math.sin(bearing)*.38};
     this.spellLighting.emit(point,{action:'weapon-release',element:effect,tint,radius:1.65,power:.78,sourceHeight:true});
-    this.elementBurst(point.x,point.y,point.z,tint,effect,this.mobile?5:8,.87,bearing);
   }
 
-  skillContact(unit,weapon,linked,origin){
+  skillContact(unit,weapon,linked){
     const element=weapon.element??weaponElements[weapon.id]??weapon.effect;
-    const angle=Math.atan2(unit.z-origin.z,unit.x-origin.x);
     const point={x:unit.x,y:Math.max(.42,unit.spec.height*.42),z:unit.z};
     this.spellLighting.emit(point,{action:'weapon-release',element,tint:weapon.tone,radius:linked?2.25:1.55,power:linked?.93:.76,sourceHeight:true});
-    this.elementBurst(point.x,point.y,point.z,weapon.tone,element,this.mobile?6:10,.92,angle);
-    const performance=relicPerformances[weapon.id];
-    if(performance){
-      relicGestureFx(this,performance.contact,point,weapon.tone,angle,true,hasRelicSkillSculpt(weapon.id));
-      this.spark(point.x,point.y,point.z,0xffeed2,this.mobile?4:7,1.05,'flare',angle);
-    }
   }
 
   effectMaterial(key,create) {
@@ -2054,6 +1916,7 @@ export class Scenery {
     const heavy=kind==='heavy';
     const shield=kind==='block'||kind==='break';
     const pao=unit.visual?.bestiary?.pao;
+    if(unit.kind==='boss'&&visual?.bestiary)markBestiaryImpact(visual.bestiary,origin,kind,tint,unit);
     this.feedback.impact(visual,kind,angle);
     const impactColor=shield?0xa7edff:tint;
     if(heavy)this.spellLighting.emit({x,y:height,z},{action:'impact',element:'gold',tint:impactColor,radius:1.22,power:.6});
@@ -2244,156 +2107,33 @@ export class Scenery {
   }
 
   threatImpact(hazard) {
-    const {kind,x,z,radius,tint,width,angle,pattern,effect,owner}=hazard;
+    const {kind,x,z,radius,tint,effect}=hazard;
     const phase=wardenThreatPhase(hazard);
-    const authored=this.bossSpell(hazard);
-    if(phase!==null){
-      this.wardenGround??=new WardenGround(this.scene,this.mobile);
-      if(this.wardenGround.impact(hazard,phase,this.feedback.subdued)){
-        const look=wardenStrikeLook(phase);
-        this.spellLighting.emit(hazard,{
-          action:'warden-impact',element:look.light,tint:look.tint,radius,power:look.power,sourceHeight:true,
-        });
-        this.elementBurst(x,.24,z,look.tint,look.spark,authored?4:kind==='cone'?13:9,1,angle);
-        if(kind==='cone'&&!authored)this.motion.enemyCleave({...hazard,tint:look.tint});
-        return;
-      }
-    }
-    if(authored){
-      this.spellLighting.emit(hazard,{action:kind,element:effect,tint,radius,power:.68});
-      this.elementBurst(x,.21,z,tint,effect,4,.74,angle);
-      return;
-    }
+    this.bossSpell(hazard);
+    const look=phase===null?null:wardenStrikeLook(phase);
+    this.spellLighting.emit(hazard,{action:kind,element:look?.light??effect,tint:look?.tint??tint,radius,
+      power:look?.power??.68,sourceHeight:true});
     if((kind==='circle'||kind==='ring')&&radius>=2.45&&['fire','water','ice'].includes(effect)&&
        Math.hypot(x-this.focus?.x,z-this.focus?.z)<radius+3.8){
       this.feedback.surge(effect,hazard,Math.min(.93,radius*.18));
     }
-    if(owner?.visual?.bestiary?.pao&&paoStrike(this,hazard)){
-      const fire=pattern==='cinders';
-      this.spellLighting.emit(hazard,{action:kind,element:fire?'fire':'water',tint:fire?0xf68b50:0x62dfd6,radius,power:.92});
-      return;
-    }
-    const line=kind==='line',bearing=angle??0;
-    const mark=line?{x:x-Math.cos(bearing)*radius*.5,z:z-Math.sin(bearing)*radius*.5}:{x,z};
-    this.spellAccent(mark,{action:pattern==='prison'||pattern==='eclipse'?'storm':kind,element:effect,tint,
-      radius,angle:bearing,seed:spellIndex(pattern??kind),power:.76});
-    this.elementBurst(x,.24,z,tint,effect,kind==='cone'?13:9,Math.min(1.2,.74+radius*.08),angle);
-    const point={x,y:.08,z};
-    if (kind==='cone') {
-      this.motion.enemyCleave(hazard);
-      const count=this.mobile?3:5;
-      for (let index=0;index<count;index++) {
-        const sweep=angle+(index/(count-1)-.5)*width*1.64;
-        this.spark(x+Math.cos(sweep)*radius*.81,.37,z+Math.sin(sweep)*radius*.81,
-          tint,3,.77,effect,sweep);
-      }
-    } else if (kind==='line') {
-      if (['lance','pounce','sweep','feathers','barrage','jaws'].includes(pattern)) {
-        const dx=Math.cos(angle),dz=Math.sin(angle);
-        this.motion.thrust({x:x-dx*radius*.5,y:pattern==='pounce'?.30:.55,z:z-dz*radius*.5},
-          dx,dz,radius,tint,pattern==='lance'||pattern==='sweep');
-      } else {
-        const strip=new T.PlaneGeometry(radius,width*1.42).rotateX(-PI/2);
-        this.addEffect(strip,point,tint,.25,{owned:true,angle:-angle,opacity:.32,growth:.07});
-      }
-      for (let i=-2;i<=2;i++) {
-        const offset=i*radius*.17;
-        this.spark(x+Math.cos(angle)*offset,.48,z+Math.sin(angle)*offset,tint,5,1.1,effect);
-      }
-    } else if (kind==='ring') {
-      const band=circle(radius,width*.61);
-      this.addEffect(band,point,tint,.48,{owned:true,opacity:.85,growth:.16});
-      this.addEffect(circle(radius,.10),{...point,y:.18},0xffe3bf,.30,{owned:true,opacity:.85,growth:.13});
-      for (let i=0;i<8;i++) {
-        const theta=i*PI/4;
-        this.spark(x+Math.sin(theta)*radius,.30,z+Math.cos(theta)*radius,tint,3,.63,effect);
-      }
-    } else if (pattern==='prison'||pattern==='eclipse') {
-      this.vortex(x,z,radius,tint);
-    } else {
-      this.shock(x,z,tint,radius,pattern==='burst'?.92:.63);
-    }
-    if(pattern==='toll'&&this.motion.accent()) {
-      this.sealFx(x,z,tint,radius*.82,.54);
-      this.spark(x,.78,z,0xe4f5e6,this.mobile?7:12,.86,'ice');
-    }
-    const jade=owner?.visual?.bestiary?.entry.id==='m133';
-    if(jade&&effect==='fire'){
-      const samples=this.mobile?3:5;
-      for(let i=0;i<samples;i++){
-        const t=i/(samples-1)-.5;
-        const theta=line?bearing:kind==='cone'?bearing+t*width*1.7:i*PI*2/samples;
-        const spread=line?t*radius*.77:radius*(.47+.32*(i%2));
-        const cx=x+Math.cos(theta)*spread,cz=z+Math.sin(theta)*spread;
-        this.spark(cx,.42,cz,tint,this.mobile?5:8,.93,'water',theta);
-        this.spark(cx,.21,cz,0xc0854a,this.mobile?3:5,.60,'fire',theta);
-      }
-    }else if(effect==='fire'&&line&&radius>4){
-      for(const side of [-1,1]){
-        const offset=radius*.24*side;
-        const point={x:x+Math.cos(bearing)*offset,z:z+Math.sin(bearing)*offset};
-        this.spellAccent(point,{action:'spikes',element:'fire',tint,
-          radius:Math.min(2.2,radius*.64),seed:spellIndex(pattern??kind),power:.91});
-      }
-    }else if (effect==='ice'||effect==='root') {
-      const count=kind==='line'?3:this.mobile?4:6;
-      for (let index=0;index<count;index++) {
-        const theta=index*PI*2/count;
-        const offset=kind==='line'?(index-1)*radius*.30:radius*.54;
-        const cx=x+Math.cos(kind==='line'?angle:theta)*offset;
-        const cz=z+Math.sin(kind==='line'?angle:theta)*offset;
-        const spike=this.addEffect(this.shardShape,{x:cx,y:.43+(index%3)*.19,z:cz},tint,.38+index*.024,
-          {scale:.44+radius*.115,growth:.31,opacity:.75,angle:theta,fade:true,order:70});
-        spike.mesh.rotation.z=Math.sin(theta)*.27;
-      }
-    } else if (effect==='void'||effect==='web'||effect==='gold') {
-      this.addEffect(plane,{...point,y:.092},tint,.56,{map:this.battleTextures.glyph,scale:Math.min(radius,4.5)*1.73,growth:.53,opacity:.61});
-    }
   }
 
   bossSpell(hazard) {
-    const {owner,windup,kind}=hazard;
-    if(owner?.kind!=='boss'||!this.combatSpellFx)return false;
+    if(!this.combatSpellFx||hazard.kind==='release'||hazard.kind==='projectile')return false;
+    this.shownSpellHazards??=new WeakSet();
+    if(this.shownSpellHazards.has(hazard))return true;
+    this.shownSpellHazards.add(hazard);
+    const {owner,kind}=hazard;
     const pattern=hazard.tactic??(hazard.arena?'arenaBait':hazard.pattern??kind);
-    const phase=hazard.bossPhase??hazard.arenaPhase??owner.bossPhase??0;
-    const spec=hazard.relicWeapon?{...owner.spec,relicWeapon:hazard.relicWeapon}:owner.spec;
+    const phase=hazard.bossPhase??hazard.arenaPhase??owner?.bossPhase??0;
+    const spec=hazard.relicWeapon?{...owner?.spec,relicWeapon:hazard.relicWeapon}:owner?.spec;
     const profile=bossEffect(pattern,phase,spec);
-    if(!profile)return false;
-    const {id,placement,duration,seek}=profile;
-    if(placement==='projectile'&&kind!=='release')return false;
-    if(placement==='line'&&kind!=='line'&&kind!=='cone'){
-      if(pattern!=='relic-signature')return false;
-    }
-    this.bossSpellCasts??=new WeakMap();
-    const token=windup??hazard;
-    let played=this.bossSpellCasts.get(token);
-    if(played?.has(pattern))return false;
-    if(!played)this.bossSpellCasts.set(token,played=new Set());
-    played.add(pattern);
-    const {x,z}=hazard;
-    const origin=hazard.source??owner;
-    const shots=hazard.angles;
-    const angle=shots?.length?(shots[0]+shots.at(-1))*.5:hazard.angle??Math.atan2(z-origin.z,x-origin.x);
-    const dx=Math.cos(angle),dz=Math.sin(angle);
-    const range=hazard.radius??6;
-    let point={x,z,y:.11};
-    let target={x:x+dx*Math.max(1,range*.48),z:z+dz*Math.max(1,range*.48),y:.60};
-    let radius=range;
-    if(placement==='line'){
-      const offset=kind==='line'?range*.5:0;
-      point={x:x-dx*offset,z:z-dz*offset,y:.24};
-      target={x:point.x+dx*range,z:point.z+dz*range,y:.48};
-      radius=kind==='line'?Math.min(4,Math.max(1.25,(hazard.width??.8)*1.9)):Math.min(3.8,range*.52);
-    }else if(placement==='projectile'){
-      point={x,z,y:.66};
-      const lead=Math.min(7.4,(hazard.speed??7)*.82);
-      target={x:x+dx*lead,z:z+dz*lead,y:.56};
-      radius=1.7;
-    }else if(placement==='self'){
-      point={x:origin.x,z:origin.z,y:.16};
-    }
-    return this.combatSpellFx.cue(id,point,Math.min(profile.radius??radius,4.6),duration,
-      hazard.tint??spec.tint,null,this.feedback.subdued,{boss:true,primary:true,angle,target,seek})===true;
+    const {shape,from,to,radius,angle}=threatSpellGeometry(hazard);
+    const element=hazard.effect??spec?.effect;
+    const asset=kind==='summon'?(profile?.id??'astral-gate'):profile?.id;
+    return this.libraryCast(asset,shape,from,radius??1.35,hazard.tint??spec?.tint,element,
+      {boss:owner?.kind==='boss',duration:profile?.duration??.98,target:to,angle});
   }
 
   lingeringThreat(hazard,duration) {
@@ -2409,7 +2149,7 @@ export class Scenery {
     fx.spin=residue==='pull'?2.6:.15;
   }
 
-  makeProjectile(x,z,tint,effect,pattern) {
+  makeProjectile(x,z,tint,effect,pattern,flight) {
     const disc=pattern==='coins';
     const profile=disc?null:projectileProfiles[pattern==='feathers'?'feather':effect];
     const geometry=disc?this.coinShape:profile?.shape??this.projectileShape;
@@ -2429,12 +2169,28 @@ export class Scenery {
       dart.add(trail);
     }
     this.scene.add(dart);
-    this.moveProjectile(dart,x,z);
+    if(flight){
+      const {hazard,dx,dz}=flight;
+      const phase=hazard.bossPhase??hazard.owner?.bossPhase??0;
+      const spec=hazard.owner?.spec;
+      const asset=bossEffect(pattern,phase,spec)?.id;
+      const track={x,y:.57,z,dx,dz,remaining:2.95,ended:false,shown:false};
+      dart.userData.spellTrack=track;
+      this.libraryCast(asset,'projectile',track,1.1,tint,effect,
+        {track,boss:hazard.owner?.kind==='boss',primary:false});
+    }
+    this.moveProjectile(dart,x,z,flight?Math.atan2(flight.dz,flight.dx):0);
     return dart;
   }
 
   moveProjectile(dart,x,z,direction=0) {
     dart.position.set(x,.57,z);
+    const track=dart.userData.spellTrack;
+    if(track){
+      Object.assign(track,{x,z,dx:Math.cos(direction),dz:Math.sin(direction)});
+      dart.material.visible=!track.shown;
+      for(const child of dart.children)if(child!==dart.userData.techniqueRing)child.visible=!track.shown;
+    }
     dart.rotation.y=dart.userData.tail?-direction:this.time*(dart.userData.disc?14:7.4);
     if(dart.userData.tail)dart.rotation.x=Math.sin(this.time*8+x*.81)*.22;
   }
@@ -2452,13 +2208,17 @@ export class Scenery {
     }
     dart.userData.techniqueRing.material.color.setHex(tint);
     if(kind==='returned'){
+      if(dart.userData.spellTrack)dart.userData.spellTrack.ended=true;
       dart.material.color.setHex(tint);
       dart.material.emissive.setHex(tint);
       for(const item of dart.children)item.material.color.setHex(tint);
     }
   }
 
-  removeProjectile(dart) {
+  removeProjectile(dart,impact=false) {
+    if(dart.userData.spellTrack){
+      Object.assign(dart.userData.spellTrack,{ended:true,impact});
+    }
     this.scene.remove(dart);
     dart.material.dispose();
     for (const child of dart.children) child.material.dispose();
@@ -2566,24 +2326,6 @@ export class Scenery {
     // Give the prologue a frame to paint before starting the GPU work.
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     if(!valid())return;
-    if(weapon?.id==='flameblade'&&!this.bladePrepared){
-      this.bladePrepared=await this.warmMesh(this.motion.preloadBlade(),valid);
-      if(!this.bladePrepared)return;
-    }
-    const sculpt=weapon&&relicSkillSculpt(weapon.id);
-    if(sculpt){
-      this.warmedSkillSculpts??=new WeakSet();
-      if(!this.warmedSkillSculpts.has(sculpt)){
-        const sample=awakeningFx(this,undefined,hero,weapon.tone,{},weapon.id);
-        this.effects.pop();
-        try{
-          this.warmGeometry(sample.mesh);
-          this.warmedSkillSculpts.add(sculpt);
-        }finally{
-          this.release(sample);
-        }
-      }
-    }
     this.updateFrame(0,hero,true,false,enemies);
     await this.renderer.compileAsync(this.scene,this.camera);
     if(draw&&valid())this.renderer.render(this.scene,this.camera);
@@ -2653,7 +2395,6 @@ export class Scenery {
     this.combatSpellFx.update(paused||freezeWarnings?0:dt);
     this.renderEffectBatches();
     this.spellLighting.tick(paused?0:dt);
-    this.wardenGround?.tick(paused?0:dt);
     if(hero)this.updateHeroOutline(hero,dt);
     this.renderParticles(paused?0:dt,!this.feedback.subdued);
     if(this.leaves.mesh.visible)this.renderLeaves(this.feedback.subdued?0:time);
@@ -2744,7 +2485,7 @@ export class Scenery {
     const horizontal=(this.camera.right+1.3)/this.camera.zoom;
     const vertical=(this.camera.top+2)/this.camera.zoom;
     if(!dt&&motes.uploaded===motes.cursor&&motes.pixelRatio===pixelRatio)return;
-    if (ambient&&Math.random() < dt * (lowPower?6:15)) {
+    if (ambient&&Math.random() < dt * (this.warningFocus?4:lowPower?6:15)) {
       const x = (Math.random() - .5) * 28;
       const z = (Math.random() - .5) * 24;
       const point = items[this.motes.cursor++ % items.length];
@@ -2770,7 +2511,8 @@ export class Scenery {
       data[j]=p.x;data[j+1]=p.y;data[j+2]=p.z;
       data[j+3]=p.r;data[j+4]=p.g;data[j+5]=p.b;
       data[j+6]=p.size*pixelRatio;
-      data[j+7]=p.life/p.ttl*(p.gravity?1:.63);
+      const nearWarning=this.warningFocus&&!p.gravity&&(p.x-this.focus.x)**2+(p.z-this.focus.z)**2<9;
+      data[j+7]=p.life/p.ttl*(p.gravity?1:nearWarning?.19:.63);
       data[j+8]=p.shape;
     }
     geometry.setDrawRange(0,active);

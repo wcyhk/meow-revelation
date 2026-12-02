@@ -5,11 +5,11 @@ import {awakeningShapes} from '../eclipse/relic-awakening-fx.mjs';
 import {relicPerformances} from '../eclipse/relic-performances.mjs';
 import {relicGestureFx,trajectories} from '../eclipse/relic-performance-fx.mjs';
 import {playRelicVoice} from '../eclipse/relic-voices.mjs';
-import {relicSkillSculpt} from '../eclipse/relic-skill-sculpts.mjs';
+import {spellAsset,spellAssets} from '../eclipse/spell-library.mjs';
 
 assert.equal(arms.length,73);
 assert.deepEqual(Object.keys(relicPerformances).sort(),arms.map(arm=>arm.id).sort());
-const fingerprints={sculpt:new Set(),pose:new Set(),opening:new Set(),contact:new Set(),castSound:new Set(),hitSound:new Set()};
+const fingerprints={pose:new Set(),opening:new Set(),contact:new Set(),castSound:new Set(),hitSound:new Set()};
 function distinct(key,value,id){
   const mark=JSON.stringify(value);
   assert(!fingerprints[key].has(mark),id+' shares '+key);
@@ -17,12 +17,6 @@ function distinct(key,value,id){
 }
 
 for(const {id,tone} of arms){
-  const sculpt=relicSkillSculpt(id);
-  assert.equal(sculpt?.name,'relic-skill:'+id,id+' has its own battle geometry');
-  assert.equal(relicSkillSculpt(id),sculpt,id+' reuses the same GPU geometry');
-  assert.ok(sculpt.attributes.position.count<=2200,id+' stays within one low-poly silhouette');
-  const vertices=sculpt.attributes.position.array;
-  distinct('sculpt',Array.from(vertices),id);
   const profile=relicPerformances[id];
   assert(gestures[profile.prepare]&&gestures[profile.release],id);
   const hero={face:1,dx:0,dz:1,attackAge:0};
@@ -45,12 +39,9 @@ for(const {id,tone} of arms){
     const effects=[];
     const view={
       motion:{accent:()=>available-->0},
-      effectMaterial:()=>undefined,
-      addEffect(geometry,position,tint,life,look){
-        assert(geometry&&Number.isFinite(position.x+position.y+position.z+life));
-        const effect={geometry,position,look};
-        effects.push(effect);
-        return effect;
+      libraryCast(asset,shape,position,radius,_color,element,options){
+        assert.ok(Number.isFinite(position.x+position.y+position.z+options.duration+radius));
+        effects.push(spellAssets.get(spellAsset(asset,shape,element)));
       },
     };
     relicGestureFx(view,profile[phase],{x:0,z:0,y:.5},tone,Math.PI/2,phase==='contact');
@@ -72,4 +63,4 @@ for(const {id,tone} of arms){
     assert.equal(notes.length,count,'respects mute');
   }
 }
-console.log('73 distinct weapon poses, opening and impact silhouettes, cast and hit voices, and per-frame VFX budget verified.');
+console.log('73 distinct weapon poses, valid library accents, cast and hit voices, and per-frame VFX budget verified.');

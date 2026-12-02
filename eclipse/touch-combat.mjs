@@ -42,20 +42,21 @@ export class TouchCombat {
     }
     event.preventDefault();
     const {pointerId:id,clientX:x,clientY:y,timeStamp:start}=event;
-    this.gesture={id,x,y,start,mode:'press',drift:0};
+    const bounds=this.world.getBoundingClientRect();
+    const edge=x-bounds.left<13?1:bounds.right-x<13?-1:0;
+    this.gesture={id,x,y,start,mode:'press',drift:0,edge};
     this.world.setPointerCapture(id);
     this.stick.style.left=x+'px';
     this.stick.style.top=y+'px';
     this.stick.dataset.mode='press';
     this.stick.hidden=false;
-    const bounds=this.world.getBoundingClientRect();
     const above=y-bounds.top>=98;
     const tx=Math.max(bounds.left+37,Math.min(bounds.right-37,x));
     const ty=y+(above?-68:68);
     Object.assign(this.gesture,{tx,ty,above,selected:false});
     this.prompt.style.left=tx+'px';
     this.prompt.style.top=ty+'px';
-    this.timer=setTimeout(()=>this.arm(),holdDelay);
+    if(!edge)this.timer=setTimeout(()=>this.arm(),holdDelay);
   }
 
   arm() {
@@ -89,6 +90,10 @@ export class TouchCombat {
     const dx=event.clientX-g.x,dy=event.clientY-g.y;
     const distance=Math.hypot(dx,dy);
     const elapsed=event.timeStamp-g.start;
+    if(g.edge){
+      if(dx*g.edge<18)return;
+      g.edge=0;g.mode='move';this.stick.dataset.mode='move';
+    }
     if(g.mode==='press'&&elapsed>=holdDelay) this.arm();
     if(g.mode==='skill'&&elapsed<holdDelay) {
       g.mode='press';
@@ -121,6 +126,7 @@ export class TouchCombat {
     const g=this.gesture;
     if(g?.id!==event.pointerId) return;
     event.preventDefault();
+    if(g.edge){this.reset();return;}
     const dx=event.clientX-g.x,dy=event.clientY-g.y;
     const distance=Math.hypot(dx,dy);
     const elapsed=event.timeStamp-g.start;
@@ -128,7 +134,7 @@ export class TouchCombat {
       if(g.mode!=='move'&&elapsed>=holdDelay) {
         if(this.skillSelected(g,event)) this.enqueue('spell');
       } else if(isTouchFlick(distance,elapsed,this.flickSensitivity())) {
-        this.enqueue('dodge',[dx/distance,dy/distance]);
+        this.enqueue('dodge',[dx/distance,dy/distance,distance<62?.58:1]);
       } else if(g.mode!=='move'&&Math.max(g.drift,distance)<moveThreshold) {
         this.enqueue('strike');
       }

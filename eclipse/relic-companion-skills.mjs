@@ -48,7 +48,7 @@ export function castCompanion(game,{origin,center,heading,strike,burst,schedule,
     for(const [i,from] of sides.entries()){
       const angle=bearing(from,end);
       if(!clearSummonShot(game,from,end))continue;
-      fx('shadowWing',from,{life:.24,y:1.01+i*.17,size:.76,angle:-angle,dx:end.x-from.x,dz:end.z-from.z},i?0xf1b0ff:0x8b70ff);
+      fx('shadowWing',from,{life:.20,y:1.01+i*.17,size:.76,angle:-angle,dx:end.x-from.x,dz:end.z-from.z},i?0xf1b0ff:0x8b70ff);
       schedule(.20,()=>line(from,end,.38,foe=>{
         if(touched.has(foe))return;
         touched.add(foe);
@@ -78,7 +78,6 @@ export function castCompanion(game,{origin,center,heading,strike,burst,schedule,
         if(strike(foe,from,foe.kind==='breakable'?2.50:.91,1.44)&&foe.kind!=='boss'&&foe.spec)foe.stun=Math.max(foe.stun??0,.48+rank*.1);
       });
       fx('cartWake',landing,{life:.33,y:.30,size:1.15,lift:.27,angle:-direction,growth:.48},0xffebca);
-      view.shock(landing.x,landing.z,tint,1.35,.76);
       Object.assign(point,landing);
       familiar.drift=null;
     });
@@ -86,7 +85,7 @@ export function castCompanion(game,{origin,center,heading,strike,burst,schedule,
 
   function furnace(target,direction){
     const start=offset(point,direction,.65),end=position(target);
-    view.wave(start.x,start.z,Math.cos(direction),Math.sin(direction),distance(start,end),tint,true,'fire');
+    view.relicLine?.(weapon,start,end,.63,{asset:'radiant-beam'});
     const landed=strike(target,start,.69,.38);
     if(!landed)return;
     const marks=(memory.get(target)??0)+1;
@@ -99,7 +98,6 @@ export function castCompanion(game,{origin,center,heading,strike,burst,schedule,
       schedule(.19,()=>{
         const p=target.hp>0?position(target):end;
         fx('forgeBrand',p,{life:.55,y:.19,size:1.05,growth:radius,lift:.62,spin:3.1},0xffb447);
-        view.elementBurst(p.x,.41,p.z,tint,'fire',view.mobile?6:12,1.25,direction);
         burst(p,radius,1.12,0,false,1.18);
       });
     }
@@ -123,7 +121,7 @@ export function castCompanion(game,{origin,center,heading,strike,burst,schedule,
   }
 
   function paper(target,direction){
-    const shot=view.relicShot(familiar,point,direction,target,tint);
+    const shot=view.relicShot(familiar,point,direction,target,tint,()=>game.t);
     game.audio.ghostRifle();
     const grazed=new Set();
     let stopped=false;
@@ -141,13 +139,18 @@ export function castCompanion(game,{origin,center,heading,strike,burst,schedule,
         contacts.push({foe,along});
       }
       contacts.sort((a,b)=>a.along-b.along);
-      for(const {foe} of contacts){
+      for(const {foe,along} of contacts){
         if(foe!==target&&foe.kind!=='boss'){
           grazed.add(foe);
           strike(foe,shot.origin,.33,.25);
           continue;
         }
         stopped=true;
+        if(shot.projectile){
+          const distance=Math.min(shot.reach,Math.max(0,along));
+          shot.projectile.contact={x:shot.origin.x+shot.dx*distance,z:shot.origin.z+shot.dz*distance};
+          shot.projectile.ended=shot.projectile.impact=true;
+        }
         const sealed=memory.get(foe);
         if(!strike(foe,shot.origin,sealed?1.07:.76,sealed?1.35:.51))break;
         memory.set(foe,!sealed);
@@ -156,6 +159,7 @@ export function castCompanion(game,{origin,center,heading,strike,burst,schedule,
         if(!sealed)stamp.follow=foe;
         break;
       }
+      if(section===sections&&shot.projectile&&!stopped)shot.projectile.ended=true;
     });
   }
 

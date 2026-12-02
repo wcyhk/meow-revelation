@@ -69,7 +69,7 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
   }
 
   function burst(point,size,scale=1,index=0,accent=true,force=.72,credit=castSource){
-    if(accent)view.relicPulse(weapon,point,size,index);
+    view.relicArea?.(weapon,point,size,{primary:accent&&index===0,duration:.92});
     for(const unit of [...game.enemies,...game.breakables(),...(game.bossArena?.targets??[])]){
       if(unit.hp>0&&gap(unit,point)<=size+hitMargin(unit,.58,.12))strike(unit,point,scale,force,true,credit);
     }
@@ -77,10 +77,7 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
 
   function ray(point,angle,length,width,index,scale=1,returning=false){
     const tx=Math.cos(angle),tz=Math.sin(angle);
-    if(action==='return')view.spinningDisk(point.x,point.z,tx,tz,length,weapon.tone,.18+pulse*.28,returning);
-    else if(weapon.element==='lightning')view.bolt(height(point,.87),height(offset(point,angle,length),.56),weapon.tone,1.35);
-    else view.wave(point.x,point.z,tx,tz,length,weapon.tone,index%2===0,weapon.effect);
-    view.relicPulse(weapon,offset(point,angle,length*.72),width+.55,index);
+    view.relicLine?.(weapon,point,offset(point,angle,length),width,{primary:index===0});
     for(const unit of [...game.enemies,...game.breakables(),...(game.bossArena?.targets??[])]){
       const x=unit.x-point.x,z=unit.z-point.z,along=x*tx+z*tz;
       if(along>=-.35&&along<=length+hitMargin(unit,.32,.32)&&Math.abs(x*tz-z*tx)<width+hitMargin(unit,.6,.2)){
@@ -113,7 +110,6 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
         const point=position(origin,bearing,1+range*(i+1)/(hits+1));
         const size=radius*(action==='wave'?1+i*.18:1);
         if(action==='spikes')view.relicRise(weapon,point,bearing,size);
-        else view.wave(point.x-dx*size*.5,point.z-dz*size*.5,dx,dz,size*1.75,weapon.tone,true,'stone');
         schedule(action==='spikes'?.13:.06,()=>burst(point,size,1,i,true,1.10));
       });
       break;
@@ -124,7 +120,6 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
         const point=scattered?position(center,bearing+i*2.399,radius*(look==='three-vortices'?.83:.57)):center;
         if(look==='three-vortices')view.relicStorm(weapon,point,radius,.90);
         if(look==='snowfall')view.relicFall(weapon,point,radius,i);
-        if(weapon.id==='bat-cane')view.relicBats(point,weapon.tone,radius,i);
         if(look==='snowfall')schedule(.18,()=>burst(point,radius,.89,i));
         else burst(point,radius,.89,i);
         if(look==='three-vortices')schedule(.44,()=>burst(point,radius,.36,i,false,.30));
@@ -137,7 +132,6 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
       view.relicAura(weapon,hero,action==='morph'?4.0:3.2,action==='morph');
       for(let i=0;i<hits;i++)schedule(i*interval,()=>{
         const point=position(hero,bearing+i*TAU/hits,radius*.61);
-        if(weapon.element==='lightning')view.bolt(height(hero,1.05),height(point,.55),weapon.tone,1.4);
         burst(point,radius*.59,1,i);
       });
       break;
@@ -150,8 +144,7 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
     case 'ring':
       for(let i=0;i<hits;i++)schedule(i*interval,()=>{
         const outer=radius*(1-i*.22);
-        view.threatImpact({...center,kind:'ring',width:.77,radius:outer,tint:weapon.tone,effect:weapon.effect});
-        view.relicPulse(weapon,center,outer,i);
+        view.relicArea?.(weapon,center,outer,{primary:i===0});
         for(const foe of game.enemies)if(live(foe)&&Math.abs(gap(foe,center)-outer)<.92)strike(foe,center,1);
       });
       break;
@@ -169,12 +162,11 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
           view.relicColumn(weapon,point,radius);
           schedule(.075,()=>burst(point,radius,.93,i));
         }else if(look==='electric-wheel'){
-          const angle=bearing+(i===0?-.16:.16), tx=Math.cos(angle), tz=Math.sin(angle);
-          view.spinningDisk(origin.x,origin.z,tx,tz,range,weapon.tone,0,true);
+          const angle=bearing+(i===0?-.16:.16);
           const seen=new Set();
           for(let section=1;section<=4;section++)schedule(section*.095,()=>{
             const point=offset(origin,angle,section*range/4);
-            view.elementBurst(point.x,.51,point.z,weapon.tone,'lightning',4,.69,angle);
+            view.relicArea?.(weapon,point,radius+range/8,{primary:section===1});
             for(const unit of game.enemies){
               if(!live(unit)||seen.has(unit)||gap(unit,point)>radius+range/8)continue;
               seen.add(unit);
@@ -196,17 +188,9 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
         const shot=physical?game.aimedWeaponShot(target):
           {origin:{...origin,y:.92},dx:Math.cos(angle),dz:Math.sin(angle),reach:Math.max(.08,gap(origin,target))};
         const travel=Math.max(.08,shot.reach/26);
-        if(weapon.form==='crossbow')view.motion.rifle(shot.origin,shot.dx,shot.dz,shot.reach,weapon.tone,travel,i===hits-1);
-        else if(weapon.form==='orb')view.relicOrbShot(shot,travel,weapon.tone);
-        else if(weapon.form==='feather')view.relicFeatherShot(shot,travel,weapon.tone);
-        else view.comboArrow(shot.origin,shot.dx,shot.dz,shot.reach,weapon.tone,travel,i===hits-1);
-        const impact={x:shot.origin.x+shot.dx*shot.reach,z:shot.origin.z+shot.dz*shot.reach};
-        schedule(travel,()=>{
-          const replaced=weapon.id==='red-bow'&&view.combatSpellFx?.play('fire-explosion',impact,radius,.9,weapon.tone,null,view.feedback.subdued);
-          if(!replaced&&(weapon.id==='red-bow'||weapon.id==='lion-crossbow'))
-            view.threatImpact({...impact,kind:'circle',radius,tint:weapon.tone,effect:weapon.effect});
-          burst(impact,radius,1,i);
-        });
+        const impact={x:shot.origin.x+shot.dx*shot.reach,y:.54,z:shot.origin.z+shot.dz*shot.reach};
+        view.relicProjectile?.(weapon,shot.origin,impact,travel,radius,{primary:i===0});
+        schedule(travel,()=>burst(impact,radius,1,i));
       });
       break;
     case 'minion':
@@ -215,7 +199,6 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
     case 'drain':
       for(let i=0;i<hits;i++)schedule(i*interval,()=>{
         const point=i===0?center:position(center,bearing+i*.85,radius*.45);
-        view.slash(point.x,point.z,dx,dz,weapon.tone,radius,true);
         burst(point,radius,1,i,true,1.15);
       });
       break;
@@ -248,8 +231,8 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
           return;
         }
         visited.add(target);
-        view.bolt(height(from,1),height(target),weapon.tone,1.6);
-        view.relicPulse(weapon,target,radius*.72,i);
+        view.relicLine?.(weapon,height(from,1),height(target),radius*.46,{primary:i===0});
+        view.relicArea?.(weapon,target,radius*.72,{primary:false});
         strike(target,from,1-i*.065,1.12);
         from={x:target.x,z:target.z};
       });
@@ -265,7 +248,7 @@ export function relicCounter(game,attacker){
   if(counter.weapon.id==='sky-dragon-staff'){
     const {hero,view}=game;
     const center=attacker??{x:hero.x+hero.dx,z:hero.z+hero.dz};
-    view.showRelicVfx(counter.weapon,'prism-parry',hero,
+    view.showRelicVfx(counter.weapon,'prism-parry',center,
       {dx:center.x-hero.x,dz:center.z-hero.z,center},{primary:false,follow:hero});
   }
   if(counter.fire){counter.fire(attacker);return;}

@@ -4,6 +4,7 @@ const finishes={iron:[.38,.39],bronze:[.44,.52],bone:[.29,.20],cloth:[.29,.08],h
 const surfaceKinds=Object.keys(finishes);
 
 export function paintedFinish(material,kind,sculpted=false,weathered=false){
+  material.userData.impactFinish=kind;
   weathered=weathered&&sculpted;
   const [pigment,shine]=finishes[kind];
   const before=material.onBeforeCompile;

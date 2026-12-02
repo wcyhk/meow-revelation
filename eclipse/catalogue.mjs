@@ -6,6 +6,10 @@ import {practiceHighlights} from './relic-vfx.mjs';
 import {dailyBest,dailyLabels,dailyTime} from './daily-trial.mjs';
 import {dailyTrialGold,practiceGold} from './progression.mjs?v=story-repair-1';
 import {medalCopy,medalLimit,practiceMedals} from './practice-medals.mjs';
+import {menuPanels} from './interface-navigation.mjs';
+import {practiceLinkPanel} from './practice-link.mjs';
+import {bookingTechnique} from './relic-tactics.mjs';
+import {relicVariantCopy} from './relic-variants.mjs';
 
 function element(tag,style,content){
   const item=document.createElement(tag);
@@ -14,8 +18,9 @@ function element(tag,style,content){
   return item;
 }
 
-export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,previewBoss,describe,chooseWeapon,chooseBoss,tryWeapon,daily,startDaily,dailyGold,practicePaid,medalBook={},loadouts,masteryPanel}){
+export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,previewBoss,describe,chooseWeapon,chooseBoss,tryWeapon,daily,startDaily,dailyGold,practicePaid,medalBook={},loadouts,masteryPanel,sharing,extras=[]}){
   const root=element('div','practice-loadout');
+  let dailyPanel;
   if(daily?.boss){
     const panel=element('section','practice-daily');
     const info=element('div');
@@ -27,9 +32,9 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     const start=element('button','primary',dailyLabels[1]);
     start.type='button';start.dataset.dailyTrial=daily.date;
     start.addEventListener('click',startDaily);
-    panel.append(info,start);root.append(panel);
+    panel.append(info,start);
+    dailyPanel=panel;
   }
-  if(masteryPanel)root.append(masteryPanel);
   const featured=element('section','practice-featured');
   const title={ja:'すぐに技を試す',en:'Quick skill practice','zh-Hans':'快速试招','zh-Hant':'快速試招'}[language];
   featured.append(element('h3',null,title));
@@ -46,8 +51,7 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     shortcuts.append(button);
   }
   featured.append(shortcuts);
-  root.append(featured);
-  if(practicePaid)featured.after(element('p','floor-receipt',format('每場練習勝利可獲金幣 +《0》',practiceGold)));
+  const earnings=practicePaid?element('p','floor-receipt',format('每場練習勝利可獲金幣 +《0》',practiceGold)):null;
   const setup=element('div','practice-options');
   const formSelect=(parent,label,items,value,change)=>{
     const wrap=element('label');
@@ -145,6 +149,12 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
   inspect.addEventListener('click',()=>previewWeapon(draft.weapon));
   shown.append(icon,details,inspect);
   weaponCard.append(shown);
+  const variantDetail=element('small','practice-variant');
+  const drawVariant=()=>{
+    variantDetail.hidden=draft.spellTuning!=='variant';
+    if(!variantDetail.hidden)variantDetail.textContent=relicVariantCopy(draft.weapon);
+  };
+  weaponCard.append(bookingTechnique(draft,drawVariant),variantDetail);
   const count=element('p','practice-summary');
   count.setAttribute('aria-live','polite');
   const summary=element('p','practice-build');
@@ -170,6 +180,7 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     const {weapon,ranks}=draft;
     icon.src=icons.get(weapon.id);
     details.textContent=textForLocale(weapon.skill);
+    drawVariant();
     const items=weapon.blessing?[weapon.blessing,...blessings]:blessings;
     const text=query.value.trim().toLowerCase();
     const totals=Object.keys(schools).map(key=>blessings.filter(item=>item.school===key)
@@ -219,7 +230,7 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     if(!board.children.length)board.append(element('p','practice-empty','搵唔到符合嘅祝福。'));
   };
   query.addEventListener('input',draw);
-  if(loadouts)root.append(loadouts.panel(draft,{weapons,bosses:heads,describe,load:preset=>{
+  const presets=loadouts?.panel(draft,{weapons,bosses:heads,describe,load:preset=>{
     Object.assign(draft,{weapon:preset.weapon,boss:preset.boss,ranks:preset.ranks,phase:preset.phase,seed:null,medalGoal:''});
     for(const find of setup.querySelectorAll('input[type=search]')){
       find.value='';
@@ -229,8 +240,15 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     arm.value=draft.weapon.id;
     drawStart();
     draw();
-  }}));
-  root.append(setup,medalPanel,boonHeading,summary,fusion,toolbar,board);
+  }});
+  const modes=element('div','practice-mode-actions');
+  modes.append(...extras);
+  root.append(menuPanels('setup',[
+    ['setup',[setup,phase.parentElement,medalPanel,practiceLinkPanel(draft),earnings]],
+    ['blessings',[boonHeading,summary,fusion,toolbar,board]],
+    ['presets',[presets,masteryPanel,sharing?.ghosts]],
+    ['challenges',[dailyPanel,featured,sharing?.challenges,extras.length?modes:null]],
+  ]));
   drawStart();
   draw();
   return root;

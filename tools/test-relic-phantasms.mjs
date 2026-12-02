@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {arms} from '../eclipse/armory.mjs';
 import {catalogue} from '../eclipse/locale-catalogue.mjs';
 import {castRelic,updateRelicCompanions} from '../eclipse/relic-cast.mjs';
+import {spellAsset,spellAssets} from '../eclipse/spell-library.mjs';
 
 const layout={x:3,z:0};
 const unit=(x,z,kind='imp',hp=900)=>({x,z,kind,hp,age:1,spec:{hp},kx:0,kz:0});
@@ -12,12 +13,11 @@ function fixture(id){
   const enemies=[lesser,boss],hits=[],visuals=[],props=[],tasks=[];
   const schedule=(delay,fire)=>tasks.push({time:game.t+delay,fire});
   const view={
-    effectMaterial(_key,create){return create();},
-    addEffect(geometry,where,color,ttl){
-      assert.ok(geometry?.attributes.position.count>0);
-      assert.ok([where.x,where.y,where.z,ttl].every(Number.isFinite));
-      visuals.push(geometry);
-      return {age:0,ttl};
+    libraryCast(asset,shape,where,radius,_tint,element){
+      const id=spellAsset(asset,shape,element);
+      assert.ok(spellAssets.has(id));
+      assert.ok([where.x,where.y??0,where.z,radius].every(Number.isFinite));
+      visuals.push(id);
     },
     relicCompanion(){return {age:0,mesh:{parent:true,position:{set(){}},rotation:{}}};},
     relicLunge(summon){summon.drift={};},
@@ -58,7 +58,7 @@ assert.ok(reflection.hits.some(({target})=>target===reflection.boss),'the prism 
 const emptyPrism=fixture('lotus-beads');
 emptyPrism.cast();emptyPrism.stepTo(1.38);
 assert.ok(emptyPrism.hits.length>0,'prism retains a fallback when no shots can be reflected');
-assert.equal(reflection.visuals[0].name,'relic-skill:lotus-beads','prism refraction uses its own suspended glass');
+assert.equal(reflection.visuals[0],'prism-guard','prism refraction opens with a compatible library shield');
 
 const terrain=fixture('earth-beads');
 terrain.props.push(...[.78,-.92,1.50,1.63,3.8].map(z=>unit(3,z,'breakable')));
@@ -67,7 +67,7 @@ terrain.cast();terrain.stepTo(.34);
 assert.ok(terrain.props.every((prop,i)=>prop.hp===originalPropHealth[i]),'borrowing the obstacle shadows preserves the props');
 terrain.stepTo(1.24);
 assert.equal(terrain.hits.filter(hit=>hit.target===terrain.boss).length,3,'at most three nearby obstacles feed the meteors');
-assert.equal(terrain.visuals[0].name,'relic-skill:earth-beads','borrowed stones have an individually sculpted silhouette');
+assert.equal(terrain.visuals[0],'magma-fissure','borrowed stones use a library terrain effect');
 const emptyGround=fixture('earth-beads');
 emptyGround.cast();emptyGround.stepTo(1.24);
 assert.equal(emptyGround.hits.filter(hit=>hit.target===emptyGround.boss).length,1);
@@ -77,7 +77,7 @@ reel.boss.x=4;
 Object.assign(reel.hero,{x:1.5,rolling:.25});
 reel.cast();reel.stepTo(.14);
 assert.equal(reel.hero.rollCool,0,'a roll inside the reel refreshes dodge');
-assert.equal(reel.visuals[0].name,'relic-skill:vritra-spear','the placed reel uses its dedicated copper winding');
+assert.equal(reel.visuals[0],'arcane-matrix','the placed reel uses a fixed library glyph');
 assert.ok(reel.hits.some(({target})=>target===reel.boss),'roll direction reaches the boss');
 const firstPower=reel.hits.reduce((total,hit)=>total+hit.amount,0);
 reel.stepTo(1.9);
@@ -93,10 +93,9 @@ for(const id of ['oni-bow','turtle-bow','zhurong-axe','snake','western-rifle']){
   if(id==='turtle-bow')props.push(barricade);
   cast();stepTo(1.55);
   assert.ok(hits.filter(hit=>hit.target===boss).length>=2,id+' attacks the highest threat repeatedly');
-  const silhouette=visuals[0];
-  assert.equal(silhouette.name,'relic-skill:'+id,id+' uses its dedicated summon effect');
-  assert.ok(silhouette.attributes.position.count<=3*700,id+' keeps its silhouette in one low-cost mesh');
-  familiars.add(silhouette);
+  const signature=visuals[0];
+  assert.ok(spellAssets.has(signature),id+' uses a library summon effect');
+  familiars.add(signature);
   if(id==='oni-bow')assert.ok(hero.hp>45,'crossing shots heal');
   if(id==='turtle-bow')assert.ok(lesser.stun>.4&&barricade.hp<900,'the charge hits obstacles and stuns lesser foes');
   if(id==='zhurong-axe')assert.ok(hits.some(hit=>hit.target===lesser&&hit.force===1.18),'fire marks detonate around their target');
@@ -109,9 +108,19 @@ for(const id of ['oni-bow','turtle-bow','zhurong-axe','snake','western-rifle']){
   stepTo(4.20);
   assert.equal(game.relicCompanions.length,0,id+' expires');
 }
-assert.equal(familiars.size,5,'each familiar has its own summon silhouette');
+assert.equal(familiars.size,5,'each familiar retains a distinct first cue');
+const tether=fixture('nether-bow'),links=[];
+tether.game.view.relicLine=(_weapon,from,to,width)=>links.push({from,to,width});
+tether.cast();tether.stepTo(.10);
+assert.equal(links.length,1,'the first lightning-tether pulse draws one wire');
+assert.deepEqual(links[0],{from:{x:0,y:.94,z:0},to:{x:3,y:.92,z:0},width:.54});
+Object.assign(tether.boss,{x:3.1,z:.51});
+tether.stepTo(.95);
+assert.equal(links.length,5,'five live contact pulses draw five wires');
+assert.deepEqual(links.at(-1).to,{x:3.1,y:.92,z:.51});
+assert.equal(tether.hits.filter(hit=>hit.target===tether.boss).length,5);
 assert.equal(new Set(arms.map(arm=>arm.skill)).size,73,'all registered relics have separately named skills');
 for(const {game} of [reflection,terrain,reel,...['oni-bow','turtle-bow','zhurong-axe','snake','western-rifle'].map(fixture)]){
   for(const key of ['skill','detail'])assert.equal(catalogue[game.weapon[key]].filter(Boolean).length,3,game.weapon.id+' translated '+key);
 }
-console.log('Relic phantasms: reflect and fallback, terrain scaling, roll trigger, five familiars, unique silhouettes and four-language copy passed.');
+console.log('Relic phantasms: reflect and fallback, terrain scaling, roll trigger, five familiars, distinct library cues and four-language copy passed.');

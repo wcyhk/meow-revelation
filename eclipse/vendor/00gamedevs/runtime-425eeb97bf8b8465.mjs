@@ -11548,6 +11548,10 @@ gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
 			get lifecycle() {
 				return { ...lifecycle };
 			},
+			// Host attachment: expose the same local contact used by hit().
+			projectileTip(out) {
+				return kind === 0 ? projectileContact(out) : out.set(0, 0, 0);
+			},
 			setDirection(vector, speed = 4) {
 				if (kind !== 0 || disposed || phase === "ending" || phase === "finished" || !vector || !Number.isFinite(vector.lengthSq()) || vector.lengthSq() === 0) return;
 				direction.copy(vector).normalize();
@@ -12746,6 +12750,10 @@ gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
 			reset,
 			dispose,
 			setEndpoints() {},
+			// Host attachment: keep the visible arrow tip on the simulation path.
+			projectileTip(out) {
+				return out.set(electricArrowTip(settings.size), 0, 0);
+			},
 			setDirection(vector, speed = 4) {
 				if (disposed || ending >= 0 || !vector || !Number.isFinite(vector.lengthSq()) || vector.lengthSq() === 0) return;
 				direction.copy(vector).normalize();

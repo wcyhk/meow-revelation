@@ -20,8 +20,9 @@ export function trainingPanel(profile,updateBalance) {
     for (const update of updates) update(profile.data);
     updateBalance();
   };
-  const section=label=>{
+  const section=(label,id)=>{
     const group=element('section','training-section');
+    group.dataset.trainingSection=id;
     group.append(element('h3',null,label));
     root.append(group);
     return group;
@@ -40,7 +41,7 @@ export function trainingPanel(profile,updateBalance) {
     updates.push(data=>update(data,name,button));
   };
 
-  const stats=section('基礎訓練');
+  const stats=section('基礎訓練','upgrades');
   for (const item of training) {
     row(stats,item,()=>profile.train(item.id),(data,name,button)=>{
       const level=data.training[item.id];
@@ -51,7 +52,7 @@ export function trainingPanel(profile,updateBalance) {
     });
   }
   stats.append(trainingRespec(profile,training,refresh));
-  const moves=section('戰技 · 可裝備一種');
+  const moves=section('戰技 · 可裝備一種','moves');
   for (const item of techniques) {
     row(moves,item,()=>profile.equipTechnique(item.id),(data,name,button)=>{
       const owned=data.techniques.includes(item.id);
@@ -62,7 +63,7 @@ export function trainingPanel(profile,updateBalance) {
       button.setAttribute('aria-pressed',String(equipped));
     });
   }
-  const paths=section('技能分支');
+  const paths=section('技能分支','branch');
   paths.append(element('p','branch-hint','科技修復器械，神祕另簽借力契印。兩邊都可以學，每輪揀一邊攜帶；借力代價會喺通關結算。'));
   const cards=element('div','branch-cards');
   for (const branch of branches) {
@@ -80,7 +81,7 @@ export function trainingPanel(profile,updateBalance) {
     cards.append(card);
   }
   paths.append(cards,branchPicker(profile,updates));
-  const skins=section('燈籠外觀');
+  const skins=section('燈籠外觀','lantern');
   for (const item of lanterns) {
     row(skins,item,()=>profile.equipLantern(item.id),(data,name,button)=>{
       const locked=!lanternUnlocked(data,item.id);
@@ -91,7 +92,7 @@ export function trainingPanel(profile,updateBalance) {
       button.setAttribute('aria-pressed',String(equipped));
     });
   }
-  const titles=section('稱號');
+  const titles=section('稱號','title');
   row(titles,{...moonlessTitle,id:'moonless-title',detail:moonlessLantern.detail},()=>profile.toggleTitle(),(data,name,button)=>{
     const locked=data.records.abyss.fastest===null;
     const equipped=data.title===moonlessTitle.id;

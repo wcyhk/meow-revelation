@@ -2,8 +2,8 @@ import {comboMove} from './weapon-combos.mjs?v=weapon-audit-1';
 import {linkResonances} from './link-blessings.mjs?v=resonance-1';
 import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=skill-choreography-1';
 import {awakeningFootprint} from './relic-awakenings.mjs?v=forged-arsenal-1';
-import {dragonRelicSeal,flameRelicDescent,nativeRelicSignature} from './relic-signature-fx.mjs?v=forged-arsenal-1';
 import {companionSpawn} from './relic-companion-skills.mjs?v=forged-arsenal-1';
+import {alternateRelic,castRelicVariant,relicVariantFootprint} from './relic-variants.mjs';
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const hitMargin=(unit,boss,other=0)=>unit.kind==='boss'?boss*(unit.bodyScale??1):other;
@@ -129,10 +129,13 @@ export function strikeWith(game,dx,dz,move=comboMove(game.weapon,game.hero.combo
     *powerScale*(counter?1.63:1);
   const charge=move.stanceCharge??0;
   const weight=finish||charge===1?'heavy':'light';
+  const iron=weight==='heavy'&&move.wind>=.145?.10*(h.ironOath??0):0;
   const land=(unit,scale=1,origin=source,force=move.force)=>{
     const spot=scale===1?game.advancedCombat?.sweetSpot(arm,move,source,unit,reach):null;
-    const hit=game.hit(unit,power*scale*(1+charge*.39)*(spot?.power??1),origin,force*(spot?.force??1),
+    const poised=h.emptyStep??0;
+    const hit=game.hit(unit,power*scale*(1+charge*.39+iron+poised*.07)*(spot?.power??1),origin,force*(spot?.force??1),
       counter?0xaceaff:arm.tone,weight,unit.kind==='bossPart'?undefined:onContact,'basic',undefined,strike);
+    if(hit&&poised)h.emptyStep=0;
     if(hit&&spot)game.advancedCombat.sweetImpact(unit,origin,spot);
     return hit;
   };
@@ -174,10 +177,14 @@ export function strikeWith(game,dx,dz,move=comboMove(game.weapon,game.hero.combo
     for (const foe of lineTargets(targets,path,dx,dz,reach,move.width)) if (land(foe)) hits++;
     game.schedule(.38,()=>{
       const end={x:source.x+dx*reach,z:source.z+dz*reach};
-      view.spinningDisk(end.x,end.z,-dx,-dz,reach,arm.tone,curve,finish);
-      const returning={x:end.x+dz*curve*.48,z:end.z-dx*curve*.48};
+      const length=Math.hypot(h.x-end.x,h.z-end.z);
+      const catchX=length>.10?(h.x-end.x)/length:-dx;
+      const catchZ=length>.10?(h.z-end.z)/length:-dz;
+      const returnReach=Math.min(reach*1.65,Math.max(.1,length));
+      view.spinningDisk(end.x,end.z,catchX,catchZ,returnReach,arm.tone,curve,finish);
+      const returning={x:end.x-catchZ*curve*.48,z:end.z+catchX*curve*.48};
       let contacts=0;
-      for (const foe of lineTargets(active(game,true),returning,-dx,-dz,reach,move.width+.03)) {
+      for (const foe of lineTargets(active(game,true),returning,catchX,catchZ,returnReach,move.width+.03)) {
         if (land(foe,finish?.78:.69,end,move.force*.62)) contacts++;
       }
       if (contacts) confirm?.(contacts);
@@ -229,6 +236,8 @@ export function targetCenter(game,dx,dz,range) {
 }
 
 export function skillFootprint(game,{dx,dz,center}) {
+  const variant=alternateRelic(game);
+  if(variant)return relicVariantFootprint(game,{dx,dz,center},variant);
   const {hero,weapon,ranks}=game;
   const range=hero.spellRadius;
   const lane=(width,length=range)=>({lane:{x:hero.x+dx*length/2,z:hero.z+dz*length/2,dx,dz,length,width}});
@@ -280,27 +289,24 @@ export function skillFootprint(game,{dx,dz,center}) {
 
 function nightSkill(game,source,dx,dz,center,hit,release,linked) {
   const {hero:h,weapon:arm,view}=game;
-  const tint=arm.tone;
-  const shock=(p,r,effect='void')=>view.threatImpact({...p,kind:'circle',radius:r,tint,effect,pattern:'burst'});
   const each=(p,r,fn)=>{for(const foe of active(game)) if(distance(foe,p)<r+hitMargin(foe,.54,.15)) fn(foe);};
   switch (arm.id) {
     case 'reaper':
       release(()=>{
         const p=linked?center:source;
-        view.vortex(p.x,p.z,3.92,tint);
+        view.relicArea?.(arm,p,4.15,{asset:'energy-vortex'});
         each(p,4.15,foe=>hit(foe,.55,source,-2.42));
       },.015);
       release(()=>{
         const p={x:h.x,z:h.z};
-        view.slash(p.x,p.z,dx,dz,tint,4.15,true,-1,.86);
+        view.relicArea?.(arm,p,4.38,{asset:'azure-sweep',angle:Math.atan2(dz,dx)});
         each(p,4.38,foe=>hit(foe,(linked?1.37:1.10)+(1-Math.min(1,foe.hp/(foe.spec?.hp??foe.hp)))*.73,p,1.31));
       },.30);
       break;
     case 'bell':
       for(let i=0;i<3;i++) release(()=>{
         const radius=1.67+i*.78;
-        view.sealFx(center.x,center.z,tint,radius,.52);
-        view.shock(center.x,center.z,tint,radius,.70);
+        view.relicArea?.(arm,center,radius);
         each(center,radius,foe=>{
           if(linked&&i===2&&distance(center,foe)<1.26){hit(foe,1.36,center,1.32);return;}
           if(hit(foe,i===0?.90:.77,center,i===2?1.47:.27)) foe.chill=Math.max(foe.chill,1.5+i*.4);
@@ -311,13 +317,12 @@ function nightSkill(game,source,dx,dz,center,hit,release,linked) {
       if (!linked) {
         h.rolling=h.rollDuration=.29;h.rollX=dx;h.rollZ=dz;h.rollSpeed=h.spellRadius/.29;
         h.rush=new Set();h.invulnerable=Math.max(h.invulnerable,.35);
+        view.relicRush?.(arm,h);
       }
       for(const [i,side] of (linked?[-1,1]:[1]).entries()) release(()=>{
         const p=linked?center:{x:h.x,z:h.z};
         const [nx,nz]=linked?turned(dx,dz,side*.88):[-dx,-dz];
-        const from={x:p.x-nx*1.35,z:p.z-nz*1.35};
-        view.motion.rush(from,p,tint);
-        view.slash(p.x,p.z,nx,nz,tint,3.43,true,side,.69);
+        view.relicArea?.(arm,p,2.80,{angle:Math.atan2(nz,nx)});
         for(const foe of arcTargets(active(game),p,nx,nz,2.80,1.37,true)) hit(foe,linked?.92:1.14,p,.95);
       },linked?.025+i*.20:.29);
       break;
@@ -327,12 +332,12 @@ function nightSkill(game,source,dx,dz,center,hit,release,linked) {
         const offset=linked?0:(i-1)*1.24;
         const p={x:center.x-dz*offset,z:center.z+dx*offset};
         release(()=>{
-          const {origin,dx,dz,reach}=game.aimedWeaponShot(p);
+          const {origin,reach}=game.aimedWeaponShot(p);
           const travel=Math.max(.05,reach/31);
-          view.motion.shell(origin,dx,dz,reach,tint,travel,true);
+          view.relicProjectile?.(arm,origin,{...p,y:.35},travel,1.45,{asset:'fireball'});
           game.schedule(travel,()=>{
             const radius=linked?2.49+i*.49:2.13;
-            shock(p,radius,'fire');
+            view.relicArea?.(arm,p,radius);
             each(p,radius,foe=>hit(foe,linked?1.27:.88,p,linked?1.05:.65));
           });
         },i*.22);
@@ -351,13 +356,17 @@ export function invokeArm(game,input,aim=null) {
   h.dx=dx; h.dz=dz;
   if (Math.abs(dx)>.12) h.face=Math.sign(dx);
   h.attackAge=0;
+  const variant=alternateRelic(game);
+  if(variant){
+    castRelicVariant(game,{dx,dz,center:target()},variant,()=>active(game));
+    return;
+  }
   if(arm.spell){
     const center=target();
     game.bound(center);
     castRelic(game,origin,dx,dz,center,power,range);
     return;
   }
-  nativeRelicSignature(view,arm,origin,target(),Math.atan2(dz,dx));
   const strike=(foe,amount,point,force)=>game.hit(foe,amount,point,force,arm.tone,undefined,undefined,'skill');
   switch (arm.id) {
     case 'tiger':
@@ -368,8 +377,7 @@ export function invokeArm(game,input,aim=null) {
       h.invulnerable=Math.max(h.invulnerable,.42);
       h.attackAge=1; h.slash=null;
       h.rush=new Set();
-      view.shock(h.x,h.z,arm.tone,1.67,.78);
-      view.sealFx(h.x,h.z,arm.tone,1.24,.38);
+      view.relicRush?.(arm,h);
       break;
     case 'dragon': {
       const landing=target();
@@ -380,10 +388,7 @@ export function invokeArm(game,input,aim=null) {
           const focus=closest(enemies.filter(foe=>!struck.has(foe)),landing,range*.68)
             || closest(enemies,landing,range*.68) || landing;
           struck.add(focus);
-          dragonRelicSeal(view,arm,focus,pulse);
-          view.bolt(point(focus,7.0),point(focus,.28),arm.tone,2.45);
-          view.shock(focus.x,focus.z,arm.tone,range*.31,.84);
-          view.sealFx(focus.x,focus.z,arm.tone,range*.28,.56);
+          view.relicArea?.(arm,focus,range*.31);
           for (const foe of enemies) {
             if (distance(foe,focus)<range*.31+hitMargin(foe,.25,.25)) strike(foe,power,focus,.71);
           }
@@ -394,7 +399,7 @@ export function invokeArm(game,input,aim=null) {
     case 'phoenix':
       for (let pulse=0;pulse<3;pulse++) {
         game.schedule(.02+pulse*.19,()=>{
-          view.wave(origin.x,origin.z,dx,dz,range,arm.tone,true,'fire');
+          view.relicLine?.(arm,origin,{x:origin.x+dx*range,z:origin.z+dz*range},1.17);
           for (const foe of lineTargets(active(game),origin,dx,dz,range,1.17)) {
             if(strike(foe,power,origin,.65))foe.exposed=Math.max(foe.exposed,3.3);
           }
@@ -404,8 +409,7 @@ export function invokeArm(game,input,aim=null) {
     case 'turtle':
       h.ward=3;
       h.linkWard=false;
-      view.shock(h.x,h.z,arm.tone,range,.76);
-      view.sealFx(h.x,h.z,arm.tone,range*.92,.67);
+      view.relicArea?.(arm,h,range,{follow:h});
       for (const foe of active(game)) {
         if (distance(h,foe)<range+hitMargin(foe,.22,.22)) {
           if(strike(foe,power*.72,h,.97))foe.chill=Math.max(foe.chill,2.6);
@@ -419,7 +423,7 @@ export function invokeArm(game,input,aim=null) {
       for (let pulse=0;pulse<5;pulse++) {
         game.schedule(.05+pulse*.47,()=>{
           const radius=range*.76;
-          view.vortex(center.x,center.z,radius,arm.tone);
+          view.relicArea?.(arm,center,radius);
           for (const foe of active(game)) {
             const d=distance(foe,center);
             if (d>radius+hitMargin(foe,.23,.23)) continue;
@@ -437,31 +441,28 @@ export function invokeArm(game,input,aim=null) {
         const angle=pulse*Math.PI*2/3;
         const point={x:center.x+Math.cos(angle)*.8,z:center.z+Math.sin(angle)*.8};
         const fallTime=.12+pulse*.24;
-        view.motion.bladefall(point.x,point.z,arm.tone,fallTime,pulse);
-        flameRelicDescent(view,arm,point,fallTime,pulse);
+        view.relicProjectile?.(arm,{...point,y:5.2},{...point,y:.24},fallTime,1.2,{asset:'fireball',primary:false});
         game.schedule(fallTime,()=>{
-          view.threatImpact({...point,kind:'circle',radius:2.52,tint:arm.tone,effect:'fire',pattern:'burst'});
+          view.relicArea?.(arm,point,2.52);
           for (const enemy of active(game)) if (distance(enemy,point)<2.52+hitMargin(enemy,.17,.17)) strike(enemy,power,point,.87);
         });
       }
       break;
     }
     case 'stormbow':
-      view.thrust(origin.x,origin.z,dx,dz,range,arm.tone,true);
+      view.relicLine?.(arm,origin,{x:origin.x+dx*range,z:origin.z+dz*range},1.03);
       for (const enemy of lineTargets(active(game),origin,dx,dz,range,1.03)) strike(enemy,power*.84,origin,.42);
       for (let pulse=1;pulse<=4;pulse++) {
         const spot={x:origin.x+dx*range*pulse*.22,z:origin.z+dz*range*pulse*.22};
         game.schedule(pulse*.13,()=>{
-          view.bolt(point(spot,6.7),point(spot,.22),arm.tone,1.95);
-          view.shock(spot.x,spot.z,arm.tone,1.84,.61);
-          if (pulse===4) view.sealFx(spot.x,spot.z,arm.tone,2.02,.55);
+          view.relicArea?.(arm,spot,2.05,{asset:'thunder-strike'});
           for (const enemy of active(game)) if (distance(spot,enemy)<2.05) strike(enemy,power,spot,.43);
         });
       }
       break;
     case 'windhalberd':
       for (let pulse=0;pulse<3;pulse++) game.schedule(.07+pulse*.24,()=>{
-        view.vortex(h.x,h.z,range,arm.tone);
+        view.relicArea?.(arm,h,range);
         for (const enemy of active(game)) {
           if (distance(h,enemy)<range+hitMargin(enemy,.26,.26)) strike(enemy,power,h,pulse===2?2.54:.95);
         }
@@ -471,8 +472,7 @@ export function invokeArm(game,input,aim=null) {
       const center=target();
       game.bound(center);
       for (let pulse=0;pulse<3;pulse++) game.schedule(.12+pulse*.42,()=>{
-        view.sealFx(center.x,center.z,arm.tone,2.12+pulse*.24,.52);
-        view.threatImpact({...center,kind:'circle',radius:2.76+pulse*.23,tint:arm.tone,effect:'ice',pattern:'icicles'});
+        view.relicArea?.(arm,center,2.95+pulse*.23);
         for (const enemy of active(game)) {
           if (distance(center,enemy)>2.95+pulse*.23) continue;
           enemy.chill=Math.max(enemy.chill,3.2);
@@ -484,8 +484,7 @@ export function invokeArm(game,input,aim=null) {
     case 'chakra':
       for (let pulse=0;pulse<3;pulse++) game.schedule(.08+pulse*.27,()=>{
         const radius=range*(1-pulse*.25);
-        view.sealFx(origin.x,origin.z,arm.tone,radius*.76,.49);
-        view.threatImpact({...origin,kind:'ring',radius,width:radius*.38,tint:arm.tone,effect:'gold',pattern:'ring'});
+        view.relicArea?.(arm,origin,radius);
         for (const enemy of active(game)) {
           const gap=distance(origin,enemy);
           if (gap<radius+.34 && (pulse===2||gap>radius*.62)) strike(enemy,power,origin,-1.05);
@@ -520,8 +519,7 @@ function jumpTarget(game,seen,from,range,longJump=false) {
 function frostLance(game,center,power,fusion) {
   const {view}=game;
   const radius=2.17+fusion.rank*.31;
-  view.sealFx(center.x,center.z,fusion.tint,radius*.90,.57);
-  view.threatImpact({...center,kind:'circle',radius,tint:fusion.tint,effect:'ice',pattern:'icicles'});
+  view.libraryCast?.('frost-lance-rain','area',center,radius,fusion.tint,'ice');
   game.audio.weave(fusion.id);
   for (const unit of game.enemies) {
     if (!resonanceTarget(game,unit)||distance(unit,center)>radius+hitMargin(unit,.40)) continue;
@@ -539,7 +537,7 @@ function railCut(game,from,to,power,fusion,first,last) {
   const reach=distance(from,to);
   if (reach<.15) return;
   const dx=(from.x-to.x)/reach,dz=(from.z-to.z)/reach;
-  game.view.wave(to.x,to.z,dx,dz,reach,fusion.tint,true);
+  game.view.libraryCast?.('radiant-beam','line',point(to,.62),.39+fusion.rank*.12,fusion.tint,'lightning',{target:point(from,.62)});
   game.audio.weave(fusion.id);
   for (const unit of lineTargets(game.enemies,to,dx,dz,reach,.39+fusion.rank*.12)) {
     if (unit===first||unit===last||!resonanceTarget(game,unit)) continue;
@@ -559,8 +557,7 @@ export function dischargeFusion(game,attacker,fusion) {
     if (!resonanceTarget(game,unit)) return;
     seen.add(unit);
     const spot={x:unit.x,z:unit.z};
-    view.bolt(point(origin,.85),point(unit,.62),fusion.tint,1.70-index*.21);
-    view.shock(spot.x,spot.z,fusion.tint,.83,.55);
+    view.libraryCast?.('arc-ray','line',point(origin,.85),.62,fusion.tint,'lightning',{target:point(spot,.62)});
     game.hit(unit,h.spellDamage*(index===0?.87:.54),origin,.64,fusion.tint,undefined,undefined,'blessing');
     if (index>=Math.min(2,fusion.rank)) return;
     game.schedule(.11,()=>{
@@ -585,11 +582,7 @@ function linkedResonance(game,power,tier,fusion) {
     if (recipe==='frostlance'&&arm.id!=='qilin') game.schedule(.06,()=>frostLance(game,target,power,fusion));
     if (recipe==='firewhirl'||recipe==='steam') game.schedule(.075,()=>{
       const radius=2.35+fusion.rank*.24;
-      if (recipe==='firewhirl') view.vortex(seed.x,seed.z,radius,fusion.tint);
-      else {
-        view.shock(seed.x,seed.z,fusion.tint,radius,.69);
-        view.spark(seed.x,.50,seed.z,0xe8efeb,15,.72,'water');
-      }
+      view.libraryCast?.(recipe==='firewhirl'?'fire-vortex':'steam-jet','area',seed,radius,fusion.tint,'fire');
       game.audio.weave(recipe);
       for (const foe of game.enemies) {
         if (!resonanceTarget(game,foe)||distance(foe,seed)>radius+.15) continue;
@@ -598,7 +591,6 @@ function linkedResonance(game,power,tier,fusion) {
           const chilled=foe.chill>0;
           if (game.hit(foe,power*(chilled?.67:.27),seed,.45,fusion.tint,'light',undefined,'blessing')) {
             foe.exposed=Math.max(foe.exposed,1.65+fusion.rank*.35);
-            if (chilled) view.spark(foe.x,.58,foe.z,0xc6eff5,9,.87,'ice');
           }
         }
       }
@@ -612,12 +604,10 @@ function linkedResonance(game,power,tier,fusion) {
         const tint=embers?fusion.tint:0xff945c;
         const radius=arm.id==='flameblade'?2.34:1.92;
         const gap=distance(spot,center);
-        if (embers&&next) {
-          view.bolt(point(spot,.80),point(center,.60),tint,1.94);
-          view.spark(center.x,.55,center.z,0xffc78a,7,.81,'fire');
-        } else if (gap>.07) view.wave(spot.x,spot.z,(center.x-spot.x)/gap,(center.z-spot.z)/gap,gap,tint,false,'fire');
+        if(gap>.07)view.libraryCast?.(embers?'arc-ray':'radiant-beam','line',point(spot,.8),.56,tint,'fire',
+          {target:point(center,.60),primary:false});
         if (embers) game.audio.weave(recipe,index);
-        view.threatImpact({...center,kind:'circle',radius,tint,effect:'fire',pattern:'burst'});
+        view.libraryCast?.('fire-explosion','area',center,radius,tint,'fire');
         for (const foe of game.enemies) {
           const count=burns.get(foe)??0;
           if (count>=2||!resonanceTarget(game,foe)||distance(center,foe)>radius+.17) continue;
@@ -637,8 +627,7 @@ function linkedResonance(game,power,tier,fusion) {
         struck.add(next);
         const tint=0x9bdcff;
         const spot={x:next.x,z:next.z};
-        view.bolt(point(from,.84),point(next,.71),tint,1.55);
-        view.spark(next.x,.72,next.z,tint,6,.75);
+        view.libraryCast?.('sustained-arc','line',point(from,.84),.69,tint,'lightning',{target:point(spot,.71)});
         game.hit(next,power*.52,from,.35,tint,undefined,undefined,'blessing');
         if (recipe==='rail'&&remaining===hops) railCut(game,from,spot,power,fusion,unit,next);
         if (remaining>1) game.schedule(.10,()=>jump(spot,remaining-1));
@@ -650,6 +639,7 @@ function linkedResonance(game,power,tier,fusion) {
 
 export function invokeLinkedArm(game,link,wind,fusion,perform) {
   const {hero:h,view,weapon:arm}=game;
+  const variant=alternateRelic(game);
   const {tone}=arm;
   const marks=link.contacts;
   const origin={x:h.x,z:h.z};
@@ -662,7 +652,7 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
     return d>.09?[(to.x-from.x)/d,(to.z-from.z)/d]:[link.dx,link.dz];
   };
   const [dx,dz]=toward(origin,focus());
-  if(arm.id==='tiger')perform([dx,dz]);
+  if(arm.id==='tiger'&&!variant)perform([dx,dz]);
   else game.schedule(wind,()=>perform([dx,dz]));
   h.dx=dx; h.dz=dz;
   if (Math.abs(dx)>.12) h.face=Math.sign(dx);
@@ -677,10 +667,13 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
     return landed;
   };
   const release=(callback,after=0)=>game.schedule(wind+after,callback);
-  const impact=(center,radius,effect,pattern)=>view.threatImpact({x:center.x,z:center.z,kind:'circle',radius,tint:tone,effect,pattern});
   const area=(center,radius,callback)=>{
     for (const foe of active(game)) if (distance(foe,center)<=radius+hitMargin(foe,.42,.15)) callback(foe);
   };
+  if(variant){
+    release(()=>castRelicVariant(game,{dx,dz,center:focus()},variant,()=>active(game),true,connect));
+    return;
+  }
   if(arm.spell){
     release(()=>{
       const target=focus();
@@ -688,7 +681,6 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
     });
     return;
   }
-  release(()=>nativeRelicSignature(view,arm,origin,focus(),Math.atan2(dz,dx),true));
   switch (arm.id) {
     case 'tiger':
       h.rolling=h.rollDuration=.32;
@@ -698,14 +690,12 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
       h.attackAge=1;
       h.rush=new Set();
       h.rushLink={connect};
-      view.shock(h.x,h.z,tone,1.55,.76);
+      view.relicRush?.(arm,h);
       break;
     case 'dragon':
       for (let pulse=0;pulse<3;pulse++) release(()=>{
         const center=focus();
-        dragonRelicSeal(view,arm,center,pulse);
-        view.bolt(point(center,7),point(center,.28),tone,2.42);
-        view.shock(center.x,center.z,tone,1.93,.82);
+        view.relicArea?.(arm,center,1.95);
         area(center,1.95,foe=>hit(foe,foe===primary.unit?1.12:.64,center,.69));
       },pulse*.19);
       break;
@@ -714,8 +704,7 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
       for (let pulse=0;pulse<3;pulse++) release(()=>{
         const [fx,fz]=turned(dx,dz,(pulse-1)*.45);
         const from={x:center.x-fx*2.2,z:center.z-fz*2.2};
-        view.wave(from.x,from.z,fx,fz,4.4,tone,true,'fire');
-        if (pulse===2) view.shock(center.x,center.z,tone,1.8,.75);
+        view.relicLine?.(arm,from,{x:from.x+fx*4.4,z:from.z+fz*4.4},.95);
         for (const foe of lineTargets(active(game),from,fx,fz,4.4,.95)) {
           if (hit(foe,1.08,from,.57)) foe.exposed=Math.max(foe.exposed,3.8);
         }
@@ -727,8 +716,7 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
       h.linkWard=true;
       release(()=>{
         const center={x:h.x,z:h.z};
-        impact(center,range+.45,'ice','icicles');
-        view.sealFx(center.x,center.z,tone,range,.73);
+        view.relicArea?.(arm,center,range+.45);
         area(center,range+.45,foe=>{
           if (hit(foe,1.08,center,.94)) foe.chill=Math.max(foe.chill,3.45);
         });
@@ -747,7 +735,7 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
         }
         const from={x:h.x,z:h.z};
         const reach=Math.min(range+1.55,Math.max(2.25,distance(from,center)+.5));
-        view.comboTrail(from,fx,fz,reach,tone,{shape:'line',width:.62,pose:'lunge'},true,arm.id);
+        view.relicLine?.(arm,from,{x:from.x+fx*reach,z:from.z+fz*reach},.61);
         for (const foe of lineTargets(active(game),from,fx,fz,reach,.61)) {
           const broken=foe===primary.unit&&primary.kind==='break';
           if (hit(foe,broken?1.70:1.12,from,1.28)&&broken) {
@@ -760,9 +748,8 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
               const [tx,tz]=toward(from,foe);
               const length=distance(from,foe)+.28;
               const ghost={x:from.x-tz*(i?.28:-.28),z:from.z+tx*(i?.28:-.28)};
-              view.comboTrail(ghost,tx,tz,length,0xf6e4b6,{shape:'line',width:.47,pose:'jab'},false,arm.id);
+              view.relicLine?.(arm,ghost,{x:ghost.x+tx*length,z:ghost.z+tz*length},.47);
               if (game.hit(foe,power*(tier.wind===1?.57:.70),ghost,.52,0xf6e4b6,'light',undefined,'blessing')) {
-                view.spark(foe.x,.91,foe.z,0xffd591,8,.82);
                 game.audio.attack(arm.id,2,'release',i);
                 if (!froze&&fusion?.id==='frostlance') {
                   froze=true;
@@ -774,7 +761,7 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
         }
         const swirl={x:center.x,z:center.z};
         for (const delay of [.06,.33]) game.schedule(delay,()=>{
-          view.vortex(swirl.x,swirl.z,2.20,tone);
+          view.relicArea?.(arm,swirl,2.2);
           area(swirl,2.2,foe=>hit(foe,.56,swirl,-1.18));
         });
       });
@@ -789,9 +776,7 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
       const touched=new Set();
       fires.forEach((center,index)=>release(()=>{
         const radius=index===0?2.79:2.27;
-        view.motion.bladefall(center.x,center.z,tone,.06,index);
-        flameRelicDescent(view,arm,center,.06,index);
-        impact(center,radius,'fire','burst');
+        view.relicArea?.(arm,center,radius);
         if (index===0&&fusion?.id==='emberbolt') connect?.(center.unit,center);
         area(center,radius,foe=>{
           if (touched.has(foe)) return;
@@ -799,7 +784,7 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
         });
       },index*.08));
       release(()=>{
-        impact(primary,2.04,'fire','cinders');
+        view.relicArea?.(arm,primary,2.10,{asset:'fire-explosion'});
         area(primary,2.10,foe=>hit(foe,.75,primary,.65));
       },.33);
       break;
@@ -811,9 +796,8 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
         const jumpRange=linkResonances.thunder.range[tier.thunder]||3.48;
         const chain=(from,foe,hop,previous)=>{
           const end=foe??from;
-          if (hop===0) view.bolt(point(end,6.5),point(end,.7),tone,2.53);
-          else view.bolt(point(from,.82),point(end,.72),tone,1.69-hop*.15);
-          view.shock(end.x,end.z,tone,hop===0?1.32:.77,.59);
+          if(hop===0)view.relicArea?.(arm,end,1.32,{asset:'thunder-strike'});
+          else view.relicLine?.(arm,point(from,.82),point(end,.72),.77,{asset:'arc-ray'});
           if (foe) hit(foe,Math.max(.53,1.53-hop*.29),from,hop===0?1.07:.48,hop>3?'blessing':'link');
           if (hop===1&&fusion?.id==='rail') railCut(game,from,end,power,fusion,previous,foe);
           if (hop>=maxHops) return;
@@ -831,13 +815,12 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
     case 'windhalberd':
       release(()=>{
         const center={x:h.x,z:h.z};
-        view.vortex(center.x,center.z,range+1.25,tone);
+        view.relicArea?.(arm,center,range+1.34);
         area(center,range+1.34,foe=>hit(foe,.87,center,-2.52));
       });
       release(()=>{
         const center={x:h.x,z:h.z};
-        view.comboTrail(center,dx,dz,range+.71,tone,{shape:'circle',pose:'whirl'},true,arm.id);
-        view.shock(center.x,center.z,tone,range+.71,.83);
+        view.relicArea?.(arm,center,range+.71,{asset:'spatial-sweep'});
         area(center,range+.71,foe=>hit(foe,1.46,center,2.38));
       },.29);
       break;
@@ -845,8 +828,7 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
       const center={x:focus().x,z:focus().z};
       for (let pulse=0;pulse<2;pulse++) release(()=>{
         const radius=2.18+pulse*.65;
-        view.sealFx(center.x,center.z,tone,radius*.88,.55);
-        impact(center,radius,'ice','icicles');
+        view.relicArea?.(arm,center,radius);
         area(center,radius,foe=>{
           if (hit(foe,foe.chill>0?1.36:.77,center,.54)) foe.chill=Math.max(foe.chill,4.3);
         });
@@ -858,11 +840,10 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
         const center=focus(), end={x:h.x,z:h.z};
         const [fx,fz]=toward(center,end);
         const length=Math.max(.65,distance(center,end));
-        view.spinningDisk(center.x,center.z,fx,fz,length,tone,-.42,true);
+        view.relicLine?.(arm,center,{x:center.x+fx*length,z:center.z+fz*length},1.05);
         for (const foe of lineTargets(active(game),center,fx,fz,length,1.05)) hit(foe,1.28,end,1.26);
         game.schedule(.30,()=>{
-          view.shock(end.x,end.z,tone,2.71,.85);
-          view.sealFx(end.x,end.z,tone,2.4,.49);
+          view.relicArea?.(arm,end,2.72);
           area(end,2.72,foe=>hit(foe,1.11,end,-.83));
         });
       });
@@ -873,22 +854,19 @@ export function invokeLinkedArm(game,link,wind,fusion,perform) {
 }
 
 export function rushHit(game,start) {
-  const {hero:h,view,weapon:arm}=game;
+  const {hero:h}=game;
   const step=distance(h,start);
-  view.motion.rush(start,h,arm.tone);
   for (const foe of lineTargets(active(game),start,h.rollX,h.rollZ,step+.27,.86)) {
     if (h.rush.has(foe)) continue;
     h.rush.add(foe);
     if (game.hit(foe,h.spellDamage,start,1.28,undefined,undefined,undefined,h.rushLink?'link':'skill')) h.rushLink?.connect?.(foe,start);
   }
-  if (Math.random()<.65) view.spark(h.x,.36,h.z,arm.tone,4,.78);
 }
 
 export function finishLinkedRush(game) {
   const {hero:h,view,weapon:arm}=game;
   const center={x:h.x,z:h.z};
-  view.comboTrail(center,-h.rollX,-h.rollZ,2.65,arm.tone,{shape:'arc',width:1.45,pose:'return'},true,arm.id);
-  view.shock(center.x,center.z,arm.tone,2.05,.65);
+  view.relicArea?.(arm,center,2.65,{asset:'azure-sweep',angle:Math.atan2(-h.rollZ,-h.rollX)});
   for (const foe of arcTargets(active(game),center,-h.rollX,-h.rollZ,2.65,1.45)) {
     if (game.hit(foe,h.spellDamage*.78,center,1.18,undefined,undefined,undefined,'link')) h.rushLink?.connect?.(foe,center);
   }
@@ -897,10 +875,9 @@ export function finishLinkedRush(game) {
 export function reflectHit(game,attacker) {
   const {hero:h,view,weapon:arm}=game;
   const range=h.spellRadius;
-  view.shock(h.x,h.z,arm.tone,range,.85);
   const target=attacker?.hp>0 ? attacker : closest(active(game),h,range+.8);
   if (!target) return;
-  view.bolt(point(h,.61),point(target,.77),arm.tone,1.68);
+  view.relicLine?.(arm,point(h,.61),point(target,.77),.66,{asset:'pulse-beam'});
   game.hit(target,h.spellDamage*(h.linkWard?1.60:1.15),h,1.22,undefined,undefined,undefined,h.linkWard?'link':'skill');
   target.chill=h.linkWard?3.45:2.4;
 }

@@ -56,7 +56,9 @@ export function queueMoonSlash(game,owner,chain,pending=game.hazards){
     const arena=game.bossArena;
     if(!owner.spec.finalWarden||arena?.boss!==owner||arena?.points.length!==2)return false;
     const [first,second]=arena.points;
-    const seals=distance(first,game.hero)<=distance(second,game.hero)?[first,second]:[second,first];
+    const seals=arena.finalSealOrder?.length===2?arena.finalSealOrder
+      .slice().reverse().map(index=>arena.points[index]):
+      distance(first,game.hero)<=distance(second,game.hero)?[first,second]:[second,first];
     chain={arena,seals,index:0};
   }
   if(!active(game,owner,chain))return false;

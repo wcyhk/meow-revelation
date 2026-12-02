@@ -318,13 +318,14 @@ export function advanceThreats(game,dt) {
       if (!blocked&&!crossedFoe&&!friendly&&hazard.delay>0&&hero.rollOrigin&&hero.rolling>0
         &&segmentTouches(hero.rollOrigin,oldX,oldZ,hazard.x,hazard.z,.64))
         game.battleTechniques?.chargeCounter(game,hazard.damage,hazard);
-      if (hazard.delay<=0 || hazard.x<roomBounds.minX-.55 || hazard.x>roomBounds.maxX+.55 || hazard.z<roomBounds.minZ-.55 || hazard.z>roomBounds.maxZ+.55 || blocked
-        || crossedFoe
-        || (friendly
+      const expired=hazard.delay<=0||hazard.x<roomBounds.minX-.55||hazard.x>roomBounds.maxX+.55||
+        hazard.z<roomBounds.minZ-.55||hazard.z>roomBounds.maxZ+.55;
+      const impact=blocked||crossedFoe||(!expired&&(friendly
           ?game.enemies.some(unit=>distance(unit,hazard)<(unit.kind==='boss'?.98:.64)&&strikeHostile(game,unit,hazard))
           :(distance(hero,hazard)<.64&&game.hurt(hazard.damage,hazard.x,hazard.z,hazard.owner,hazard.pattern,hazard))
-            ||(lantern&&hazard.owner?.raider&&distance(lantern,hazard)<.74&&game.mission.hurtLantern(hazard.damage)))) {
-        view.removeProjectile(hazard.visual);
+            ||(lantern&&hazard.owner?.raider&&distance(lantern,hazard)<.74&&game.mission.hurtLantern(hazard.damage))));
+      if(expired||impact){
+        view.removeProjectile(hazard.visual,!!impact);
       } else game.hazards.push(hazard);
       continue;
     }
@@ -367,21 +368,19 @@ export function advanceThreats(game,dt) {
       continue;
     }
     if (hazard.kind==='release') {
-      view.bossSpell?.(hazard);
       for (const angle of hazard.angles) {
         const dx=Math.cos(angle),dz=Math.sin(angle);
         const x=hazard.x+dx*.6,z=hazard.z+dz*.6;
-        const visual=view.makeProjectile(x,z,hazard.tint,hazard.effect,hazard.pattern);
+        const visual=view.makeProjectile(x,z,hazard.tint,hazard.effect,hazard.pattern,{hazard,dx,dz});
         if(hazard.deflectable)view.markTechniqueProjectile?.(visual,'deflectable');
         game.hazards.push({...hazard,kind:'projectile',x,z,dx,dz,delay:2.9,visual});
       }
-      view.spark(hazard.x,.7,hazard.z,hazard.tint,13,1.1);
       continue;
     }
     if (hazard.kind==='rally') {
       if(hazard.friendly)hazard.friendly.rally(hazard);
       else for (const ally of game.enemies) if (ally.hp>0 && distance(ally,hazard)<hazard.radius) ally.morale=3.5;
-      if(!view.bossSpell?.(hazard))view.vortex(hazard.x,hazard.z,hazard.radius,hazard.tint);
+      view.bossSpell?.(hazard);
       continue;
     }
     if (hazard.kind==='summon') {
@@ -399,7 +398,6 @@ export function advanceThreats(game,dt) {
     view.threatImpact(hazard);
     const warden=wardenThreatPhase(hazard);
     if(warden!==null)game.audio.wardenStrike?.(warden,'impact');
-    if(hazard.relicWeapon)view.relicPulse(hazard.relicWeapon,hazard,hazard.radius,hazard.relicPulse);
     if(hazard.friendly){
       for(const unit of game.enemies)
         if(withinThreat(unit,hazard))strikeHostile(game,unit,hazard);

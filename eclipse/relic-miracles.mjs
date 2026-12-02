@@ -37,6 +37,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
   const foes=(p,r)=>game.enemies.filter(foe=>summonEnemy(game,foe)&&distance(p,foe)<=r);
   const targets=()=>[...game.enemies,...game.breakables(),...(game.bossArena?.targets??[])];
   const line=(a,b,width,power,force=.8,contact)=>{
+    view.relicLine?.(weapon,a,b,width);
     const dx=b.x-a.x,dz=b.z-a.z,span=dx*dx+dz*dz;
     for(const unit of targets()){
       if(unit.hp<=0||unit.turnedUntil>game.t)continue;
@@ -54,7 +55,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
     hero.invulnerable=Math.max(hero.invulnerable,.32);
     return true;
   };
-  const pulse=(p,r,power,force)=>{view.shock(p.x,p.z,tint,r,.88);circle(p,r,power,force);};
+  const pulse=(p,r,power,force)=>circle(p,r,power,force);
 
   switch(kind){
     case 'stitches': {
@@ -63,7 +64,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
         fx('needle',knot,{y:.86,size:.82,life:.75});
         schedule(.60,()=>{
           const end=position(hero);
-          ray(knot,end,1.35,.73);view.bolt(lift(knot,1.1),lift(end,1.0),tint,1.25);
+          ray(knot,end,1.35,.73);
           line(knot,end,.68,1.52,.74);
         });
       }));
@@ -84,7 +85,6 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
           const a=path[i-1],b=path[i];
           trace('blade',a,b,.20,.7);line(a,b,.67,.73);
         }
-        view.slash(hero.x,hero.z,hero.dx,hero.dz,tint,2.48,true);
         circle(hero,1.42,1.26,1.2);
       });
       break;
@@ -131,7 +131,6 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
         const from=position(hero),end=attacker?inside(from,angle(from,attacker),Math.max(3.4,distance(from,attacker)+.7))
           :inside(from,bearing,4.6);
         ray(from,end,3.6,1.04,.39);
-        view.bolt(lift(from,1.08),lift(end,1.08),tint,2.8);
         line(from,end,1.25,3.25,1.2);
       }};
       break;
@@ -189,8 +188,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
       for(let i=0;i<3;i++)schedule(i*.23,()=>{
         const start=inside(center,bearing+2*PI*i/3,3.45);
         trace('notch',start,center,.36,1.62,.72);
-        schedule(.30,()=>{view.slash(center.x,center.z,Math.cos(angle(start,center)),Math.sin(angle(start,center)),tint,2.15,true);
-          line(start,center,1.18,1.30,.58);});
+        schedule(.30,()=>line(start,center,1.18,1.30,.58));
       });
       break;
     case 'cinder-cross': {
@@ -241,7 +239,6 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
           trace('cairn',p,end,.19,.84,1.42);
           schedule(.17,()=>{
             fx('cartWake',end,{size:.68,growth:1.39,y:.12,life:.39,angle:-angle(p,end)},0xffde91);
-            view.elementBurst(end.x,.35,end.z,tint,'stone',view.mobile?6:12,1.10,bearing);
             circle(end,1.36,nearby.length?1.61:1.20,1.43);
           });
         });
@@ -300,7 +297,6 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
       schedule(.89,()=>{
         const end=inside(center,bearing,4.6);
         trace('ice',center,end,.27,1.20,.72);
-        view.wave(center.x,center.z,Math.cos(bearing),Math.sin(bearing),4.6,tint,true,'ice');
         line(center,end,1.43,2.68,1.20);
       });
       break;
@@ -314,7 +310,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
         for(const side of [-1,1]){
           const start=inside(from,angle(from,to)+side*PI/2,.50);
           trace('spur',start,to,.30,.91,.55);
-          view.bolt(lift(start,.54),lift(to,.69),side>0?0xe2edff:tint,1.72);
+          view.relicLine?.(weapon,lift(start,.54),lift(to,.69),.58);
         }
         line(from,to,dodged?1.26:.85,dodged?2.55:1.58,1.24);
         circle(to,1.38,dodged?.83:.45,.79);
@@ -367,7 +363,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
         for(const side of [-1,1]){
           const end=inside(pivot,bearing+side*.53,range*.59);
           ray(pivot,end,2.35,1.04);
-          view.bolt(lift(pivot,1.11),lift(end,.59),tint,1.55);
+          view.relicLine?.(weapon,lift(pivot,1.11),lift(end,.59),.65);
           line(pivot,end,.83,1.55,1.22);
         }
       });
@@ -439,9 +435,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
       for(let i=0;i<5;i++)schedule(i*.22,()=>{
         if(target&&!summonEnemy(game,target))return;
         const end=target??inside(center,bearing,2.5);
-        ray(hero,end,1.54,.80);
-        view.bolt(lift(hero,.94),lift(end,.92),tint,1.55);
-        line(hero,end,.54,.85,.40);
+        line(lift(hero,.94),lift(end,.92),.54,.85,.40);
       });
       break;
     }

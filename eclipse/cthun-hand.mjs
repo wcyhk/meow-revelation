@@ -72,8 +72,8 @@ export class CthunHand {
     const point={x:target.x,z:target.z};
     part.attack={angle,point,target,start:t,strike:t+config.wait,end:t+config.wait+.29,hit:false};
     part.ready=t+config.wait+config.cool;
-    if(config.id==='erupt') this.view.sealFx(point.x,point.z,config.tint,1.35,config.wait+.14,()=>part.attack?.point===point);
-    this.view.spark(hero.x,1.38,hero.z,config.tint,6,.55,'void');
+    if(config.id==='erupt')this.view.warning('circle',point.x,point.z,1.72,config.wait,0,0,config.tint,
+      ()=>part.attack?.point===point,undefined,0x82dfce);
   }
 
   strike(game,part) {
@@ -84,22 +84,11 @@ export class CthunHand {
     }
     const dx=Math.sin(attack.angle),dz=Math.cos(attack.angle);
     const origin=config.id==='erupt'?attack.point:hero;
-    const reach=config.id==='erupt'?0:config.range*.57;
-    this.view.spellAccent(origin,{action:config.id==='erupt'?'spikes':config.id==='pierce'?'line':'cone',
-      element:config.id==='pierce'?'blood':'void',tint:config.tint,radius:config.id==='erupt'?1.75:config.range,
-      angle:Math.atan2(dz,dx),seed:16,power:.76});
-    this.view.elementBurst(origin.x+dx*reach,.52,origin.z+dz*reach,config.tint,
-      config.id==='pierce'?'blood':'void',12,1.12,Math.atan2(dz,dx));
-    if(config.id==='sweep') {
-      this.view.slash(hero.x,hero.z,dx,dz,config.tint,config.range,false,-1,.72);
-      this.view.spark(hero.x+dx*1.63,.7,hero.z+dz*1.63,0xd03b5a,12,.95,'void');
-    } else if(config.id==='pierce') {
-      this.view.thrust(hero.x,hero.z,dx,dz,config.range,config.tint,false);
-      this.view.spark(hero.x+dx*2.5,.8,hero.z+dz*2.5,0xff404e,15,1.20,'flare');
-    } else {
-      this.view.shock(origin.x,origin.z,config.tint,1.75,.73);
-      this.view.spark(origin.x,.16,origin.z,0xc06bff,18,1.46,'void');
-    }
+    if(config.id==='pierce'){
+      const target={x:origin.x+dx*config.range,y:.66,z:origin.z+dz*config.range};
+      this.view.libraryCast('soul-siphon','line',{x:origin.x,y:.66,z:origin.z},.64,config.tint,'blood',{target,primary:false});
+    }else this.view.libraryCast(config.id==='erupt'?'dark-pillar-burst':'azure-sweep','area',origin,
+      config.id==='erupt'?1.72:config.range,config.tint,'void',{angle:Math.atan2(dz,dx),primary:false});
     game.audio.play('tentacle-'+config.id);
     for(const foe of game.enemies) {
       if(!summonEnemy(game,foe)) continue;

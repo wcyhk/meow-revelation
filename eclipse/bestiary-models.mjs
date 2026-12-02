@@ -1,4 +1,6 @@
 import * as T from '../three.min.mjs';
+import {armorImpact} from './boss-armor-impact.mjs';
+import {captureBossFooting,easeAirborneAttackLift,poseBossGround} from './boss-ground-motion.mjs';
 import {paintedFinish} from './painted-finish.mjs?v=guard-forge-2';
 import {sculptProfiles} from './bestiary-shapes.mjs';
 import {buildPao,paoForms,posePao} from './pao-model.mjs?v=forgeburst-1';
@@ -1603,6 +1605,7 @@ export function mountBestiary(scene,entry,height,mobile=false,spec={}){
   k.sculpt?.finish(k.geometry);
   k.finish();
   const box=new T.Box3().setFromObject(parts.armouredForm??root);
+  const contactBox=parts.openingForm?new T.Box3().setFromObject(root):box;
   const weapons=enemyWeapons(root,parts);
   const palette=colors(entry);
   const currentPalette=relicLook?[...palette.slice(0,3),spec.relicWeapon.tone]:palette;
@@ -1610,8 +1613,30 @@ export function mountBestiary(scene,entry,height,mobile=false,spec={}){
   const weaponEmission=entry.field||parts.rangedRelic||parts.polearmRelic?null:armWeaponEmission(weapons,materials,tint);
   const aura=enemyCurrent(root,box,{tint,shape:parts.polishEnergy?.shape,profile:parts.polishEnergy,
     body:parts.body,effect:spec.effect??entry.tone,field:!!entry.field,pao:!!parts.pao,mobile,weapons});
+  const footing=entry.field||parts.pao?null:captureBossFooting(root,parts.legs);
+  let plateDrive;
+  if(spec.sourceFloor===60){
+    plateDrive=new T.Group();
+    plateDrive.position.y=1.35;
+    const core=new T.Mesh(new T.TorusGeometry(.76,.046,6,24),materials.edge??materials.body);
+    core.rotation.x=Math.PI/2;
+    const plate=new T.InstancedMesh(new T.BoxGeometry(.36,.39,.086),materials.body,3);
+    const brace=new T.Object3D();
+    for(let index=0;index<3;index++){
+      const angle=(index+1)*Math.PI/2;
+      brace.position.set(Math.sin(angle)*.78,0,Math.cos(angle)*.78);
+      brace.rotation.set(.09,angle,0);
+      brace.updateMatrix();
+      plate.setMatrixAt(index,brace.matrix);
+    }
+    plateDrive.add(core,plate);
+    plateDrive.visible=false;
+    root.add(plateDrive);
+  }
+  const armorMarks=entry.field?null:armorImpact(root,k.rigidMeshes,contactBox,mobile);
   const batches=spec.rigBatches||spec.finalWarden||spec.reinforcement
-    ?packRigidRig(root,k.rigidMeshes,materials,[parts.openingForm?.root,parts.armouredForm]):null;
+    ?packRigidRig(root,k.rigidMeshes,materials,[parts.openingForm?.root,parts.armouredForm],armorMarks?.packed):null;
+  armorMarks?.seal();
   k.rigidMeshes.length=0;
   const dimensions=entry.proportions??[1,1,1];
   scene.add(root);
@@ -1619,11 +1644,12 @@ export function mountBestiary(scene,entry,height,mobile=false,spec={}){
     entry.id==='m106'?'coil':['m114','m115','m133','m155'].includes(entry.id)?'hover':poses[entry.family];
   const footed=!!(parts.legs?.length||parts.feet?.length||parts.grounded);
   const floor=footed?T.MathUtils.clamp(box.min.y,0,.36):0;
-  return {root,materials,entry,crest,dimensions,palette:currentPalette,bounce:0,batches,
+  return {root,materials,entry,crest,dimensions,palette:currentPalette,bounce:0,batches,footing,plateDrive,armorMarks,
     scale:height*.87/Math.max(1.7,box.max.y*dimensions[1]),pattern,detail,aura,skin,weapons,weaponEmission,footed,floor,...parts};
 }
 
 export function poseBestiary(model,unit,spec,time,x,z){
+  model.armorMarks?.pose(time);
   const {root,body,crest,head,arms=[],legs=[],tail,pattern,scale,dimensions,materials,mount}=model;
   const stage=spec.phase??unit.bossPhase??0;
   const transition=unit.phaseChange;
@@ -1637,6 +1663,11 @@ export function poseBestiary(model,unit,spec,time,x,z){
     model.armouredForm.visible=armoured;
   }
   if(armoured)restoreWeaponPose(model.weapons);
+  const disarmed=unit.weaponAwayUntil>time;
+  if(disarmed!==model.disarmed){
+    model.disarmed=disarmed;
+    for(const weapon of model.weapons)if(weapon.aim)weapon.node.visible=!disarmed;
+  }
   const fall=spec.fall??0;
   const wind=unit.attack?T.MathUtils.clamp(1-unit.attack.time/Math.max(.001,unit.attack.windup??unit.spec.time),0,1):0;
   const release=unit.motion?.age<.34?unit.motion:null;
@@ -1665,7 +1696,9 @@ export function poseBestiary(model,unit,spec,time,x,z){
   const change=facing-(model.heading??facing);
   const turn=Math.atan2(Math.sin(change),Math.cos(change));
   model.heading=(model.heading??facing)+turn*animationSpeed;
-  const lift=airborne?.23+Math.sin(beat)*(.085+model.bounce)+stage*.061+travel*(flight?.20:.11)+wind*.13-strike*.19:
+  const fieldCreature=model.entry.field&&unit.kind!=='boss';
+  const flyingDive=fieldCreature&&flight?strike*.20:0;
+  const lift=airborne?.23+Math.sin(beat)*(.085+model.bounce)+stage*.061+travel*(flight?.20:.11)+easeAirborneAttackLift(model,wind,strike,spec.dt)-flyingDive:
     travel*(.016+.050*Math.max(0,Math.sin(step*2)))+Math.max(0,(spec.bob??0)*.18)*travel;
   root.position.set(x,.022-model.floor*scale*phaseScale*(1-fall)+Math.max(0,lift)*(1-fall),z);
   const groundedBoss=!airborne&&!model.entry.field;
@@ -1676,6 +1709,10 @@ export function poseBestiary(model,unit,spec,time,x,z){
     (spec.tilt??0)*.62+fall*.24+(airborne?T.MathUtils.clamp(turn,-1,1)*travel*.22:0));
   const [width,height,depth]=dimensions;
   root.scale.set(scale*phaseScale*width,scale*phaseScale*height*(1-(spec.compression??0)*.31-brace*.038),scale*phaseScale*depth);
+  if(model.plateDrive){
+    model.plateDrive.visible=Number.isFinite(unit.plateBearing)&&fall<.28;
+    if(model.plateDrive.visible)model.plateDrive.rotation.y=Math.PI*.5-unit.plateBearing-root.rotation.y;
+  }
   if(shedding&&model.openingForm){
     root.updateWorldMatrix(true,false);
     model.reveal.space.value.copy(root.matrixWorld).invert();
@@ -1796,6 +1833,34 @@ export function poseBestiary(model,unit,spec,time,x,z){
     }
   }
   model.finishPose?.({beat,wind,strike,stage,stagger,thrust,sweep,crush,fall});
+  if(fieldCreature&&fall<.30){
+    const load=wind*(1-stagger*.7);
+    const family=model.entry.family;
+    if(flight){
+      body.rotation.x+=strike*.44;
+      for(const {elbow,hand,side} of model.flight??[]){
+        elbow.rotation.y+=side*load*.38;
+        hand.rotation.z-=side*strike*.30;
+      }
+    }else if(unit.spec.guard&&arms.length>1){
+      const tap=Math.sin(Math.PI*T.MathUtils.clamp((wind-.15)/.49,0,1))**2;
+      arms[0].rotation.x-=load*.31;
+      arms[1].rotation.y-=tap*.53;
+      arms[1].rotation.z-=tap*.28;
+      body.rotation.z-=load*.11;
+    }else if(family==='beast'||family==='spider'){
+      const stalk=load*.29+travel*.085;
+      body.rotation.x+=stalk-strike*.13;
+      if(head)head.rotation.x-=stalk*.71;
+      for(const [i,leg] of legs.entries())leg.rotation.x+=(i%2?-1:1)*stalk;
+    }else if(family==='priest'||family==='shade'){
+      body.rotation.x-=load*.17;
+      for(const [i,arm] of arms.entries())arm.rotation.z+=(i%2?1:-1)*load*.29;
+    }else if(legs.length){
+      body.rotation.x+=load*.09+strike*.22;
+      legs[0].rotation.x-=load*.23;
+    }
+  }
   if(model.entry.id==='m154'){
     body.rotation.x=-wind*.20+strike*.23;
     for(const [index,shield] of arms.entries()){
@@ -1822,6 +1887,14 @@ export function poseBestiary(model,unit,spec,time,x,z){
     head.rotation.x-=lift;
     legs[1].rotation.x-=lift;
     legs[3].rotation.x-=lift;
+  }
+  if(groundedBoss&&(unit.kind==='boss'||unit.kind===undefined)&&!model.pao&&(!model.openingForm||!opening))
+    poseBossGround(model,{travel,step,wind,strike,turn,thrust,sweep,crush,stagger,fall,dt:spec.dt});
+  else if(flight&&!model.pao){
+    // Bank the entire flight path before the wings finish folding.
+    root.rotation.z+=T.MathUtils.clamp(turn,-.72,.72)*.36+wind*.13-strike*.22;
+    body.rotation.x+=travel*.14+strike*.30-wind*.21;
+    if(head)head.rotation.x+=wind*.18-travel*.22;
   }
   model.skin?.pose({beat,wind,strike,stage,stagger,travel,fall,turn:T.MathUtils.clamp(turn,-1,1),dt:spec.dt});
   const aim={thrust,sweep,crush,travel,heading:spec.targetHeading??model.heading,fall,
@@ -1862,8 +1935,13 @@ export function poseBestiary(model,unit,spec,time,x,z){
 }
 
 const white=new T.Color(0xfff4e0);
+export function markBestiaryImpact(model,origin,kind,tint,unit){
+  return model.armorMarks?.stamp(origin,kind,tint,unit)??false;
+}
+
 export function removeBestiary(scene,model){
   scene.remove(model.root);
+  model.armorMarks?.dispose();
   model.batches?.dispose();
   model.pao?.energy.dispose();
   model.aura?.dispose();

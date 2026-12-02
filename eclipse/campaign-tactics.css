@@ -1,0 +1,30 @@
+#mission-pins .campaign-field-pin{z-index:1;min-width:24px;min-height:24px;font-size:14px;color:#f7e8bd;border-color:#b79361;background:#1d1c23df}
+#mission-pins .campaign-field-pin[hidden]{display:none}
+#mission-pins .campaign-field-pin.flight-print{min-width:33px;min-height:21px;border-radius:8px;color:#ffcb91;background:#35211be6;font-variant-numeric:tabular-nums}
+#mission-pins .campaign-field-pin.choice-pin{border-color:#eac692;color:#f9dcaa}
+#mission-pins .campaign-field-pin.alarm-pin{border-color:#f89775;color:#ffd0aa;background:#402322ec}
+#mission-pins .campaign-field-pin.evidence-node{border-color:#82e0d1;color:#bdf2e6;background:#1c383de8}
+#mission-status[data-mode=escort]{--mission-ink:#bfe6d4}
+.campaign-notes{width:100%;box-sizing:border-box;padding:.6em .75em;margin:.55em 0;border:1px solid #7e75664f;border-radius:8px;background:#161620c2;text-align:start}
+.campaign-notes > summary{cursor:pointer;color:#e9d1a8;font-weight:700;padding:.18em 0}
+.campaign-notes p{margin:.33em 0;color:#d4c9b8;line-height:1.55}
+.campaign-notes article{display:grid;gap:.24em;padding:.65em 0;border-block-end:1px solid #c0956726}
+.campaign-notes small{display:block;color:#aeaea9}
+.campaign-notes article:last-child{border-block-end:0}
+.campaign-timeline{grid-column:1/-1}
+.campaign-timeline button{display:block;text-align:start;width:100%;margin-block-start:.42em}
+.campaign-notes :is(textarea,select){max-width:100%;margin:.35em .5em .35em 0}
+.campaign-notes textarea{width:96%;color:#d8ead9;background:#171923;font-family:monospace;font-size:.86rem}
+.campaign-notes button{margin:.3em .45em .3em 0}
+.friend-controls.duo{grid-template-columns:repeat(4,minmax(0,1fr))}
+.friend-contributions{display:grid;gap:.3em;margin:0;padding-inline-start:1.6em}
+.boss-polish-candidates{display:grid;gap:.48em;grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr))}
+.boss-polish-candidates article{position:relative;align-content:start;padding:.6em;border:1px solid #ae8f613d;border-radius:6px}
+.boss-polish-candidates canvas{width:100%;height:auto;max-width:160px;margin:auto;display:block}
+.boss-polish-candidates output{padding:.3em .42em;border-radius:4px;color:#c8e7d4;background:#28564d}
+.boss-video-guide a{color:#c7e6c6;text-underline-offset:.22em}
+.boss-video-guide li{margin:.36em 0}
+@media(max-width:600px){
+  #mission-pins .campaign-field-pin{min-width:21px;min-height:21px;font-size:12px}
+  .campaign-notes{padding:.48em .53em}
+}

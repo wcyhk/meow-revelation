@@ -124,6 +124,10 @@ export class BossArena {
 
   activate(point) {
     if (point.done||!this.locked) return;
+    if(this.boss.spec.finalWarden&&this.phase===2){
+      this.finalSealOrder??=[];
+      this.finalSealOrder.push(this.points.indexOf(point));
+    }
     point.done=true;
     const {view,audio}=this.game;
     view.shock(point.x,point.z,this.terrain.ink,1.85,.77);

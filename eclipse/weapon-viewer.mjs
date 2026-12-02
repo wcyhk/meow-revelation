@@ -6,11 +6,9 @@ import {mountBestiary,poseBestiary,removeBestiary} from './bestiary-models.mjs?v
 import {ArenaArt} from './arena-art.mjs?v=expedition-complete-1';
 import {RoomCutaway} from './room-cutaway.mjs?v=world-3d-1';
 import {RoomLandscape} from './room-landscapes.mjs?v=clear-sight-1';
-import {CombatSpellFx} from './combat-spell-fx.mjs?v=skill-choreography-1';
+import {CombatSpellFx} from './combat-spell-fx.mjs?v=library-alignment-1';
 import {CombatFeedback} from './combat-feedback.mjs?v=forged-arsenal-1';
 import {SpellLighting} from './spell-lighting.mjs?v=forgeburst-1';
-import {relicSkillSculpt} from './relic-skill-sculpts.mjs?v=forged-arsenal-1';
-import {sculptedEnergy} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
 import {monument} from './map-art.mjs?v=forged-arsenal-1';
 import {lightPaoDisplay} from './pao-materials.mjs?v=nightforge-1';
 import {frameWardenShot,wardenShotMix} from './warden-transformation.mjs';
@@ -20,9 +18,6 @@ import {wardenReinforcementSpecs,wardenSummonPattern} from './warden-reinforceme
 import {local,weaponDetailRows,weaponSummary,weaponTheme,weaponThemeInk} from './journey-copy.mjs';
 import {relicSwapComparison} from './relic-swap-comparison.mjs';
 const paoForms=new Set();
-const skillBufferPrimer=sculptedEnergy();
-skillBufferPrimer.uniforms.opacity.value=0;
-skillBufferPrimer.colorWrite=false;
 
 function node(tag,kind,text){
   const element=document.createElement(tag);
@@ -488,9 +483,6 @@ export class WeaponViewer {
       if(part.geometry&&!part.geometry.boundingBox)part.geometry.computeBoundingBox();
     });
     scene.add(item);
-    const sculpt=relicSkillSculpt(job.weapon.id);
-    // Upload the skill buffer during the existing hidden preview draw.
-    if(sculpt)scene.add(new T.Mesh(sculpt,skillBufferPrimer));
     try{
       await renderer.compileAsync(scene,studioCamera);
       if(this.modelLoading?.weapon!==job.weapon&&(this.open||this.selection!==selection))return;

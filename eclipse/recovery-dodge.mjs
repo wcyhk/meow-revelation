@@ -3,8 +3,9 @@ const recoveryWindow=.26;
 
 export function readyRecovery(game,strike,target) {
   const {hero}=game;
-  if(strike.recovery||strike.step!==3||!melee.has(strike.move.shape)||target.kind==='breakable'||
-      target.kind==='arenaAnchor'||target.kind==='arenaRope'||hero.combo!==3||hero.atk<=0||hero.rolling>0)return false;
+  const heavy=typeof strike.move.stanceCharge==='number'&&strike.move.stanceCharge>=.90;
+  if(strike.recovery||strike.step!==3&&!heavy||!melee.has(strike.move.shape)||target.kind==='breakable'||
+      target.kind==='arenaAnchor'||target.kind==='arenaRope'||hero.combo!==strike.step||hero.atk<=0||hero.rolling>0)return false;
   strike.recovery=true;
   hero.recoveryDodge=game.t+recoveryWindow;
   return true;

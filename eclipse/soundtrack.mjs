@@ -70,11 +70,13 @@ export class Soundtrack {
       this.input.value='';
       if(file)this.importTrack(file);
     });
-    document.addEventListener('visibilitychange',()=>this.sync());
+    document.addEventListener('visibilitychange',()=>this.audio.update());
     this.ready=this.restore();
   }
 
   get available() {return !!this.media&&!this.blocked;}
+
+  get selected() {return this.available&&(!this.bundled||this.audio.score.failed);}
 
   bind(button) {
     const status=document.createElement('small');
@@ -161,6 +163,7 @@ export class Soundtrack {
     discard(this.media);
     this.media=media;
     this.name=name;
+    this.bundled=bundled;
     this.blocked=false;
     this.pending=null;
     this.trackMessage=bundled?'巡夜交響 · 戰鬥時自動循環':'已儲存離線配樂 · '+name;
@@ -182,9 +185,11 @@ export class Soundtrack {
     const context=this.audio.context;
     const media=this.media;
     if(!media)return;
-    if(!this.available||!context){media.pause();return;}
-    const active=this.available&&this.audio.active&&!this.audio.muted
-      &&!document.hidden&&context?.state==='running';
+    if(!this.selected||!context){
+      if(!media.paused)media.pause();
+      return;
+    }
+    const active=this.audio.active&&!this.audio.muted&&!document.hidden&&context.state==='running';
     if(!active&&!unlock&&!this.source){media.pause();return;}
     if(!this.source){
       this.source=context.createMediaElementSource(media);

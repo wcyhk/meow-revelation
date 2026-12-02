@@ -34,10 +34,11 @@ const cases=[
 export function evidenceEntries(journal){
   const acquired=new Set(journal.map(entry=>entry.title));
   return cases.map(item=>{
-    const known=rows=>rows.filter(([requires])=>acquired.has(requires)).map(([,detail])=>detail);
-    const witness=known(item.witnesses),proof=known(item.proofs);
+    const known=rows=>rows.filter(([requires])=>acquired.has(requires));
+    const witnesses=known(item.witnesses),proofs=known(item.proofs);
+    const witness=witnesses.map(([,detail])=>detail),proof=proofs.map(([,detail])=>detail);
     const resolved=item.resolves.every(requires=>acquired.has(requires));
-    return {id:item.id,title:item.title,question:item.question,witness,proof,resolved,truth:resolved?item.truth:null};
+    return {id:item.id,title:item.title,question:item.question,witness,proof,witnesses,proofs,resolved,truth:resolved?item.truth:null};
   }).filter(item=>item.witness.length||item.proof.length);
 }
 

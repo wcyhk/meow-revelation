@@ -24,6 +24,16 @@ jobs:
         run: |
           node tools/build-offline.mjs
           git diff --exit-code -- offline-assets.js
+      - name: Verify combat, localization and save contracts
+        run: |
+          node tools/test-library-alignment.mjs
+          node tools/test-relic-variants.mjs
+          node tools/test-boss-armor-impact.mjs
+          node tools/test-adaptive-score.mjs
+          node tools/test-boss-ground-motion.mjs
+          node tools/test-playthrough-localization.mjs
+          node tools/test-weapon-handling.mjs
+          node tools/test-forest-campaign.mjs
       - name: Assemble and verify the public game
         run: |
           node tools/package-pages.mjs . "$RUNNER_TEMP/meow-pages"

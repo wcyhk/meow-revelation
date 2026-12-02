@@ -18,6 +18,21 @@
 .loadout-share {display:flex;gap:.55rem;align-items:end;flex-wrap:wrap}
 .loadout-share label {display:grid;flex:1 1 13em;gap:.4rem}
 .loadout-share input {width:100%;min-width:0}
+.relic-technique-entry {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-top:.6rem}
+.relic-technique-entry select {min-height:2.5rem;max-width:100%}
+.art-choice-tip {display:block;padding:.28rem .5rem;color:#d6c8ab}
+.reserve-relic {width:100%;min-height:2.45rem;margin-top:.24rem}
+.reserve-relic[aria-pressed=true] {border-color:#f6cb90;color:#ffe6b2;background:#4c3627}
+.expedition-combat-advice {padding:.5rem .75rem;border-left:2px solid #d0a46c;color:#f1ddbc;text-align:left}
+.expedition-passive-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;text-align:left;gap:.45rem}
+.expedition-passive-controls label {display:flex;align-items:center;gap:.5rem;min-height:2.25rem}
+.health-track,.boss-track {position:relative}
+.health-track::after {content:'';position:absolute;inset:1px;background:var(--reprisal-gradient,none);pointer-events:none}
+.boss-phase-mark {position:absolute;top:-2px;bottom:-2px;width:2px;background:#f3dcb1;box-shadow:0 0 3px #fc9a58,inset 0 0 1px #2f1421;z-index:1}
+.boss-phase-mark::after {content:'';position:absolute;top:-3px;left:-2px;width:6px;height:6px;transform:rotate(45deg);background:#ffe3ad;box-shadow:0 0 3px #261323}
+.damage-readout {position:absolute;inset:0;z-index:4;pointer-events:none}
+.damage-number {position:absolute;top:0;left:0;font-weight:700;font-size:clamp(.85rem,3vmin,1.2rem);color:#fff2cc;text-shadow:0 1px 2px #100613,0 0 6px #261a14}
+.damage-number.heavy {color:#ffd18d}
 .replay-photo {text-align:left;flex:1 1 16rem}
 .replay-photo canvas {display:block;width:auto;max-height:32vh;max-width:100%;margin:.55rem auto}
 .replay-photo div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin:.55rem 0}

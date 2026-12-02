@@ -74,7 +74,7 @@ export function updateAwakenings(game,dt){
       form.host.possessed=false;
       form.host.attack=null;
       form.host.recover=.62;
-      view.shock(form.host.x,form.host.z,form.host.spec.tint,1.5,.72);
+      view.libraryCast?.('shockwave','area',form.host,1.5,form.host.spec.tint,'void');
     }
   }else if(form?.host){
     syncAwakening(game);
@@ -201,7 +201,8 @@ function releaseEchoAttack(game,unit,attack){
   const mover=(form?.host??form?.figure?.unit)===unit?game.hero:unit;
   if(landing){
     const origin={x:unit.x,z:unit.z};
-    if(pattern==='blink')game.view.bolt(height(unit,.72),height(landing,.61),unit.spec.tint,1.65);
+    if(pattern==='blink')game.view.libraryCast?.('arc-ray','line',height(unit,.72),.62,unit.spec.tint,'void',
+      {target:height(landing,.61)});
     Object.assign(mover,landing);
     Object.assign(unit,landing);
     if(pattern==='pounce'&&gap(origin,landing)>.3){
@@ -294,7 +295,7 @@ export function updateTurnedEnemy(game,unit,dt){
   else if(unit.turnedAttack<=game.t){
     unit.turnedAttack=game.t+.32;
     unit.move=0;
-    game.view.slash(unit.x,unit.z,Math.cos(a),Math.sin(a),unit.turnedWeapon.tone,1.75,true);
+    game.view.relicArea?.(unit.turnedWeapon,unit,1.75,{asset:'azure-sweep',angle:a});
     game.hit(target,unit.turnedPower*.81,unit,.58,unit.turnedWeapon.tone,'light',undefined,unit.turnedCredit);
   }
   return true;
@@ -325,6 +326,7 @@ export function castAwakening(game,context){
   const fx=(shape,p,options={})=>awakeningFx(view,shape,p,tint,options,weapon.id);
   const burst=(p,r,power=1,force=.8)=>context.burst(p,r,power,0,false,force);
   const line=(a,b,width,scale,force,visited=new Set())=>{
+    view.relicLine?.(weapon,a,b,width);
     for(const foe of [...game.enemies,...game.breakables(),...(game.bossArena?.targets??[])]){
       if(foe.hp<=0||foe.turnedUntil>game.t||visited.has(foe)||segmentDistance(foe,a,b)>width+(foe.kind==='boss'?.55:0))continue;
       visited.add(foe);strike(foe,a,scale,force);
@@ -359,8 +361,7 @@ export function castAwakening(game,context){
           ghost.strikeUntil=game.t+.22;
           const start={x:unit.x,z:unit.z};
           chaseSummon(game,unit,goal,.37,.25);
-          view.motion.rush(start,unit,tint);
-          view.slash(unit.x,unit.z,unit.dx,unit.dz,tint,2.05,true);
+          view.relicLine?.(weapon,start,target,.64,{asset:'soul-siphon'});
           strike(target,unit,.48,.52);
         };
       }
@@ -371,7 +372,7 @@ export function castAwakening(game,context){
       fx('prism',center,{size:radius*.92,life:1,angle:-bearing,spin:.35});
       for(let i=0;i<3;i++)schedule(.16+i*.16,()=>{
         const a=nodes[i],b=nodes[(i+1)%3];
-        view.thrust(a.x,a.z,Math.cos(angle(a,b)),Math.sin(angle(a,b)),gap(a,b),tint,true);line(a,b,.78,.49,.52);
+        line(a,b,.78,.49,.52);
       });
       schedule(.84,()=>{view.relicColumn(weapon,center,radius*1.02);burst(center,radius*1.08,1.92,1.2);});
       break;
@@ -382,7 +383,7 @@ export function castAwakening(game,context){
         const next=nearest(game,i?current:center,i?4.2:radius+1.2,used);
         if(!next){if(i===0){trace(origin,center,'relay');burst(center,1.35,.81);}return;}
         used.add(next);trace(current,next,'relay',.17,.47+i*.10);
-        view.bolt(height(current),height(next,1.1),tint,1.85);strike(next,current,1.05+i*.29,.77);
+        view.relicLine?.(weapon,height(current),height(next,1.1),.69);strike(next,current,1.05+i*.29,.77);
         current={x:next.x,z:next.z};
       });
       break;
@@ -392,7 +393,7 @@ export function castAwakening(game,context){
       fx('wire',point(origin,bearing,rail*.5),{size:rail*.5,angle:Math.PI/2-bearing,life:1.1});
       for(let i=0;i<5;i++)schedule(.40+i*.15,()=>{
         const p=ahead(origin,bearing,rail*(1-i*.20));
-        view.bolt(height(p,3.75),height(p,.1),tint,2.12);burst(p,1.45,1.18,1.05);
+        burst(p,1.45,1.18,1.05);
       });
       trace(origin,end,'relay',.26,.55);
       break;
@@ -418,13 +419,13 @@ export function castAwakening(game,context){
       hero.relicGiantUntil=game.t+5;
       fx('crown',hero,{size:1.8,life:.85,y:3.75,lift:.92,spin:3});
       for(let i=0;i<8;i++)fx('stone',point(hero,i*TAU/8,1.16),{size:.47,y:.46,lift:.80,life:.65,spin:3});
-      view.shock(hero.x,hero.z,tint,3.42,1.18);burst(hero,3.15,1.65,2.35);
+      burst(hero,3.15,1.65,2.35);
       break;
     case 'sweep': {
       const seen=new Set();
       for(let i=0;i<4;i++)schedule(.04+i*.115,()=>{
         const a=bearing+i*Math.PI/2;
-        view.slash(hero.x,hero.z,Math.cos(a),Math.sin(a),tint,4,true,i%2?1:-1,1.03);
+        view.relicArea?.(weapon,hero,3.95,{asset:'azure-sweep',angle:a});
         if(i===0)fx('reapingEdge',hero,{y:.52,size:2.48,growth:.67,life:.26,angle:-a,spin:6});
         for(const u of [...game.enemies,...game.breakables(),...(game.bossArena?.targets??[])]){
           if(u.hp<=0||seen.has(u)||gap(hero,u)>3.95+(u.kind==='boss'?.70:0))continue;
@@ -467,7 +468,7 @@ export function castAwakening(game,context){
     case 'charm': {
       const unit=nearest(game,center,radius+1.50,new Set(),true);
       const p=unit??center;
-      view.bolt(height(hero,1.1),height(p,1.35),tint,1.72);
+      view.relicLine?.(weapon,height(hero,1.1),height(p,1.35),.56);
       if(!unit){fx('crown',p,{size:1.12,y:.50,lift:.52,life:.7});burst(p,2.08,1.12);break;}
       game.releaseEnemyForAwakening(unit);
       Object.assign(unit,{turnedUntil:game.t+5,turnedPower:damage*.88,turnedWeapon:weapon,turnedCredit:credit,
@@ -480,13 +481,13 @@ export function castAwakening(game,context){
       fx('rift',hero,{size:2.65,life:.95,spin:2.6});
       fx('rift',center,{size:1.43,y:1.2,life:.8,lift:.85,spin:-2});
       if(game.queueRelicDetour())break;
-      schedule(.42,()=>{view.vortex(center.x,center.z,2.46,tint,.57);burst(center,2.46,1.9,-1.65);});
+      schedule(.42,()=>burst(center,2.46,1.9,-1.65));
       break;
     }
     case 'freeze':
       fx('frost',center,{size:radius*1.45,life:1.36});
       for(let i=0;i<6;i++)fx('ice',point(center,i*TAU/6,radius),{size:1.12,y:.66,lift:.34,life:.8});
-      view.shock(center.x,center.z,tint,3.1,.8);burst(center,Math.max(2.8,radius*1.25),2.1,.60);
+      burst(center,Math.max(2.8,radius*1.25),2.1,.60);
       for(const u of game.enemies)if(eligible(u,game.t)&&gap(u,center)<Math.max(2.8,radius*1.25)){
         u.chill=Math.max(u.chill,3.3);if(u.kind!=='boss')u.frozen=Math.max(u.frozen??0,2.1);
       }
@@ -500,7 +501,7 @@ export function castAwakening(game,context){
       }
       schedule(.27,()=>{
         const end=ahead(center,bearing,3.2);
-        view.wave(center.x,center.z,Math.cos(bearing),Math.sin(bearing),5.1,tint,true,'ice');line(center,end,2.55,2.12,1.65);
+        line(center,end,2.55,2.12,1.65);
       });
       break;
     }
@@ -516,7 +517,6 @@ export function castAwakening(game,context){
         }
         if(victim)seed={x:victim.x,z:victim.z};
         fx('toxin',seed,{size:i===0?1.3:.71,y:.84,life:.40,lift:.72,spin:4});
-        view.elementBurst(seed.x,.58,seed.z,tint,'root',7,1.1);
         burst(seed,i===0?1.62:1.12,.66,.28);
       });
       break;
@@ -537,18 +537,17 @@ export function castAwakening(game,context){
     }
     case 'haste':
       hero.relicHaste={until:game.t+4.1,speed:1.38};
-      view.motion.rush(origin,ahead(origin,bearing,2.2),tint);
       for(let i=0;i<3;i++)schedule(.22+i*.81,()=>{
         const p={x:hero.x,z:hero.z};
         fx('trap',p,{size:1.24,angle:i*.72,life:.79,spin:1.8});
-        schedule(.70,()=>{view.shock(p.x,p.z,tint,2.1,.88);burst(p,2.09,1.18,1.13);});
+        schedule(.70,()=>burst(p,2.09,1.18,1.13));
       });
       break;
     case 'cyclone':
       for(let i=0;i<7;i++)schedule(i*.12,()=>{
         const p=ahead(origin,bearing,.82+range*i/6);
         fx('vortex',p,{size:1.3+i*.09,y:.36,lift:.91,life:.40,spin:4.2});
-        view.vortex(p.x,p.z,1.28+i*.10,tint,.28);
+        view.relicArea?.(weapon,p,1.28+i*.10,{asset:'energy-vortex'});
         burst(p,i===6?2.84:1.57,i===6?1.54:.66,i===6?2.1:-1.28);
       });
       break;
@@ -559,7 +558,7 @@ export function castAwakening(game,context){
         trace(from,end,'wheel',.57,1.44,.71);
         schedule(.29,()=>line(from,point(from,angle(from,end),gap(from,end)*.62),.74,.79,.95));
       }
-      schedule(.57,()=>{view.bolt(height(end,5.9),height(end,.1),tint,2.22);burst(end,2.8,2.41,1.56);});
+      schedule(.57,()=>burst(end,2.8,2.41,1.56));
       break;
     }
     case 'seekers': {
@@ -583,9 +582,9 @@ export function castAwakening(game,context){
     case 'cage': {
       const nodes=tri(2.67,'fang');
       fx('prism',center,{size:2.67,life:1.10,angle:-bearing});
-      for(let i=0;i<3;i++)schedule(.10+i*.17,()=>view.bolt(height(nodes[i],4.3),height(nodes[i],.12),tint,1.96));
+      for(let i=0;i<3;i++)schedule(.10+i*.17,()=>view.relicArea?.(weapon,nodes[i],1.0,{asset:'thunder-strike'}));
       schedule(.65,()=>{
-        for(let i=0;i<3;i++)view.bolt(height(nodes[i],1.35),height(nodes[(i+1)%3],1.35),tint,2.01);
+        for(let i=0;i<3;i++)view.relicLine?.(weapon,height(nodes[i],1.35),height(nodes[(i+1)%3],1.35),.58);
         for(const u of game.enemies)if(eligible(u,game.t)&&withinTriangle(u,nodes)){
           strike(u,center,2.66,1.00);if(u.kind!=='boss')u.stun=Math.max(u.stun,1.85);
         }
@@ -601,7 +600,7 @@ export function castAwakening(game,context){
         if(!connected)return;
         const a=angle(victim,hero);
         trace(victim,point(victim,a,gap(hero,victim)),'toxin',.28,.56,1.18);
-        view.bolt(height(victim,.83),height(hero,1.12),tint,.92);strike(victim,hero,1.60,.12);
+        view.relicLine?.(weapon,height(victim,.83),height(hero,1.12),.60);strike(victim,hero,1.60,.12);
       });
       break;
     }

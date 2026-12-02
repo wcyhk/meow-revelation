@@ -49,7 +49,7 @@ export class CommunityVenture {
     return this.mastery.progress?.[key]>=unlocked[key]?inks[key]:null;
   }
   afterFloor(game,floor){
-    if(game.practiceRun||game.testRun||game.storyRun||game.sharedChallenge||game.relayMode||game.weeklyRules?.rule)return;
+    if(game.profileSlot&&game.profileSlot!=='main'||game.practiceRun||game.testRun||game.storyRun||game.sharedChallenge||game.relayMode||game.weeklyRules?.rule)return;
     const type=family(game.weapon);
     const progress=this.mastery.progress??={};
     if(floor>(progress[type]??0)){progress[type]=floor;store(milestoneKey,this.mastery);}

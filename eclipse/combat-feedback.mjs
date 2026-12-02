@@ -97,7 +97,11 @@ export class CombatFeedback {
     }
     if(!shake||!this.overlay)return;
     this.kick(hit.shake,hit.kick,angle);
-    if(hit.rumble)this.haptic(hit.rumble);
+    if(kind==='break'){
+      if(this.view.comfort?.hapticGuard!==false)this.haptic(hit.rumble,'guard');
+    }else if(this.view.comfort?.hapticContact!==false&&(hit.rumble||kind==='light')){
+      this.haptic(hit.rumble||.13,'hit');
+    }
   }
 
   kick(strength,length,angle=0){
@@ -111,8 +115,8 @@ export class CombatFeedback {
     this.sign=Math.random()<.5?-1:1;
   }
 
-  haptic(strength){
-    if(this.clock<this.nextRumble||document.visibilityState!=='visible')return;
+  haptic(strength,kind){
+    if(this.subdued||this.clock<this.nextRumble||document.visibilityState!=='visible')return;
     this.nextRumble=this.clock+.16;
     const duration=Math.round(21+strength*44);
     let controller=false;
@@ -122,7 +126,10 @@ export class CombatFeedback {
       pad.vibrationActuator.playEffect('dual-rumble',{startDelay:0,duration,
         strongMagnitude:strength,weakMagnitude:strength*.45}).catch(()=>{});
     }
-    if(!controller&&this.view.mobile&&navigator.userActivation?.hasBeenActive)navigator.vibrate?.(duration);
+    if(!controller&&this.view.mobile&&navigator.userActivation?.hasBeenActive){
+      const pattern=kind==='danger'?[16,39,16]:kind==='hit'&&strength<.2?11:duration;
+      navigator.vibrate?.(pattern);
+    }
   }
 
   surge(element,point,power=1){

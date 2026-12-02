@@ -1,0 +1,23 @@
+// Built from release schedules and the exact Shorts timeline.
+export const bossGuideLinks={
+  5:{"since":"2026-11-23T20:00:00+08:00","videos":["pE6SVDlYFaw","fwDynFxSzNQ","RjWMYkRhyiI","eLzjqx8H4Ag"],"spans":[["cleave",0],["rally",2],["pounce",5],["coins",8],["counterCharge",14],["lance",18]]},
+  10:{"since":"2026-11-27T20:00:00+08:00","videos":["e8KvmGyVSHk","X-CXwaDh1r4","GRdFVpgb7kQ","Ps-9kgxcslQ"],"spans":[["feathers",0],["pounce",2],["marked",5],["cross",8],["counterCharge",11],["lance",15]]},
+  15:{"since":"2026-12-01T20:00:00+08:00","videos":["1Xh485ZEUb0","m2adrLNKdb0","B7x9lOoFrIk","1KS5l4NcV24"],"spans":[["gravity",0],["ring",3],["lance",5],["cross",8],["counterCharge",19]]},
+  20:{"since":"2026-12-05T20:00:00+08:00","videos":["YWCrn-z5meg","SUNRPgQDSN4","PvwEoh4ymhg","7JY3R9rFrC4"],"spans":[["ring",0],["gravity",2],["barrage",5],["cross",8],["counterCharge",11],["lance",14]]},
+  25:{"since":"2026-12-09T20:00:00+08:00","videos":["8NQk9PlvkPE","7CeD66JpHcM","0Arn1OXS7TE","MG0FvfxfYJU"],"spans":[["icicles",0],["lance",3],["burst",6],["ring",8],["phase1",17]]},
+  30:{"since":"2026-12-13T20:00:00+08:00","videos":["HMIPmWaWbPM","HCQnRp5MvpI","uQOCmbGeqKk","kXK5lXwqItU"],"spans":[["icicles",0],["cross",2],["lance",5],["ring",8],["phase1",16],["phase2",23],["seal",28]]},
+  35:{"since":"2026-12-17T20:00:00+08:00","videos":["ONvqfSgaMwQ","S0_PVw62hW4","boK7G5O2Bx0","f-zDTi5bFno"],"spans":[["cinders",0],["cleave",2],["burst",5],["sweep",8],["lance",11],["phase1",17],["seal",25]]},
+  40:{"since":"2026-12-21T20:00:00+08:00","videos":["gyDyQ743mQE","PQ_ZnELJxVE","4gooeo5vltE","yrKao3FGbE4"],"spans":[["cinders",0],["sweep",2],["burst",5],["summon",8],["lance",11],["phase1",16],["seal",21],["counterCharge",24],["phase2",30]]},
+  45:{"since":"2026-12-25T20:00:00+08:00","videos":["XND7Mn5lRRM","0vQQzn0Cb7I","6ex_MPvPFFw","FQbz1Lkcl8E"],"spans":[["feathers",0],["blink",3],["web",5],["prison",8],["lance",14],["phase1",22]]},
+  50:{"since":"2026-12-29T20:00:00+08:00","videos":["Kj9TLgnJePQ","o0lT_uWh1ZA","TA7mAfut8Cg","DDerNTxBg4U"],"spans":[["web",0],["prison",3],["summon",5],["spiral",8],["lance",40],["phase1",58],["seal",64],["phase2",69]]},
+  55:{"since":"2027-01-02T20:00:00+08:00","videos":["a8fLDHqNL9A","kdvGWy3WB1I","zp2c5HhhxBk","3cMg4lRo4K4"],"spans":[["coins",0],["lance",2],["pounce",5],["rally",8],["phase1",16],["seal",23],["counterCharge",28]]},
+  60:{"since":"2027-01-06T20:00:00+08:00","videos":["QnXr3L_zjyA","ws0qTr_LdVI","tjqyzGFbyu0","2ya3akm0c5Y"],"spans":[["coins",0],["ring",2],["summon",5],["sweep",7],["prison",28],["lance",31],["phase1",37],["seal",41],["phase2",52]]},
+  65:{"since":"2027-01-10T20:00:00+08:00","videos":["gGfj1nK1W-c","WR9iqqJnNzk","iiDBBXKObug","sxQX-U6piTI"],"spans":[["lance",0],["cleave",3],["blink",6],["sweep",8],["phase1",19],["seal",32]]},
+  70:{"since":"2027-01-14T20:00:00+08:00","videos":["G-vgiJ65kAU","aqx5E0DiVVg","tZPhJl_gO0o","vSiOCv3-reA"],"spans":[["pounce",0],["lance",2],["gravity",5],["eclipse",8],["phase1",22],["arenaBait",25],["seal",26],["phase2",36]]},
+  75:{"since":"2027-01-18T20:00:00+08:00","videos":["GcItC7zQ1tg","Zz90ZrCe6e8","KDE0MQq0C1g","Wop5DoNnLFQ"],"spans":[["roots",0],["gravity",2],["spiral",5],["pounce",8],["jaws",10],["lance",19],["phase1",128],["seal",133]]},
+  80:{"since":"2027-01-22T20:00:00+08:00","videos":["JyBxIvjo6dw","78XDTp8uYXM","j5zo8CmloYY","gkHwqKQzZ7w"],"spans":[["roots",0],["spiral",3],["gravity",6],["summon",8],["lance",14],["phase1",20],["seal",35],["phase2",59],["prison",64]]},
+  85:{"since":"2027-01-26T20:00:00+08:00","videos":["GSDvRgMJBqM","kvrVGcu3AWk","TQEF47f3fFs","Rbcud7uvpJI"],"spans":[["feathers",0],["cross",2],["gravefan",4],["icicles",5],["eclipse",7],["blink",7],["toll",10],["jaws",15],["lance",22],["phase1",36],["seal",41]]},
+  90:{"since":"2027-01-30T20:00:00+08:00","videos":["RJgi5ADSMTc","TYcNbOLa8_g","8E9Pr2_-jwk","I7K3Y9cOHz8"],"spans":[["eclipse",0],["blink",2],["feathers",5],["prison",7],["gravefan",10],["lance",17],["phase1",23],["seal",25],["seal1",27],["phase2",64]]},
+  95:{"since":"2027-02-03T20:00:00+08:00","videos":["9MtfWEjukzw","Esv0D6IGU0c","z0ryTGylQwU","uBXoXY4FhME"],"spans":[["cleave",0],["jaws",2],["blink",2],["lance",5],["toll",7],["cinders",8],["sweep",11],["cross",11],["phase1",75],["arenaBait",78],["seal",79]]},
+  100:{"since":"2027-02-07T20:00:00+08:00","videos":["g_g9qZgem44","6ALqsOOJeL0","uXN3G3B62to","CIrVBBkvrxo"],"spans":[["eclipse",0],["cleave",2],["spiral",4],["summon",7],["sweep",9],["lance",12],["jaws",15],["toll",17],["cinders",20],["phase1",34],["seal1",43],["seal",51],["phase2",59],["moonSlash",62],["wardenSummon",68],["seal2",73],["blink",73],["moonPincer",76],["prison",82],["cross",86],["feathers",103],["counterCharge",107]]},
+};

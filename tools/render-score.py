@@ -1,4 +1,5 @@
-"""Render the two original 135 BPM score stems. Requires NumPy and FFmpeg."""
+"""Render the original 135 BPM score stems. Requires NumPy and FFmpeg."""
+import argparse
 from pathlib import Path
 import subprocess
 import wave
@@ -133,7 +134,71 @@ for bar, (root, chord) in enumerate(chords):
             place(PRESSURE, start + offset, kick(91 - j * 12, .17), .23, .17 - j * .08)
 
 
-def encode(name, data):
+def brass(midi, seconds):
+    t = clock(seconds)
+    bend = .27 * np.exp(-t * 34) + .029 * np.sin(2 * np.pi * 5.1 * t)
+    phase = 2 * np.pi * hz(midi) * t + bend
+    breath = np.minimum(1, t * 21) ** 1.45 * np.minimum(1, (seconds - t) * 9)
+    swell = .68 + .32 * np.sin(np.pi * t / seconds)
+    harmonics = (np.sin(phase) + .48 * np.sin(phase * 2 + .17)
+                 + .23 * np.sin(phase * 3) + .12 * np.sin(phase * 4 + .36))
+    return np.tanh(harmonics * sway(t, .81, .19)) * breath * swell
+
+
+def sway(t, floor, depth):
+    return floor + depth * np.sin(2 * np.pi * 4.7 * t + .72)
+
+
+def choir(midi, seconds):
+    t = clock(seconds)
+    f = hz(midi)
+    # Nearby detuned voices and vowel resonances create a wordless choir.
+    formants = ((410, 140, .69), (808, 172, 1), (2460, 310, .27))
+    sound = np.zeros_like(t)
+    for cents, offset in ((-8, -.25), (0, .10), (7, .43)):
+        phase = 2 * np.pi * f * 2 ** (cents / 1200) * t
+        phase += .043 * np.sin(2 * np.pi * (4.7 + cents / 10) * t + offset) + offset
+        for harmonic in range(1, min(17, round(3300 / f))):
+            frequency = f * harmonic
+            weight = sum(amp * np.exp(-((frequency - mean) / spread) ** 2)
+                         for mean, spread, amp in formants)
+            sound += np.sin(phase * harmonic) * (.22 + weight) / (harmonic ** .92)
+    attack = np.sin(np.pi / 2 * np.minimum(1, t * 4.0)) ** 2
+    release = np.sin(np.pi / 2 * np.minimum(1, (seconds - t) * 4.6)) ** 2
+    return sound * attack * release * sway(t, .94, .06)
+
+
+def place_mono(stem, beat, signal, gain):
+    start = round(beat * BEAT * RATE)
+    stem[0, (start + np.arange(len(signal))) % SAMPLES] += gain * signal
+
+
+def render_warden_and_crown():
+    warden = np.zeros((1, SAMPLES), np.float32)
+    crown = np.zeros_like(warden)
+    for bar, (root, chord) in enumerate(chords):
+        beat = bar * 4
+        for j, offset in enumerate((0, .73, 1.51, 2.48, 3.49)):
+            accent = j == 0 or j == 3
+            pitch = root if j != 3 else chord[1] - 12
+            place_mono(warden, beat + offset, brass(pitch, .34 if accent else .21),
+                       .47 if accent else .32)
+        place_mono(warden, beat, kick(49, .39), .24)
+        place_mono(warden, beat + 2.48, kick(63, .25), .18)
+        place_mono(warden, beat + 2.46, voice(chord[0] - 12, .61, 'organ'), .15)
+        spread = (chord[0], chord[2], chord[1] + 12)
+        for index, pitch in enumerate(spread):
+            tone = choir(pitch, BEAT * 4.36)
+            delay = index * .27 + .05
+            place_mono(crown, beat + delay, tone, .18 if index == 2 else .32)
+            place_mono(crown, beat + delay + .47, tone, .038)
+        for pulse, pitch in enumerate((chord[2] + 24, chord[0] + 24, chord[1] + 24)):
+            place_mono(crown, beat + (0, 1.47, 3.25)[pulse], voice(pitch, .59, 'bell'),
+                       .094 if pulse == 0 else .064)
+    return warden, crown
+
+
+def encode(name, data, bitrate='160k'):
     try:
         import imageio_ffmpeg
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
@@ -143,14 +208,21 @@ def encode(name, data):
     peak = np.max(np.abs(data))
     audio = np.tanh(data / peak * .98) * .94
     with wave.open(str(wav), 'wb') as file:
-        file.setparams((2, 2, RATE, SAMPLES, 'NONE', 'not compressed'))
+        file.setparams((data.shape[0], 2, RATE, SAMPLES, 'NONE', 'not compressed'))
         file.writeframes((audio.T * 32767).astype('<i2').tobytes())
     try:
         subprocess.run([ffmpeg, '-hide_banner', '-loglevel', 'error', '-y', '-i', str(wav),
-                        '-codec:a', 'libmp3lame', '-b:a', '160k', str(OUT / (name + '.mp3'))], check=True)
+                        '-codec:a', 'libmp3lame', '-b:a', bitrate, str(OUT / (name + '.mp3'))], check=True)
     finally:
         wav.unlink()
 
 
-encode('requiem-grove', BASE)
-encode('requiem-pressure', PRESSURE)
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--layers-only', action='store_true', help='Keep the original base stem renders')
+    if not parser.parse_args().layers_only:
+        encode('requiem-grove', BASE)
+        encode('requiem-pressure', PRESSURE)
+    warden, crown = render_warden_and_crown()
+    encode('requiem-warden', warden, '80k')
+    encode('requiem-crown', crown, '80k')

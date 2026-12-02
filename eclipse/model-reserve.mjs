@@ -33,7 +33,7 @@ export class ModelReserve {
     this.misses++;
     rig=this.build(this.scene,entry,height,mobile,spec);
     const geometries=new Set(),pose=[];
-    let bytes=rig.batches?.bytes??0;
+    let bytes=(rig.batches?.bytes??0)+(rig.armorMarks?.bytes??0);
     rig.root.traverse(node=>{
       pose.push({node,position:node.position.clone(),quaternion:node.quaternion.clone(),scale:node.scale.clone(),visible:node.visible});
       if(node.geometry)geometries.add(node.geometry);
@@ -55,7 +55,7 @@ export class ModelReserve {
     const meta=this.owned.get(rig);
     if(!meta||meta.bytes>this.limit){this.destroy(this.scene,rig);return;}
     // Drop references to finished attack/motion objects as soon as combat ends.
-    rig.aura?.reset();rig.skin?.reset();rig.weaponFlash=null;
+    rig.aura?.reset();rig.skin?.reset();rig.armorMarks?.reset();rig.weaponFlash=null;
     if(rig.hitFlash)rig.hitFlash.value=0;
     this.idle.set(rig,meta);this.bytes+=meta.bytes;
     while(this.bytes>this.limit||this.idle.size>this.maxCount){

@@ -1,14 +1,20 @@
 import {local} from './journey-copy.mjs';
 
 const key='meow.comfort.v1';
-const defaults=Object.freeze({text:100,reading:'instant',auto:false,music:100,impact:100,warning:100,mono:false,steady:false,battery:false,outdoor:false});
-const boolean=['auto','mono','steady','battery','outdoor'];
+const defaults=Object.freeze({text:100,reading:'instant',auto:false,music:100,impact:100,warning:100,mono:false,steady:false,battery:false,outdoor:false,
+  captions:false,hapticContact:true,hapticGuard:true,hapticWarning:false,damageReadout:false});
+const boolean=['auto','mono','steady','battery','outdoor','captions','hapticContact','hapticGuard','hapticWarning','damageReadout'];
 const volume=['music','impact','warning'];
+const sections={
+  display:['steady','battery','outdoor','damageReadout'],
+  sound:['music','impact','warning','mono','captions','hapticContact','hapticGuard','hapticWarning'],
+  reading:['text','reading','auto'],
+};
 export function normalizeComfort(data){
   const value={...defaults};
   if([85,100,115,130,150].includes(data?.text))value.text=data.text;
   if(['instant','slow','standard','fast'].includes(data?.reading))value.reading=data.reading;
-  for(const name of boolean)value[name]=data?.[name]===true;
+  for(const name of boolean)if(typeof data?.[name]==='boolean')value[name]=data[name];
   for(const name of volume)if(Number.isFinite(data?.[name]))value[name]=Math.max(0,Math.min(100,data[name]));
   return value;
 }
@@ -26,8 +32,13 @@ const copies={
   impact:()=>local('打擊及一般音效','打击及一般音效','Combat and effects','攻撃・効果音'),
   warning:()=>local('危險預警音效','危险预警音效','Danger cues','危険予告音'),
   mono:()=>local('單聲道','单声道','Mono audio','モノラル音声'),
+  captions:()=>local('畫外危險字幕','画外危险字幕','Off-screen danger captions','画面外の危険字幕'),
+  hapticContact:()=>local('命中震動','命中震动','Hit vibration','命中時の振動'),
+  hapticGuard:()=>local('破盾震動','破盾震动','Guard-break vibration','ガード破壊時の振動'),
+  hapticWarning:()=>local('危險預警雙震','危险预警双震','Double pulse for danger','危険予告の二連振動'),
   steady:()=>local('固定鏡頭距離','固定镜头距离','Fixed camera zoom','カメラ距離を固定'),
   battery:()=>local('手機省電（畫面 30 FPS）','手机省电（画面 30 FPS）','Battery saver (30 FPS rendering)','省電力（描画30 FPS）'),
+  damageReadout:()=>local('顯示合併傷害數字','显示合并伤害数字','Show combined damage numbers','ヒットダメージをまとめて表示'),
   outdoor:()=>local('戶外強光顯示','户外强光显示','Bright surroundings mode','屋外向け表示'),
 };
 const readingNames=()=>[local('即時','即时','Instant','即時'),local('慢','慢','Slow','ゆっくり'),local('正常','正常','Normal','標準'),local('快','快','Fast','速い')];
@@ -53,13 +64,14 @@ export class ComfortSettings {
     this.apply();
   }
 
-  panel(){
-    const root=document.createElement('details');
+  panel(section){
+    const root=document.createElement(section?'section':'details');
     root.className='comfort-settings expedition-feature-panel';
     const title=document.createElement('summary');
     title.textContent=local('閱讀、聲音同畫面','阅读、声音与画面','Reading, sound and display','読書・音声・表示');
     const fields=document.createElement('div');
     for(const [name,label] of Object.entries(copies)){
+      if(section&&!sections[section]?.includes(name))continue;
       const row=document.createElement('label');
       const caption=document.createElement('span');
       caption.textContent=label();
@@ -92,7 +104,8 @@ export class ComfortSettings {
       }
       fields.append(row);
     }
-    root.append(title,fields);
+    if(!section)root.append(title);
+    root.append(fields);
     return root;
   }
 }

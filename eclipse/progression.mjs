@@ -109,13 +109,14 @@ function normalize(raw) {
 }
 
 export class Progression {
-  constructor() {
+  constructor(storage=globalThis.localStorage,key=storageKey) {
+    this.storage=storage;this.key=key;
     this.data=this.read()??normalize();
   }
 
   read() {
     try {
-      const saved=localStorage.getItem(storageKey);
+      const saved=this.storage?.getItem(this.key);
       return saved?normalize(JSON.parse(saved)):null;
     } catch {
       return null;
@@ -129,7 +130,7 @@ export class Progression {
   change(edit) {
     this.refresh();
     const result=edit(this.data);
-    try {localStorage.setItem(storageKey,JSON.stringify(this.data));} catch { /* Keep progress in memory when storage is unavailable. */ }
+    try {this.storage?.setItem(this.key,JSON.stringify(this.data));} catch { /* Keep progress in memory when storage is unavailable. */ }
     return result;
   }
 

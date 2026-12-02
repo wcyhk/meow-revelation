@@ -68,7 +68,8 @@ export class BranchCombat {
       const beat=Math.floor(game.t*.68);
       if(beat!==this.radarBeat){
         this.radarBeat=beat;
-        this.view.spellAccent(game.hero,{action:'ring',element:'light',tint:0xe54a60,radius:2.46,seed:22,power:.34});
+        this.view.libraryCast('shockwave','area',game.hero,radarRange,0xe54a60,'light',
+          {follow:game.hero,duration:.84,primary:false});
       }
     }
     else{
@@ -96,10 +97,7 @@ export class BranchCombat {
     game.interruptLink();
     game.damageFlash=0;
     this.medics.launch(game);
-    game.view.spellAccent(h,{action:'guard',element:'light',tint:0x9bffd2,radius:2.48,seed:47,power:1.04});
-    game.view.shock(h.x,h.z,0x98ffce,2.3,.83);
-    game.view.sealFx(h.x,h.z,0xc3ffeb,1.2,1.15);
-    game.view.elementBurst(h.x,.36,h.z,0x9bffd2,'light',19,1.16);
+    game.view.libraryCast('revival-bloom','area',h,2.48,0x9bffd2,'light');
     game.audio.play('branch-revive');
     game.announce('科技','急救小隊抵達','生命已回滿 · 本局急救機會已用',2.1);
     return true;

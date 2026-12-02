@@ -1,6 +1,7 @@
 export const chapterBreak=50;
 export const isCheckpoint=floor=>Number.isInteger(floor)&&floor>=10&&floor<100&&floor%10===0;
 const key='meow.journey-checkpoints.v1';
+const schema=2;
 const modes=new Set(['vigil','blood','abyss']);
 const numeric=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>typeof n==='number'&&Number.isFinite(n)&&n>=min&&n<=max;
 const textList=value=>Array.isArray(value)&&value.length<=150&&value.every(part=>typeof part==='string');
@@ -22,6 +23,11 @@ const exploration=value=>value===undefined||record(value)&&floorList(value.claim
   &&record(value.dispatch)&&Object.entries(value.dispatch).every(([chapter,helper])=>
     /^[0-9]$/.test(chapter)&&['rationer','waterwright','smith'].includes(helper))
   &&typeof value.armour==='boolean';
+const forestCampaign=value=>value===undefined||record(value)&&Array.isArray(value.traces)&&value.traces.length<=20
+  &&value.traces.every(floor=>Number.isInteger(floor)&&floor>=5&&floor<=100&&floor%5===0)
+  &&Array.isArray(value.witnessed)&&value.witnessed.length<=3&&value.witnessed.every(floor=>[26,42,76].includes(floor))
+  &&record(value.priorities)&&Object.entries(value.priorities).every(([floor,choice])=>['28','68'].includes(floor)&&['gate','rescue'].includes(choice))
+  &&[null,'keep','return','share'].includes(value.letter)&&typeof value.statement==='boolean'&&typeof value.ended==='boolean';
 const bossMemory=value=>value===undefined||(record(value)
   &&Number.isInteger(value.floor)&&numeric(value.floor,1,100)&&Number.isInteger(value.phase)&&numeric(value.phase,0,2)
   &&['hunter','visitor'].every(key=>value[key]===undefined||typeof value[key]==='string')
@@ -33,6 +39,10 @@ export const validJourney=(entry,anyFloor=false)=>record(entry)
   &&(anyFloor?Number.isInteger(entry.floor)&&numeric(entry.floor,1,99):isCheckpoint(entry.floor))
   &&modes.has(entry.difficulty)
   &&typeof entry.weapon==='string'&&textList(entry.relics)&&textList(entry.hunted)
+  &&(entry.spellTuning===undefined||['original','focused'].includes(entry.spellTuning))
+  &&(entry.pausedSchools===undefined||(Array.isArray(entry.pausedSchools)&&entry.pausedSchools.length<=4&&
+    entry.pausedSchools.every(school=>['wind','thunder','fire','ward'].includes(school))))
+  &&(entry.guardedLanterns===undefined||(Number.isInteger(entry.guardedLanterns)&&numeric(entry.guardedLanterns,0,100)))
   &&(entry.defeatedHunters===undefined||textList(entry.defeatedHunters))&&bossMemory(entry.bossMemory)
   &&(entry.pendingHunt==null||validPendingHunt(entry.pendingHunt,entry.weapon))
   &&['routeSeed','arenaSeed'].every(name=>numeric(entry[name],0,0xffffffff))
@@ -42,7 +52,7 @@ export const validJourney=(entry,anyFloor=false)=>record(entry)
     &&['title','record','chapter'].every(name=>typeof row[name]==='string'))
   &&textList(entry.skills)&&floorList(entry.relicDetours)&&floorList(entry.rewardedFloors)
   &&routeBranches(entry.routeBranches)&&convertedChapters(entry.convertedChapters)&&storyWitness(entry.storyWitness)&&worldChoices(entry.worldChoices)
-  &&exploration(entry.exploration)
+  &&exploration(entry.exploration)&&forestCampaign(entry.forestCampaign)
   &&(entry.pursuitEchoes===undefined||textList(entry.pursuitEchoes));
 
 export class JourneyCheckpoints {
@@ -55,11 +65,24 @@ export class JourneyCheckpoints {
 
   refresh(){
     try{
-      const raw=JSON.parse(this.storage.getItem(this.key)??'null');
-      if(raw?.version!==1)return;
+      const stored=this.storage.getItem(this.key);
+      const raw=JSON.parse(stored??'null');
+      if(raw?.version!==1&&raw?.version!==schema)return;
       this.data={latest:validJourney(raw.latest)?raw.latest:null,
         chapterTwo:validJourney(raw.chapterTwo)&&raw.chapterTwo.floor===chapterBreak?raw.chapterTwo:null};
+      if(raw.version===1&&(this.data.latest||this.data.chapterTwo)){
+        const backup=this.key+'.migration-v1';
+        if(!this.storage.getItem(backup))this.storage.setItem(backup,stored);
+        this.storage.setItem(this.key,JSON.stringify({version:schema,...this.data}));
+      }
     }catch { /* Local storage may be unavailable. In-session saves still work. */ }
+  }
+
+  recovery(){
+    try{
+      const copy=JSON.parse(this.storage.getItem(this.key+'.migration-v1')??'null');
+      return validJourney(copy?.latest)?copy.latest:null;
+    }catch{return null;}
   }
 
   save(entry){
@@ -71,7 +94,7 @@ export class JourneyCheckpoints {
       chapterTwo:entry.floor===chapterBreak ? entry : chapterTwo,
     };
     this.data=data;
-    try{this.storage.setItem(this.key,JSON.stringify({version:1,...data}));return true;}
+    try{this.storage.setItem(this.key,JSON.stringify({version:schema,...data}));return true;}
     catch{return false;}
   }
 }

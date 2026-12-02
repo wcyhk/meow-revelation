@@ -20,6 +20,22 @@ export const blessings = [
   {id:'farpoint',school:'wind',mark:'➶',cap:1,name:local('遠牙印','远牙印','Far Fang Sigil','遠牙の印'),
     detail:local('普攻距離 +0.85，1.8 步內嘅普攻傷害 −24%。','普攻距离 +0.85，1.8 步内的普攻伤害 −24%。',
       'Basic attacks gain 0.85 reach but deal 24% less damage within 1.8 steps.','通常攻撃の射程 +0.85。1.8歩以内の通常攻撃ダメージ −24%。')},
+  {id:'steadied-edge',school:'wind',mark:'◇',cap:2,name:local('收鋒','收锋','Steadied Edge','刃研ぎ'),
+    detail:local('在敵人附近揮空可儲兩次收鋒，下次命中消耗，每次增加 7% 傷害。','在敌人附近挥空可积累两次收锋，下次命中消耗，每次增加 7% 伤害。',
+      'Missing near a foe banks up to two charges. Spend them on a hit for 7% damage each.','敵の近くで空振りすると最大2回蓄積。次の命中ダメージが1回につき7%増える。')},
+  {id:'iron-oath',school:'fire',mark:'♢',cap:2,name:local('沉鐵誓','沉铁誓','Iron Oath','重鉄の誓い'),
+    detail:local('耗時較長嘅重擊每階增加 10% 傷害，普通輕擊保持原有威力。','出手较慢的重击每阶增加 10% 伤害，普通轻击保持原有威力。',
+      'Slow heavy strikes gain 10% damage per rank.','出が遅い強攻撃のダメージが段階ごとに10%増える。')},
+  {id:'echo-shield',school:'ward',mark:'✧',cap:1,name:local('空影護身','空影护身','Hollow Guard','空影の守り'),
+    detail:local('破防後短時間內翻滾，會留下一個空影引開近衛。第一個碰到空影嘅敵人會失衡。',
+      '破防后短时间内翻滚，会留下一个空影引开近卫。第一个碰到空影的敌人会失衡。',
+      'Dodge soon after a guard break to leave a decoy. It staggers the first nearby enemy it catches.',
+      'ガードを崩した直後に回避すると囮を残す。最初に触れた近くの敵が体勢を崩す。')},
+  {id:'combat-memory',school:'ward',mark:'◆',cap:1,name:local('戰痕留名','战痕留名','Battle Memory','戦痕の記憶'),
+    detail:local('達成三次頭目反制，反制後傷害增加。完成三次守燈，每層入場短暫獲得護盾。',
+      '达成三次首领反制，反制后伤害增加。完成三次守灯，每层入场短暂获得护盾。',
+      'After three arena counters, strike harder during a boss stagger. After three lantern defenses, start each floor briefly shielded.',
+      'ボスへの反撃3回で、怯み中への攻撃力が上がる。灯籠の防衛3回で、各階開始直後に短い守りを得る。')},
   ...nightBlessings,
 ];
 
@@ -53,6 +69,11 @@ export function buildStats(hero,weapon,floor,relics,training={}) {
   }
   hero.relicAugments=augments;
   const rank=id=>ranks.get(id)||0;
+  hero.ironOath=rank('iron-oath');
+  hero.steadiedEdge=rank('steadied-edge');
+  hero.decoyBlessing=rank('echo-shield')>0;
+  hero.combatMemory=rank('combat-memory')>0;
+  if(!hero.steadiedEdge)hero.emptyStep=0;
   const depth=floor-1;
   hero.naturalMaxHp=100+Math.floor(depth*.96)+rank('flower')*6+rank('lantern')*3+(training.vitality??0)*10;
   hero.maxHp=Math.floor(hero.naturalMaxHp*(hero.oathCap??1));

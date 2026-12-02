@@ -175,6 +175,7 @@ let chrome,ws;
   assert.equal(await ev('qa.interfaceMotion.reduced'),true);
   await wait('qa.state==="play"',450);
   await ev('qa.togglePause();true');
+  await act('[data-menu-tab=settings]');
   assert.equal(await ev('document.querySelector(".reduced-effects input").checked'),true);
   await act('.reduced-effects input');
   assert.equal(await ev('qa.view.feedback.subdued'),false,'Switch must change the real effects preference');

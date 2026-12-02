@@ -195,7 +195,7 @@ export class ExpeditionKit {
 
   clearFloor(game,floor,mission){
     if(!this.oath||floor<this.oath.first+this.oath.cleared)return;
-    if(floor!==this.oath.first+this.oath.cleared||mission?.plan?.type==='defend'&&mission.light<mission.plan.maxLight*.5){
+    if(floor!==this.oath.first+this.oath.cleared||['defend','escort'].includes(mission?.plan?.type)&&mission.light<mission.plan.maxLight*.5){
       this.finishOath(game,false);
       return;
     }

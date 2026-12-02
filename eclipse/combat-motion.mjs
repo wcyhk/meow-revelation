@@ -225,20 +225,20 @@ export function reactionPose(unit,boss=false) {
 
 export function blendPose(base,motion) {
   if (!motion) return base;
-  base.bend=(base.bend??0)+motion.bend;
-  base.offsetX=(base.offsetX??0)+motion.offsetX;
-  base.offsetZ=(base.offsetZ??0)+motion.offsetZ;
-  base.tilt+=motion.tilt;
-  base.squash*=motion.squash;
-  base.stretch=(base.stretch??1)*motion.stretch;
-  base.bob+=motion.bob;
+  base.bend=(base.bend??0)+(motion.bend??0);
+  base.offsetX=(base.offsetX??0)+(motion.offsetX??0);
+  base.offsetZ=(base.offsetZ??0)+(motion.offsetZ??0);
+  base.tilt=(base.tilt??0)+(motion.tilt??0);
+  base.squash=(base.squash??1)*(motion.squash??1);
+  base.stretch=(base.stretch??1)*(motion.stretch??1);
+  base.bob=(base.bob??0)+(motion.bob??0);
   base.lag=(base.lag??0)+(motion.lag??0);
   base.compression=(base.compression??0)+(motion.compression??0);
   base.flash=Math.max(base.flash??0,motion.flash??0);
   if (motion.warm) base.warm=Math.max(base.warm??0,motion.warm);
   if (motion.grip) base.grip=motion.grip;
   if (motion.fall!==undefined) base.fall=motion.fall;
-  if (motion.fade!==undefined) base.fade*=motion.fade;
+  if (motion.fade!==undefined) base.fade=(base.fade??1)*motion.fade;
   if (motion.guardFlash) base.guardFlash=true;
   return base;
 }

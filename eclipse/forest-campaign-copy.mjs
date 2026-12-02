@@ -1,0 +1,100 @@
+import {local} from './journey-copy.mjs';
+
+const words=(...entries)=>entries.map(entry=>local(...entry));
+
+export const campaignCopy=Object.freeze({
+  next:local('下一層','下一层','Next floor','次の階'),
+  guard:local('守護祭燈','守护祭灯','Lantern defense','祭灯防衛'),
+  escort:local('護送祭燈','护送祭灯','Lantern escort','祭灯の護送'),
+  escortHint:local('靠近祭燈護送。抵達停靠點可以暫停整頓，再出發。','靠近祭灯护送。到达停靠点可暂停整顿，再出发。','Stay beside the lantern. At a rest point, pause to regroup before moving on.','祭灯のそばで護送しよう。停留所で態勢を立て直し、再び出発できる。'),
+  escortResume:local('叫祭燈繼續前行','让祭灯继续前行','Send the lantern onward','祭灯を再出発させる'),
+  escortRest:local('叫祭燈停低整頓','让祭灯停下整顿','Halt the lantern to regroup','祭灯を止めて態勢を立て直す'),
+  escortVictory:local('祭燈安全送抵','祭灯安全送达','Lantern delivered safely','祭灯を無事に届けた'),
+  escortWaiting:local('等守燈者靠近','等待守灯者靠近','Waiting for the keeper','灯守を待っている'),
+  escortWalking:local('護送中','护送中','Escorting','護送中'),
+  escortPaused:local('停靠整頓','停靠整顿','Halted to regroup','停留中'),
+  ambush:local('伏擊','伏击','Ambush','待ち伏せ'),
+  elite:local('精英戰','精英战','Elite encounter','精鋭戦'),
+  boss:local('頭目戰','首领战','Boss battle','ボス戦'),
+  duel:local('清敵','清敌','Combat','戦闘'),
+  evidence:local('檢視頭目遺物','查看首领遗物','Inspect boss relic','ボスの遺留品を調べる'),
+  keepsake:local('頭目遺物','首领遗物','Boss relics','ボスの遺留品'),
+  resume:local('上章摘要','上章摘要','Journey recap','前章のあらすじ'),
+  memory:local('已揭開嘅時間線','已揭开的时间线','Discovered timeline','判明した時系列'),
+  contrast:local('並排核對證詞','并排核对证词','Compare the testimony','証言を照合する'),
+  official:local('當時講法','当时说法','Account at the time','当時の説明'),
+  source:local('證據來源','证据来源','Evidence source','出典'),
+  confirmed:local('已由證據確認','已由证据确认','Corroborated','裏付けあり'),
+  open:local('仍待佐證','仍待佐证','Awaiting corroboration','裏付け待ち'),
+  bridge:local('轉動升橋絞盤','转动吊桥绞盘','Turn the bridge winch','跳ね橋の巻き上げ機を回す'),
+  bridgeSide:local('橋已翻轉，另一條路開通。','吊桥已翻转，另一条路已打开。','The bridge pivots to the other lane.','橋が回転し、反対側の道が開いた。'),
+  alert:local('斥候正跑向警鐘！','斥候正跑向警钟！','A scout is running to the alarm bell!','斥候が警鐘へ走っている！'),
+  alarm:local('警鐘響起，援兵由側門殺入。','警钟响起，援兵从侧门冲入。','The alarm sounds. Reinforcements enter from the side.','警鐘が響き、増援が脇の入口から押し寄せた。'),
+  combat:local('敵群動向','敌群动向','Enemy movement','敵の動き'),
+  feeding:local('獵獸吞落敵怪殘力，身形膨脹。','猎兽吞下敌怪的残力，体型膨胀。','The beast devours the other foe and swells with its strength.','獣は別の敵の残った力を食らい、体が大きくなった。'),
+  shadows:local('牆上映出伏兵','墙上映出伏兵','An ambusher’s shadow crosses the wall','壁に待ち伏せの影が映った'),
+  convoy:local('押送隊殘卷','押送队残卷','Unfinished convoy letter','護送隊の書きかけの手紙'),
+  deputy:local('押送隊副手','押送队副手','Convoy deputy','護送隊の副官'),
+  mirror:local('轉動破鏡','转动破镜','Turn the cracked mirror','ひび割れた鏡を回す'),
+  present:local('而家嘅房間','现在的房间','The room now','現在の部屋'),
+  past:local('封印之前','封印之前','Before the seal','封印される前'),
+  letter:local('村口寄來嘅回音','村口寄来的回音','A letter from the gate','村の入口から届いた便り'),
+  agree:local('記入手記','记入手记','Write it down','手記に記す'),
+  duelChoice:local('先救人，定先守側門？','先救人，还是先守侧门？','Rescue the captive or hold the side gate?','捕虜の救出か、脇門の守備か？'),
+  rescue:local('打開囚籠','打开囚笼','Open the cage','檻を開ける'),
+  gate:local('落閘擋住巡衛','落闸挡住巡卫','Drop the gate on the patrol','門を落として巡回兵を防ぐ'),
+  pick:local('兩邊只夠時間顧到一處。','两边只够时间顾到一处。','You have time to reach one side.','間に合うのは片方だけだ。'),
+  closed:local('側門已關，巡衛趕唔切入場。','侧门已关，巡卫来不及入场。','The gate closes before the patrol can enter.','巡回兵が入る前に脇門が閉じた。'),
+  freed:local('囚籠打開，獲救人沿安全路離開。','囚笼打开，获救者沿安全路线离开。','The captive escapes along the safe path.','捕虜は安全な道を通って逃げた。'),
+});
+
+export const bossTraces=words(
+  ['蹄甲內側壓着一張欠糧收據，印記同糧袋上嘅三道刻痕一樣。','蹄甲内侧压着一张欠粮收据，印记与粮袋上的三道刻痕相同。','A ration receipt pressed inside the hoof guard bears the same three cuts as the grain sacks.','蹄の防具に挟まった配給の受取書には、袋と同じ三本の刻みがあった。'],
+  ['斷鈴內有一組水閘時刻。押送嘅人利用漲水掩過腳印。','断铃内刻着水闸时刻。押送的人用涨水掩去脚印。','The broken bell is etched with sluice times. The convoy used rising water to erase its tracks.','壊れた鐘の内側に水門の時刻が刻まれていた。護送隊は増水で足跡を消した。'],
+  ['居中嘅舊槍穗打咗一個守夜結，睇嚟呢支槍曾守住一條撤走村民嘅路。','旧枪穗打着守夜结，这支枪似乎曾守过村民的撤离路线。','A night-watch knot ties the old spear tassel. This spear once held a road while villagers fled.','古い槍の房には夜警の結び目がある。この槍は村人が逃げる道を守っていた。'],
+  ['甲片內嘅鉚釘排列成商會私印，下面仍然壓住原本村防隊嘅印。','甲片内的铆钉排成商会私印，下方仍压着原本村卫队的徽样。','Guild rivets cover an older village watch emblem on the back of a plate.','鎧の裏では、商会の印を成す鋲が古い村の自警団章を覆っていた。'],
+  ['爐灰入面有一截重熔嘅糧車車牌。關口曾經開過俾運糧車通行。','炉灰里有一块被熔过的粮车车牌。关口曾放行运粮车。','A ration cart tag lies half melted in the cinders. The gates once opened for those carts.','炉の灰に、溶けかけた配給車の札があった。ここを穀物車が通っていた。'],
+  ['庫鎖原本用兩條匙先開到。新焊嘅封口將其中一半永遠鎖住。','库锁原本需要两把钥匙。新焊的封口把一半锁眼永久封死。','Two keys once opened the vault lock. A fresh weld has sealed one keyhole for good.','庫の錠には二本の鍵が要った。新しい溶接が片方の鍵穴を塞いでいる。'],
+  ['斷帆有幾處內側補丁。風吹入去時，布邊會顯出撤難路線嘅記號。','断帆内侧缝着补丁。风吹进来时，布边会露出撤离路线的记号。','Wind lifts the inner patches of the torn sail, revealing marks that guide people out.','裂けた帆の裏の当て布が風にめくれ、避難路を示す目印が現れた。'],
+  ['菌絲纏住幾塊小木牌，牌號同留聲燈背面嘅數字可以對上。','菌丝缠着几块小木牌，牌号与留声灯背面的数字相符。','Mycelium tangles around wooden tags. Their numbers match those on the recording lamp.','菌糸に小さな木札が絡んでいる。番号は録音灯の裏と一致する。'],
+  ['祭冠內側個扣同安全封蠟一齊斷咗。驗印嘅人無法由入面自己解開。','祭冠内侧的扣子与封蜡同时断裂。戴冠的人无法自己从里面解开。','An inner clasp broke with the sealing wax. The wearer could never have removed the crown from inside.','冠の内側の留め具は封蝋とともに割れた。戴冠者は自力で外せなかった。'],
+  ['王座邊嘅印泥已乾，印盤後面夾住一頁空位，等緊將歸還村民嘅名字逐個填返上去。','王座旁的印泥已干，印盘后夹着空白一页，等着把村民归还的名字逐个写回去。','The ink is dry by the throne. Behind the seal tray, a blank sheet waits for the names to be written back.','玉座のそばの朱肉は乾いていた。印台の後ろの白紙は、返された名が書き戻されるのを待っていた。'],
+);
+
+export const wardTraces=words(
+  ['山羊身上嘅穀印同一張領糧票邊角對得上；背面仲留着曾有人試過刮去簽名嘅痕。','山羊身上的谷印与领粮票边角吻合，背面还留着曾有人刮去签名的痕迹。','A ration token fits into the goat’s grain seal. Someone tried to scrape the signature off the back.','山羊の穀印に配給札がぴたりとはまる。裏には署名を削り取ろうとした跡が残る。'],
+  ['斷槳上刻水位刻線，兩條多出嘅刻度標住深夜最淺嘅涉水位。','断桨上刻着水位，两条额外刻度标注深夜最浅的涉水处。','Two extra marks on the oar indicate the shallowest crossing in the dead of night.','折れた櫂の余分な二本線は、夜更けに水深が最も浅くなる渡り場を示す。'],
+  ['護角夾住一枚凍住嘅小藥袋，記號同雪嶺藥房嘅標記相同。','护角夹着一枚冻结的小药袋，标记与雪岭药房相同。','A frozen medicine pouch in the horn guard bears the snowhouse apothecary’s mark.','角当てに挟まった凍った薬袋には、雪嶺の薬局と同じ印がある。'],
+  ['鐵坯嘅一邊係守衛烙印，另一邊打咗個尚未成形嘅燈勾。','铁坯一边是卫兵烙印，另一边是尚未成形的灯钩。','The iron billet bears a guard’s brand on one end. The other end was being shaped into a lantern hook.','鉄材の一端には衛兵の焼き印、もう一端には作りかけの灯籠の鉤がある。'],
+  ['空紙牌只寫住上半句，留低位置畀失名嘅人返嚟親手補完。','空纸牌只写了上半句，留下位置等失名的人回来亲手补全。','The paper tag holds half a sentence. The space below was left for someone to finish in their own hand.','紙札には文の前半しかない。失った名を取り戻した者が自分で続きを書くためだ。'],
+  ['鎖甲嘅扣係修正過嘅，扳錯方向就會扣死；由入面揭開嘅工具已被掰斷。','锁甲扣被改过，掰错方向就会锁死，从里面揭开的工具已被折断。','The altered clasp locks if pulled the wrong way. Its inside release has been snapped off.','改造された留め金は逆に引くと閉じ、内側から開けるためのつまみは折られている。'],
+  ['斷下嘅晷針邊有運送舊號，上面另加一道指向東門嘅箭頭。','断下的晷针侧面有旧运送编号，又刻了一道指向东门的箭头。','The broken sundial pin bears an old shipment number and a newer arrow pointing to the east gate.','折れた日時計の針に古い輸送番号があり、その上から東門を指す矢印が刻まれている。'],
+  ['菌甲內側繫住幾粒原本屬於村口風鈴嘅木珠，仍保留煙熏過嘅氣味。','菌甲内侧系着几颗村口风铃的木珠，仍带着烟熏气味。','Wooden beads from the village wind chime are tied inside the fungal armour. They still smell of smoke.','菌の鎧の内側には、入口の風鈴から外した木の玉が結ばれ、煙の匂いが残っている。'],
+  ['斷柄包住一段舊綵布，同村人第一次聚埋守燈用嘅布色一樣。','断柄缠着一段旧彩布，与村人第一次聚在一起守灯时的布色相同。','The broken grip is wrapped in the same colored cloth the villagers used when they first stood watch.','折れた柄には、村人が初めて集まって灯を守った時と同じ色の布が巻かれている。'],
+  ['守殿者嘅扣帶有三節都被擰緊。針孔留有放鬆束縛嘅舊磨痕。','守殿者扣带的三段都被拧紧，针孔有曾经试图放松束缚的磨痕。','Every notch on the throne guard’s harness has been tightened. Old wear marks show repeated attempts to loosen it.','殿守の帯は三つの穴すべてが締められている。ゆるめようとして何度も擦れた跡が残っている。'],
+);
+
+export const letterOptions=[
+  ['keep',...words(['自己保管暫時唔公開','自己保管暂不公开','Keep the letter private','いまは自分で預かる'])],
+  ['return',...words(['交返畀寫信嘅人','交还给写信的人','Return it to the author','書いた人に返す'])],
+  ['share',...words(['畀村民睇信上原文','给村民看信的原文','Let the villagers read it','村人に手紙を見せる'])],
+];
+
+export const letterScenes={
+  find:local('押送隊副手寫落嘅，係一封未寄到嘅撤難信。封面有畫到接應點，內頁就列出幫過人嘅家戶。','押送队副手写的是一封没寄到的撤离信。封面画着接应点，内页列出帮过人的住户。','The convoy deputy wrote an evacuation letter that never arrived. Its cover marks a rendezvous. Inside are names of people who helped.','護送隊の副官が出せなかった避難の手紙だ。表には合流地点、内側には手を貸した家の名がある。'),
+  see:local('沿住畫低嘅記號，你搵到當年接應用嘅石樑，樑底有人留低半截新火柴。','沿着画下的记号，你找到当年的接应石梁，梁下有人留了半截新火柴。','The pencilled sign leads to a meeting stone. Someone has left a fresh match beneath it.','描かれた印を追うと、合流地点だった石梁に着いた。下にはまだ新しいマッチがある。'),
+  end:local('石樑後面有人添咗第三道刻痕。嗰批沿呢條路撤走嘅村民，已經返嚟點過一次燈。','石梁背后添了第三道刻痕。沿这条路撤离的村民已经回来点过一次灯。','Someone added a third mark behind the stone. The villagers who fled along this road have come back to light it.','石梁の裏に三本目の刻みが増えていた。この道を逃れた村人が戻り、灯をともしたのだ。'),
+  confront:local('我只係驗貨，從來冇諗過同一張收據可以收糧，又可以收走人嘅名。你手上有咩證據？','我只负责验货，从没想过同一张收据能收粮，也能收走人的名字。你手上有什么证据？','I checked the deliveries. I never thought a single receipt could take both grain and someone’s name. What did you find?','わたしは荷を検品しただけだ。一枚の受取書で穀物も人の名も奪えるとは思わなかった。何を見つけた？'),
+  witness:local('嗰三劃係監收嘅私印。我認得，因為我負責將貨單摺好交返上庫。','那三划是监收的私印。我认得，因为货单由我折好交回库房。','Those three cuts were the quartermaster’s mark. I know because I folded the receipts and took them to the vault.','三本の刻みは荷受け係の印だ。伝票を折って庫へ返すのが、わたしの仕事だった。'),
+  noProof:local('未有實物可以對照。日後帶返印記再問。','还没有实物可供比对。日后带印记回来再问。','There is nothing to compare yet. Return with an actual mark.','照合できる品がまだない。本物の印を見つけてから戻ろう。'),
+  readings:{
+    keep:local('收住入面啲名。我可以畫好安全路線，但名單最好由佢哋自己決定點公開。','收好里面的名字。我可以绘出安全路线，但名单最好由他们自己决定是否公开。','Keep those names safe. I can mark the route, and the families can decide when to share their names.','名は預かっていてほしい。道に印を付ける。名を明かす時は家族が決める。'),
+    return:local('原來封信仲喺度。我會帶返去當年接應過我哋嘅人手上，再請佢哋自己讀。','原来信还在。我会把它交给当年接应过我们的人，再请他们自己读。','The letter survived. I will take it to the people who met us there, and let them read it themselves.','手紙が残っていたんだね。あの日迎えてくれた人たちに返して、自分たちで読んでもらうよ。'),
+    share:local('可以抄撤難路線俾大家，我會逐戶問准可唔可以連名一齊放出嚟。','可以把撤离路线抄给大家，我会逐户询问能否连名字一起公布。','Let the village see the route. I will ask each household before adding their names.','村の人には道を見せよう。名前を添える前に、一軒ずつ了承を得るよ。'),
+  },
+  keep:local('封信副本由我哋收住。名單上嘅人只知撤難路重新開通，村口仍然有人為佢哋留燈。','信的副本由我们保管。名单上的人只知道撤离路线重开，村口仍有人给他们留灯。','We kept the copy private. Those named in it know the road is open again, and someone still leaves a light at the gate for them.','写しは手元に預かった。名が載った者たちには道が開いたとだけ伝えた。入口には今も灯が残る。'),
+  return:local('收到信嘅屋企人，將空咗好多年嘅信箱拆開曬乾，準備下次再寄一封。','收到信的家人打开空了多年的信箱晾干，准备下次再寄一封信。','The family who received it opened their long-empty mailbox to dry, ready to send a letter of their own.','手紙を受け取った家族は、長く空だった郵便受けを開けて乾かした。今度は自分たちが手紙を出す。'),
+  share:local('村口貼起信嘅抄本。當晚有人行返當年嘅路，逐戶講多謝。','村口贴起了信的抄本。当晚有人走回当年的路线，挨家道谢。','A copy hangs at the gate. That evening, someone retraced the old road, thanking each household in turn.','入口に手紙の写しが掲げられた。その夜、誰かがあの道を歩き直し、一軒ずつ礼を伝えた。'),
+  rescued:local('仲有一位俾你由囚籠救返嘅村民，將門牌重新釘返上屋企。','被你从囚笼救出的人已把门牌重新钉回家门。','The villager you freed has nailed their nameplate back to their door.','檻から救った村人は、自分の家に表札を打ち直した。'),
+  held:local('你保住側門嗰陣，守門人趁機帶住露宿嘅幾戶避去村口。','你守住侧门时，守门人趁机带几户露宿的人撤往村口。','While you held the gate, the gatekeeper got several stranded families back to the village.','君が脇門を守った間に、門番は取り残された数家族を村へ連れ帰った。'),
+};

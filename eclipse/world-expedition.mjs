@@ -289,7 +289,7 @@ export class WorldExpedition {
     const {game,chamber,remnant,candle}=this;
     if(game.state!=='play'||!this.active())return null;
     const {hero,mission}=game;
-    if(mission?.started&&!mission.finished&&mission.light>0&&(mission.carrying||distance(hero,mission.plan.altar)<1.47))
+    if(mission?.started&&!mission.escort&&!mission.finished&&mission.light>0&&(mission.carrying||distance(hero,mission.plan.altar)<1.47))
       return {label:mission.carrying?copy.drop:copy.lift,act:()=>this.carryLantern()};
     if(remnant&&distance(hero,remnant)<1.64)return {label:copy.remnant,act:()=>this.wardensChoice()};
     if(candle&&distance(hero,candle)<1.5)return {label:copy.candle,act:()=>this.readFallen()};

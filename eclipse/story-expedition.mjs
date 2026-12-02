@@ -297,6 +297,8 @@ export class StoryExpedition {
       });
       archive.append(card);
     }
+    const timeline=game.campaign?.archive(()=>this.archive());
+    if(timeline)archive.append(timeline);
     const back=node('button','primary',backTitle());
     back.type='button';
     back.addEventListener('click',()=>game.showCover());

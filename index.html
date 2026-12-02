@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="./journey.css?v=journey-expansion-1">
   <link rel="stylesheet" href="./challenge-replay.css?v=1">
   <link rel="stylesheet" href="./campaign-features.css?v=1">
+  <link rel="stylesheet" href="./campaign-tactics.css?v=1">
   <link rel="stylesheet" href="./hud-accessibility.css?v=1">
   <link rel="stylesheet" href="./expedition-extras.css?v=1">
   <link rel="stylesheet" href="./journey-handoff.css?v=1">
@@ -41,9 +42,10 @@
   <link rel="stylesheet" href="./expedition-workshop.css">
   <link rel="stylesheet" href="./battle-techniques.css?v=1">
   <link rel="stylesheet" href="./advanced-combat.css">
-  <script type="module" src="./title-fire.mjs?v=trailer-fire-1"></script>
+  <link rel="stylesheet" href="./interface-navigation.css?v=forest-shelf-1">
+  <script type="module" src="./title-fire.mjs?v=lantern-reflections-1"></script>
   <script type="module" src="./traffic.mjs"></script>
-  <script type="module" src="./game.mjs?v=forest-foundry-1"></script>
+  <script type="module" src="./game.mjs?v=lantern-forged-1"></script>
   <script type="module" src="./offline.mjs?v=journey-handoff-1"></script>
 </head>
 <body>
@@ -59,8 +61,8 @@
       <div class="title-posters" aria-hidden="true">
         <img src="./art/moon-gate.webp" alt="" fetchpriority="high">
         <img class="awakened-poster" src="./art/lantern-ascendant.webp" alt="">
+        <canvas id="poster-fire" class="poster-fire" aria-hidden="true"></canvas>
       </div>
-      <video id="poster-fire" class="poster-fire" aria-hidden="true" muted playsinline loop preload="none" disablepictureinpicture></video>
       <div class="cover-frame" aria-hidden="true"></div>
       <div class="cover-toolbar">
         <label class="language-picker">
@@ -74,12 +76,9 @@
           </select>
         </label>
         <div class="cover-entry-links">
+          <button id="game-settings" type="button" class="account-chip cover-settings" data-nav-copy="settings" disabled>設定</button>
           <button id="player-account" type="button" class="account-chip" aria-label="玩家登入" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><span class="menu-label">登入</span><i aria-hidden="true"></i></button>
-          <a id="studio-link" class="cover-site-link" href="https://wcy.hk/#home" target="_blank" rel="noopener noreferrer" aria-label="作者網站（另開分頁）">
-            <span>作者網站</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
-          </a>
         </div>
-        <span class="cover-wallet" id="entry-gold">金幣 0</span>
       </div>
       <div class="title-menu">
         <header class="title-group">
@@ -88,15 +87,30 @@
           <p>提燈入林，帶小燈回家。</p>
         </header>
         <nav class="title-actions" aria-label="遊戲選單">
-          <button class="primary" id="begin" disabled aria-busy="true"><span class="title-icon" aria-hidden="true">✦</span><span>開始冒險</span><span class="title-chevron" aria-hidden="true">→</span></button>
-          <button id="journey-checkpoint" type="button" hidden disabled>旅程存檔</button>
-          <div class="menu-group" role="group" aria-label="準備冒險"><span class="menu-group-label" aria-hidden="true">整裝</span><button id="bestiary" type="button" disabled>練習場</button><button id="training" type="button" disabled>訓練所</button></div>
-          <div class="menu-group story-links" role="group" aria-label="旅程紀錄"><span class="menu-group-label" aria-hidden="true">旅程</span><button id="records" type="button" disabled>個人紀錄</button><button id="leaderboard" type="button" disabled>排行榜</button><button id="story-reminiscence" type="button" disabled>章節追憶</button></div>
+          <div class="cover-adventure">
+            <button class="primary" id="begin" disabled aria-busy="true"><span class="title-icon" aria-hidden="true">✦</span><span>開始冒險</span><span class="title-chevron" aria-hidden="true">→</span></button>
+            <button id="journey-checkpoint" type="button" hidden disabled>旅程存檔</button>
+          </div>
+          <div class="cover-destinations">
+            <button id="bestiary" type="button" disabled>練習場</button>
+            <button id="training" type="button" disabled>訓練所</button>
+            <details class="cover-journal"><summary data-nav-copy="archive">旅程紀錄</summary>
+              <div class="cover-journal-menu">
+                <button id="records" type="button" disabled>個人紀錄</button>
+                <button id="leaderboard" type="button" disabled>排行榜</button>
+                <button id="story-reminiscence" type="button" disabled>章節追憶</button>
+              </div>
+            </details>
+          </div>
         </nav>
         <p id="player-summary" aria-live="polite" hidden></p>
         <div id="load-note" role="status">正在點亮森林的燭火⋯⋯</div>
       </div>
       <div class="cover-footer">
+        <a id="studio-link" class="cover-site-link" href="https://wcy.hk/#home" target="_blank" rel="noopener noreferrer" aria-label="作者網站（另開分頁）">
+          <span>作者網站</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+        </a>
+        <span class="cover-wallet" id="entry-gold">金幣 0</span>
         <span id="test-mode-status" role="status" class="test-mode-status" hidden></span>
         <div class="offline-pack"><span id="offline-status" aria-live="polite">準備離線資源⋯⋯</span><button id="offline-retry" type="button" hidden>重試下載</button><progress id="offline-progress" max="100" aria-label="離線資源下載進度" hidden></progress></div>
       </div>

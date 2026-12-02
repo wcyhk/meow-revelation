@@ -105,6 +105,11 @@ export class RoomObjective {
     this.nextRaid=0;
     this.raid=0;
     this.carrying=false;
+    this.escort=plan.type==='escort';
+    this.rest=this.escort?plan.rest.map(point=>({...point})):[];
+    this.restIndex=0;
+    this.restLeft=0;
+    this.paused=false;
   }
 
   followLantern() {
@@ -112,6 +117,37 @@ export class RoomObjective {
     const {hero}=this.game;
     this.plan.altar.x=hero.x;
     this.plan.altar.z=hero.z;
+  }
+
+  escortCanRest() {
+    const {hero}=this.game,{altar}=this.plan;
+    return this.escort&&this.started&&!this.finished&&(this.paused||this.restLeft>0)
+      &&Math.hypot(hero.x-altar.x,hero.z-altar.z)<1.72;
+  }
+
+  toggleEscortRest() {
+    if(this.escortCanRest())this.paused=!this.paused;
+  }
+
+  advanceEscort(dt) {
+    const {hero}=this.game,{altar}=this.plan;
+    const destination=this.rest[this.restIndex];
+    if(!destination||this.paused)return;
+    this.restLeft=Math.max(0,this.restLeft-dt);
+    if(this.restLeft>0||Math.hypot(hero.x-altar.x,hero.z-altar.z)>3.5)return;
+    const dx=destination.x-altar.x,dz=destination.z-altar.z,gap=Math.hypot(dx,dz),travel=dt*1.82;
+    if(gap>travel){
+      altar.x+=dx/gap*travel;
+      altar.z+=dz/gap*travel;
+      return;
+    }
+    Object.assign(altar,destination);
+    this.restIndex++;
+    if(this.restIndex===this.rest.length){
+      this.game.completeRoom(campaignCopy.escortVictory,true);
+      return;
+    }
+    this.restLeft=2.6;
   }
 
   putLanternDown() {
@@ -138,27 +174,44 @@ export class RoomObjective {
   }
 
   tick(dt) {
-    this.remaining=Math.max(0,this.remaining-dt);
-    if (this.remaining<=0) {
+    if(this.escort)this.advanceEscort(dt);
+    else this.remaining=Math.max(0,this.remaining-dt);
+    if (!this.escort&&this.remaining<=0) {
       this.game.completeRoom('祭燈已守住',true);
       return;
     }
+    if(this.finished)return;
     this.nextRaid-=dt;
     if (this.nextRaid<=0) this.spawnRaid();
   }
 
-  spawnRaid() {
+  raidPositions() {
     const game=this.game;
-    const {entrances,interval,variant}=this.plan;
-    const {chapter,room,zone}=game.stage;
+    const {entrances,variant}=this.plan;
+    const {chapter}=game.stage;
     const tier=game.stage.difficulty?.reinforcements??0;
     const cap=8+Number(tier>0);
     const count=Math.max(0,Math.min(cap-game.enemies.length,3+Number(this.raid===0||chapter>=5)+Number(tier>0)));
-    for (let i=0;i<count;i++) {
-      const point=entrances[(this.raid+i*(variant===2?3:1))%entrances.length];
+    return Array.from({length:count},(_,i)=>{
+      const sector=(this.raid+i*(variant===2?3:1))%entrances.length;
+      const point=entrances[sector];
       const flank=i>=entrances.length;
+      return {sector,x:point.x-(flank?Math.sign(point.x)*1.38:0),z:point.z+(flank?.72:0)};
+    });
+  }
+
+  raidPreview() {
+    const forecast=this.plan.entrances.map(entrance=>({...entrance,count:0}));
+    for(const {sector} of this.raidPositions())forecast[sector].count++;
+    return forecast;
+  }
+
+  spawnRaid() {
+    const {game}=this,{interval}=this.plan;
+    const {room,zone}=game.stage;
+    for(const [i,point] of this.raidPositions().entries()){
       const kind=zone.foes[(room+this.raid+i*2)%zone.foes.length];
-      const unit=game.spawn(kind,point.x-(flank?Math.sign(point.x)*1.38:0),point.z+(flank?.72:0));
+      const unit=game.spawn(kind,point.x,point.z);
       unit.raider=i===0||i===2||this.raid%3===1;
     }
     this.raid++;
@@ -177,6 +230,13 @@ export class RoomObjective {
 
   status() {
     const {maxLight}=this.plan;
+    if(this.escort){
+      const {hero}=this.game,{altar}=this.plan;
+      const state=this.paused||this.restLeft>0?campaignCopy.escortPaused:
+        Math.hypot(hero.x-altar.x,hero.z-altar.z)>3.5?campaignCopy.escortWaiting:campaignCopy.escortWalking;
+      return {text:state+' · '+this.restIndex+'/'+this.rest.length+' · '+Math.ceil(this.light)+' / '+maxLight,fill:this.light/maxLight};
+    }
     return {text:format('祭燈 《0》 / 《1》 · 《2》 秒',Math.ceil(this.light),maxLight,Math.ceil(this.remaining)),fill:this.light/maxLight};
   }
 }
+import {campaignCopy} from './forest-campaign-copy.mjs';

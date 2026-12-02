@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initialFriendMatch,stepFriendMatch} from '../eclipse/friend-arena.mjs';
+import {gateSites,initialFriendMatch,stepFriendMatch} from '../eclipse/friend-arena.mjs';
 const quiet={x:0,z:0,attack:false,roll:false,lamp:false};
 let state=initialFriendMatch();
 const step=(p1,p2,time,coop=true)=>{
@@ -21,4 +21,14 @@ assert.equal(state.mark,null);
 state=initialFriendMatch();
 step(quiet,{...quiet,z:-1,attack:true},2,false);
 assert.deepEqual(state.heroes[1],{x:2.2,z:3.5,hp:100,attack:0,roll:0,lamp:0});
+state=initialFriendMatch();
+const gate=gateSites[1];
+Object.assign(state.heroes[1],{x:gate.x,z:gate.leverZ});
+state.boss.aim={kind:'line',x:0,z:gate.z,dx:1,dz:0,left:.01,delay:.72,chased:0};
+state.boss.intro=0;
+step(quiet,{...quiet,gate:true},.02);
+assert.equal(state.boss.hp,690);
+assert.equal(state.scores[1].stops,1);
+assert.equal(state.scores[1].damage,150);
+assert.equal(state.heroes[0].hp,100);
 console.log('Two-player movement, attacks, healing, phase shift, and read-only spectator simulation passed.');

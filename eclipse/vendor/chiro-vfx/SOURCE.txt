@@ -1,0 +1,17 @@
+Chiro Visuals — VFX Shots / VFX Playground Gen 2
+Original author: mohamedachrefelouafi (Chiro Studio)
+Upstream source: https://github.com/achrefelouafi/VFXPlaygroundGen2ThreeJS
+Pinned source commit: 1cbd239b918fb17e5c460fd2f9cb91250fd94083
+License: MIT (see LICENSE.txt).
+
+aurora-leviathan.webp — camera-matched render of the upstream AuroraAbility and
+its Blender-authored whale.glb (author source in the upstream blender directory).
+The frames capture the original portal, whale, dive and aurora on a black matte,
+at the game's fixed orthographic camera angle (no original demo arena, HUD,
+characters or audio). Black matte separation, frame packing and playback in
+this game are compatibility adaptations. The file does not require WebGPU
+or a third-party network request during gameplay.
+
+cryo-dendrite-nova.webp — camera-matched render of the upstream CryoAbility.
+solar-lotus.webp — camera-matched render of the upstream SolarAbility.
+Both are isolated from the same pinned author scene in the same way.

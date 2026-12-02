@@ -1,7 +1,6 @@
-import {createMaw,poseMaw} from './tsathoggua-art.mjs?v=skill-depth-1';
 import {mawSkill} from './progression.mjs?v=last-bell-1';
 
-const life=1.04,swallowed=.86;
+const swallowed=.86;
 const clamp=t=>Math.max(0,Math.min(1,t));
 const ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 
@@ -13,15 +12,12 @@ function victimPose(victim,age) {
 export class TsathogguaMouth {
   constructor(view) {
     this.view=view;
-    this.slots=[];
     this.expiries=[];
+    this.sceneToken=0;
   }
 
   clearVisuals() {
-    for(const slot of this.slots) {
-      slot.art.root.visible=false;
-      slot.victim=null;
-    }
+    this.sceneToken++;
   }
 
   reset() {
@@ -44,35 +40,11 @@ export class TsathogguaMouth {
     this.expiries.push(game.t+mawSkill.duration);
     const scale=enemy.kind==='boss'?1.53:1;
     const victim=enemy.maw={x:0,z:.90*scale,scale,at:game.t};
-    let slot=this.slots.find(entry=>!entry.victim);
-    if(!slot&&this.slots.length<(this.view.mobile?8:12)) {
-      slot={art:createMaw(this.view),victim:null};
-      this.slots.push(slot);
-    }
-    slot??=this.slots.reduce((oldest,entry)=>entry.victim.at<oldest.victim.at?entry:oldest);
-    slot.victim=victim;
-    slot.art.root.position.set(enemy.x,0,enemy.z+victim.z);
-    slot.art.root.scale.setScalar(scale);
-    slot.art.root.visible=true;
-    poseMaw(slot.art,0,0,-victim.z/scale);
-    this.view.libraryCast('black-hole','area',slot.art.root.position,1.74*scale,0xb82a4d,'blood',
-      {primary:false,duration:.92,seek:1.12,active:()=>slot.victim===victim});
+    const center={x:enemy.x,z:enemy.z+victim.z};
+    const token=this.sceneToken;
+    this.view.libraryCast('black-hole','area',center,1.74*scale,0xb82a4d,'blood',
+      {primary:false,duration:.92,seek:1.12,active:()=>this.sceneToken===token&&game.t<victim.at+.92});
     game.audio.play('maw-open');
-  }
-
-  update(time) {
-    for(const slot of this.slots) {
-      const victim=slot.victim;
-      if(!victim) continue;
-      const age=time-victim.at;
-      if(age>=life) {
-        slot.art.root.visible=false;
-        slot.victim=null;
-        continue;
-      }
-      const pose=victimPose(victim,age);
-      poseMaw(slot.art,age,(pose.x-victim.x)/victim.scale,(pose.z-victim.z)/victim.scale);
-    }
   }
 
   poseVictim(enemy,time) {

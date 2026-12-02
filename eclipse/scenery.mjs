@@ -352,13 +352,10 @@ export class Scenery {
   makeSkillSeals() {
     const sigilMaterial=new T.MeshBasicMaterial({opacity:0,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
     this.sigilPreview=new T.Mesh(plane,sigilMaterial);
-    this.sigilBurst=new T.Mesh(plane,sigilMaterial.clone());
-    for(const sigil of [this.sigilPreview,this.sigilBurst]){
-      sigil.rotation.x=-PI/2;
-      sigil.renderOrder=24;
-      sigil.visible=false;
-      this.scene.add(sigil);
-    }
+    this.sigilPreview.rotation.x=-PI/2;
+    this.sigilPreview.renderOrder=24;
+    this.sigilPreview.visible=false;
+    this.scene.add(this.sigilPreview);
     this.skillAimLane=new T.Mesh(plane,skillAimMaterial(false));
     this.skillAimArea=new T.Mesh(plane,skillAimMaterial(true));
     this.awakeningAim=Array.from({length:5},()=>new T.Mesh(plane,skillAimMaterial(true)));
@@ -368,7 +365,6 @@ export class Scenery {
       mark.visible=false;
       this.scene.add(mark);
     }
-    this.sigilTime=0;
   }
 
   sharedPreviewGeometry(geometry) {
@@ -431,6 +427,7 @@ export class Scenery {
   async prepareCombatEffects() {
     // Keep a small set of representative materials alive. Disposing the last
     // material that uses a program makes the next attack compile it again.
+    this.combatSpellFx?.prepareShared();
     const point={x:0,y:.1,z:0},tint=0xffc786;
     this.warning('circle',0,0,1,1);
     this.warning('line',0,0,4,1,0,.55);
@@ -678,10 +675,9 @@ export class Scenery {
     this.bossFrame={zoom:1,x:0,y:0};
     this.feedback.clear();
     this.spellLighting.reset();
-    this.sigilPreview.visible=this.sigilBurst.visible=false;
+    this.sigilPreview.visible=false;
     this.previewAim(null);
     this.sigilPreview.material.opacity=0;
-    this.sigilTime=0;
     this.outlineHold=0;
     if(this.heroOutline)this.heroOutline.visible=false;
     this.landscape.set(stage);
@@ -953,7 +949,7 @@ export class Scenery {
   }
 
   prepareBoss(visual,spec,frameBoss=false) {
-    if(frameBoss)for(const id of bossEffectsFor(spec))this.combatSpellFx.load(id);
+    if(frameBoss)for(const id of bossEffectsFor(spec))this.combatSpellFx.loadWithFallback(id);
     const model=spec.bestiary??spec.model;
     if(model){
       const reserve=visual.bestiaryReserve=this.bossModelReserve(spec,frameBoss);
@@ -1144,13 +1140,6 @@ export class Scenery {
     sigil.visible=sigil.material.opacity>.025;
     sigil.position.set(hero.x,.085,hero.z);
     sigil.scale.setScalar(3.65+Math.sin(this.time*4)*.10+(preview===2?.32:0));
-    if(this.sigilTime>0){
-      this.sigilTime=Math.max(0,this.sigilTime-dt);
-      const progress=1-this.sigilTime/.48;
-      this.sigilBurst.scale.setScalar(3.7+2.0*progress);
-      this.sigilBurst.material.opacity=.94*(1-progress)**1.45;
-      this.sigilBurst.visible=this.sigilTime>0;
-    }
   }
 
   previewAim(footprint,tint) {
@@ -1187,13 +1176,9 @@ export class Scenery {
     }
   }
 
-  releaseSigil(hero) {
-    this.sigilBurst.material.map=this.sigilPreview.material.map;
-    this.sigilBurst.material.color.copy(this.sigilPreview.material.color);
-    this.sigilBurst.material.needsUpdate=true;
-    this.sigilBurst.position.set(hero.x,.091,hero.z);
-    this.sigilTime=.48;
+  releaseSigil() {
     this.sigilPreview.material.opacity=0;
+    this.sigilPreview.visible=false;
   }
 
   actor(visual, unit, spec) {
@@ -2072,17 +2057,15 @@ export class Scenery {
     return shown;
   }
 
-  lingeringThreat(hazard,duration) {
-    const {x,z,tint,kind,width,angle,radius,residue}=hazard;
-    if (kind==='line') {
-      const ash=new T.PlaneGeometry(radius,width*1.64).rotateX(-PI/2);
-      this.addEffect(ash,{x,y:.055,z},tint,duration,{angle:-angle,opacity:.27,owned:true});
-      return;
-    }
-    const map=residue==='snare'?this.battleTextures.glyph:this.battleTextures.dark;
-    const fx=this.addEffect(plane,{x,y:.061,z},tint,duration,
-      {map,scale:radius*2.05,opacity:residue==='pull'?.78:.58,blend:residue!=='pull'});
-    fx.spin=residue==='pull'?2.6:.15;
+  lingeringThreat(hazard) {
+    const {x,z,tint,shape,width,angle,radius,residue,delay,friendly,owner,effect,encounter,arenaPhase}=hazard;
+    const active=()=>hazard.delay>0&&!owner?.dismissed&&(!encounter||encounter.phase===arenaPhase);
+    this.warning(shape,x,z,radius,delay,-angle,width,tint,active,
+      ()=>delay-hazard.delay,friendly?friendlyWarningInk:tint);
+    const asset=residue==='embers'?'burning-ground':residue==='pull'?'energy-vortex':'quicksand-seal';
+    const extent=shape==='line'?Math.max(width*1.5,.50):radius;
+    this.libraryCast(asset,'area',hazard,extent,tint,effect,{boss:owner?.kind==='boss',
+      duration:delay,angle,active,primary:false});
   }
 
   makeProjectile(x,z,tint,effect,pattern,flight) {

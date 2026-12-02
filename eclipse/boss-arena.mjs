@@ -103,9 +103,9 @@ export class BossArena {
   hit(point,damage) {
     if (this.boss.phaseChange||!this.locked||this.plan.mode!=='break'||point.done) return false;
     point.hp=Math.max(0,point.hp-damage);
-    const {view}=this.game;
-    view.spark(point.x,.81,point.z,this.terrain.ink,8,.67,'stone');
     if (!point.hp) this.activate(point);
+    else this.game.view.libraryCast('prism-parry','area',{x:point.x,y:.81,z:point.z},.50,this.terrain.ink,'stone',
+      {boss:true,duration:.28,primary:false});
     return true;
   }
 
@@ -130,9 +130,8 @@ export class BossArena {
     }
     point.done=true;
     const {view,audio}=this.game;
-    view.shock(point.x,point.z,this.terrain.ink,1.85,.77);
-    view.spark(point.x,.75,point.z,this.terrain.ink,19,1.18,'gold');
     if (this.points.some(site=>!site.done)) {
+      view.libraryCast('prism-parry','area',point,1.26,this.terrain.ink,'gold',{boss:true,duration:.58});
       audio.play('blessing');
       return;
     }
@@ -140,8 +139,9 @@ export class BossArena {
     this.boss.exposed=3.5;
     this.boss.stun=.63;
     this.boss.recover=Math.max(this.boss.recover,.63);
-    view.bolt({x:point.x,y:.62,z:point.z},{x:this.boss.x,y:1.68,z:this.boss.z},this.terrain.ink,2.3);
-    view.shock(this.boss.x,this.boss.z,this.terrain.ink,3.1,1.08);
+    view.libraryCast('arc-ray','line',{x:point.x,y:.62,z:point.z},.44,this.terrain.ink,'lightning',
+      {boss:true,target:{x:this.boss.x,y:1.68,z:this.boss.z},duration:.45,primary:false});
+    view.libraryCast('ice-shatter','area',this.boss,2.15,this.terrain.ink,'ice',{boss:true,duration:.80});
     this.game.impact(this.boss,point,'break',this.terrain.ink);
     this.game.announce(this.boss.spec.name,'護盾破裂','弱點暴露，趁機進攻。',1.5);
     this.game.objective('擊敗 '+this.boss.spec.name);
@@ -174,7 +174,6 @@ export class BossArena {
       if (this.terrain.damage&&this.floorDamage<=0&&this.game.hurt(this.terrain.damage+this.game.stage.chapter*.85,
         hazardous.x,hazardous.z,null,'seal',{...hazardous,tint:this.terrain.ink,effect:this.boss.spec.effect})) {
         this.floorDamage=.91;
-        view.spark(hero.x,.38,hero.z,this.terrain.ink,9,.75,this.boss.spec.effect);
       }
     }
     if (!this.locked) return;

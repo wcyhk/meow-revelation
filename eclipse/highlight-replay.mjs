@@ -132,7 +132,8 @@ function staticScenery(replay,view,visuals,canvas,area){
   const actors=visuals.flatMap(visual=>visual?[visual.art,visual.shade,visual.rim,visual.weapon?.model,
     visual.weapon?.glow,visual.effigy,visual.bestiary?.root,visual.ascendantAura?.root]:[]);
   const masks=[...actors,...view.effects.map(effect=>effect.mesh),...view.attackWarnings.active.map(warning=>warning.indicator.group),
-    ...view.effectBatches.map(batch=>batch.mesh),view.sigilPreview,view.sigilBurst,view.motes.mesh].filter(node=>node?.visible);
+    ...view.combatSpellFx.active.map(effect=>effect.effect.group),view.glyphBatch?.mesh,view.sigilPreview,view.motes.mesh]
+    .filter(node=>node?.visible);
   const restore=[...new Set(masks)];
   const image=document.createElement('canvas');
   image.width=canvas.width;

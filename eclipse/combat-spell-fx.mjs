@@ -1,13 +1,18 @@
 import * as T from '../three.min.mjs';
-import {loaders} from './vendor/00gamedevs/catalogue.mjs';
 import {relicVfx,relicVfxRadius} from './relic-vfx.mjs';
 import {ultimateRites} from './ultimate-recipes.mjs?v=nightfall-1';
-import {spellAsset,spellAssets} from './spell-library.mjs';
+import {auroraLeviathan,cryoDendriteNova,solarLotus,spellAsset,spellAssets,spellLoaders} from './spell-library.mjs';
 
 const travel=new T.Vector3();
 const projectileTip=new T.Vector3();
 const flameUltimate='lightning-fire-tornado';
+const commonSkillEffects=['prism-parry','shockwave','ice-shatter','arc-ray','energy-burst',
+  'burning-ground','quicksand-seal','energy-vortex'];
+const chiroForRelic={qilin:auroraLeviathan,flameblade:solarLotus,frostlute:cryoDendriteNova};
 const accents={
+  [auroraLeviathan]:{seek:.34,speed:3.15,duration:1.94},
+  [solarLotus]:{seek:.45,speed:3.15,duration:1.94},
+  [cryoDendriteNova]:{seek:.45,speed:3.15,duration:1.94},
   'magic-barrier':{seek:.78,speed:1.03},
   'hyperdimensional-meteor-arrow':{seek:1.25,duration:3.1,speed:2},
   'doomsday-meteor':{seek:4.6,duration:3.1,speed:2},
@@ -18,7 +23,7 @@ const accents={
 };
 const primeEffects=new Set(['fireball','dark-lightning','doomsday-meteor','hellfire-pillar','ice-shield-study',
   'meteor-strike','starblade-cataclysm','sustained-arc','hyperdimensional-meteor-arrow','energy-blade-flying-slash',
-  'darkchain-detonation',flameUltimate]);
+  'darkchain-detonation',flameUltimate,...Object.values(chiroForRelic)]);
 
 function keepLocalMaterial(material){
   if(!(material.transmission>0))return;
@@ -68,8 +73,9 @@ export class CombatSpellFx {
     if(!config)return;
     const effects=[config[0],config[2],weaponId==='flameblade'?flameUltimate:null].filter(Boolean)
       .map(id=>spellAsset(id,'area',weapon?.element??weapon?.effect));
+    if(chiroForRelic[weaponId])effects.push(chiroForRelic[weaponId]);
     for(const shape of ['line','projectile'])effects.push(spellAsset(config[0],shape,weapon?.element??weapon?.effect));
-    for(const id of effects)this.load(id);
+    for(const id of effects)this.loadWithFallback(id);
     if(this.equipped===weaponId||!weapon||!this.renderer||!this.camera)return;
     this.equipped=weaponId;
     const slot={};
@@ -81,6 +87,10 @@ export class CombatSpellFx {
       if(typeof requestIdleCallback==='function')requestIdleCallback(prepare);
       else setTimeout(prepare,0);
     }
+  }
+
+  prepareShared(){
+    for(const id of commonSkillEffects)this.load(id);
   }
 
   async prime(id,weapon,subdued,slot){
@@ -96,6 +106,7 @@ export class CombatSpellFx {
       const accent=accents[id];
       if(fx.seek&&accent?.seek)fx.seek(accent.seek+.53);
       else fx.update(accent?.seek?accent.seek/accent.speed+.35:.42);
+      fx.warmTexture?.(this.renderer);
       keepSingleScenePass(fx.group);
       await this.renderer.compileAsync(fx.group,this.camera,this.scene);
       if(this.selection!==slot||this.reserve.has(id)||this.active.some(entry=>entry.id===id)){fx.dispose();return;}
@@ -109,7 +120,7 @@ export class CombatSpellFx {
   async warmBossEffects(ids,subdued,warm,valid){
     for(const id of ids){
       if(this.warmedBossEffects.has(id))continue;
-      const create=await this.load(id);
+      const create=await this.loadWithFallback(id);
       if(!valid())return;
       if(!create)continue;
       let effect;
@@ -118,6 +129,7 @@ export class CombatSpellFx {
         const accent=accents[id];
         if(effect.seek&&accent?.seek)effect.seek(accent.seek+.55);
         else effect.update(accent?.seek?accent.seek/accent.speed+.35:.42);
+        effect.warmTexture?.(this.renderer);
         keepSingleScenePass(effect.group);
         if(!await warm(effect.group,valid))continue;
         if(this.warmedBossEffects.size>=8){
@@ -147,9 +159,9 @@ export class CombatSpellFx {
 
   load(id) {
     if(this.modules.has(id))return this.modules.get(id);
-    if(!loaders[id])return null;
+    if(!spellLoaders[id])return null;
     if(!this.requests.has(id)){
-      this.requests.set(id,loaders[id]().then(({default:create})=>{
+      this.requests.set(id,spellLoaders[id]().then(({default:create})=>{
         this.modules.set(id,create);
         return create;
       }).catch(()=>null).finally(()=>this.requests.delete(id)));
@@ -157,10 +169,21 @@ export class CombatSpellFx {
     return this.requests.get(id);
   }
 
+  loadWithFallback(id) {
+    const fallback=spellAssets.get(id)?.fallback;
+    if(fallback)this.load(fallback);
+    return this.load(id);
+  }
+
   cue(id,point,radius,duration,tint,follow,subdued,options={}) {
-    if(!loaders[id]||options.track?.ended)return false;
+    if(!spellLoaders[id]||options.track?.ended)return false;
     if(this.play(id,point,radius,duration,tint,follow,subdued,options))return true;
     if(this.modules.has(id))return false;
+    const fallback=spellAssets.get(id)?.fallback;
+    if(fallback){
+      this.load(id);
+      return this.cue(fallback,point,radius,duration,tint,follow,subdued,options);
+    }
     const epoch=this.epoch;
     const until=this.elapsed+(options.track?.remaining??options.travelSeconds??.24);
     const origin={x:point.x,y:point.y,z:point.z};
@@ -270,7 +293,8 @@ export class CombatSpellFx {
       effect.reset();
       this.bossReserve.set(key,{fx:effect,key});
     }else if(!boss&&primeEffects.has(id)&&
-      (relicVfx[this.equipped]?.includes(id)||this.equipped==='flameblade'&&id===flameUltimate)&&
+      (relicVfx[this.equipped]?.includes(id)||chiroForRelic[this.equipped]===id||
+        this.equipped==='flameblade'&&id===flameUltimate)&&
       effect.reset&&!this.reserve.has(id)){
       effect.reset();
       this.reserve.set(id,{fx:effect,key});

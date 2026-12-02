@@ -1,6 +1,6 @@
 import {relicVfx} from './relic-vfx.mjs';
 import {feintAttacks} from './boss-feint.mjs';
-import {spellAsset} from './spell-library.mjs';
+import {auroraLeviathan,spellAsset} from './spell-library.mjs';
 
 const aim=(id,duration=1.15)=>({id,placement:'aim',duration});
 const line=(id,duration=1.05)=>({id,placement:'line',duration});
@@ -46,7 +46,7 @@ const moves={
 
 const elements={
   ice:{cross:line('ice-pillar-skill')},
-  water:{ring:aim('tidal-surge')},
+  water:{ring:aim(auroraLeviathan,1.62)},
   gold:{lance:line('charged-beam')},
 };
 

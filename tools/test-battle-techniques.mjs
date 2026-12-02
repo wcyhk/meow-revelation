@@ -5,7 +5,7 @@ import {advanceThreats,telegraph} from '../eclipse/threats.mjs';
 import {strikeWith} from '../eclipse/combat.mjs';
 
 const techniques=Object.create(BattleTechniques.prototype);
-const marks=[],sounds=[],damage=[];
+const marks=[],sounds=[],damage=[],casts=[];
 const actor=(kind,x,z)=>({kind,x,z,hp:100,age:1,phaseGuard:0,stun:0,spec:{effect:'light',tint:0xffbc7c}});
 const projectile=(option={})=>({
   kind:'projectile',pattern:'feathers',x:0,z:-2,dx:0,dz:1,delay:2.1,damage:10,speed:8,deflectable:true,visual:{},...option,
@@ -16,6 +16,7 @@ const game={
   stage:{bearing:0,room:0,zone:{color:0xffffff,effect:'light'}},
   hero:{x:0,z:0,invulnerable:0,rolling:0,combo:1,reach:3,damage:20},
   view:{mobile:true,warning(){},spark(){},shock(){},comboTrail(){},threatImpact(){},moveProjectile(){},
+    libraryCast:(id,shape,point,radius,tint,element,options)=>casts.push({id,shape,point,radius,tint,element,options}),
     makeProjectile:()=>({}),markTechniqueProjectile:(visual,mark)=>marks.push(mark),removeProjectile:()=>marks.push('removed')},
   audio:{play:event=>sounds.push(event)},
   hit(unit,amount,origin,force,tint,weight,report,source){
@@ -85,14 +86,25 @@ assert.equal(ambient.friendly,undefined);
 assert.equal(behind.friendly,undefined);
 assert.ok(marks.includes('returned'));
 assert.ok(sounds.includes('projectile-parry'));
+assert.deepEqual(casts.find(cast=>cast.id==='prism-parry'),{
+  id:'prism-parry',shape:'area',point:{x:0,y:.57,z:-2},radius:.84,tint:0xaceaff,element:'light',
+  options:{angle:-Math.PI/2,duration:.32,primary:false},
+});
 {
   game.weapon={form:'sword',tone:0xffffff};
   const first=projectile({owner:caster,x:.28,z:-1.4});
   const second=projectile({owner:caster,x:-.42,z:-1.45});
   const protectedDart=projectile({owner:caster,x:.42,z:-1.45});
   game.hazards=[first,second,protectedDart];
+  const before=casts.length;
   strikeWith(game,0,-1,swipe);
   assert.ok(first.dx>.4&&second.dx>.4);
+  const parries=casts.slice(before).filter(cast=>cast.id==='prism-parry');
+  assert.equal(parries.length,2);
+  assert.deepEqual(parries.map(({point,options})=>[point.x,point.z,options.angle]),[
+    [first.x,first.z,Math.atan2(first.dz,first.dx)],
+    [second.x,second.z,Math.atan2(second.dz,second.dx)],
+  ]);
   assert.equal(protectedDart.deflected,undefined);
 }
 
@@ -105,8 +117,12 @@ hero.rollOrigin={x:0,z:0};
 hero.x=2.4;
 game.t+=.08;
 telegraph(game,'marked',actor('oracle',0,-3),hero.rollOrigin,{damage:20,delay:.02,radius:1.2});
+const beforeDodge=casts.length;
 advanceThreats(game,.03);
 assert.equal(hero.dodgeRewarded,true);
+const charge=casts.slice(beforeDodge).find(cast=>cast.id==='prism-parry');
+assert.deepEqual(charge.point,{x:2.4,y:.86,z:0});
+assert.equal(charge.options.follow,hero);
 const expiry=hero.counterUntil;
 assert.ok(expiry>game.t);
 assert.equal(techniques.chargeCounter(game,20,{}),false);
@@ -118,6 +134,9 @@ strikeWith(game,0,-1,swipe);
 strikeWith(game,0,-1,swipe);
 assert.deepEqual(damage.map(entry=>entry[1]),[20*1.63,20]);
 assert.equal(hero.counterUntil,0);
+const counters=casts.slice(beforeDodge).filter(cast=>cast.id==='energy-burst'&&cast.tint===0xaceaff);
+assert.equal(counters.length,1);
+assert.deepEqual(counters[0].point,{x:0,y:.89,z:0});
 techniques.armedRoll(hero,game.t);
 hero.rolling=.06;
 game.t+=.24;
@@ -137,7 +156,13 @@ for(const [floor,pattern,replacement] of [[10,'feathers','cleave'],[60,'coins','
   game.bossArena={boss:guardian,locked:true};
   assert.equal(techniques.hitPart(game,guardian.combatPart,1000),false);
   game.bossArena.locked=false;
+  const before=casts.length;
+  assert.equal(techniques.hitPart(game,guardian.combatPart,1),true);
   assert.equal(techniques.hitPart(game,guardian.combatPart,1000),true);
+  assert.deepEqual(casts.slice(before).map(({id,point,options})=>[id,point,options.primary]),[
+    ['energy-burst',{x:1.5,y:1.7,z:-1.35},false],
+    ['ice-shatter',{x:1.5,y:1.7,z:-1.35},true],
+  ]);
   assert.equal(guardian.combatPart.hp,0);
   assert.equal(guardian.hp,100);
   assert.equal(damagedBossPattern(guardian,pattern),replacement);

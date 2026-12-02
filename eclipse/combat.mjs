@@ -4,6 +4,7 @@ import {castRelic,relicSpellRadius} from './relic-cast.mjs?v=skill-choreography-
 import {awakeningFootprint} from './relic-awakenings.mjs?v=forged-arsenal-1';
 import {companionSpawn} from './relic-companion-skills.mjs?v=forged-arsenal-1';
 import {alternateRelic,castRelicVariant,relicVariantFootprint} from './relic-variants.mjs';
+import {auroraLeviathan,cryoDendriteNova,solarLotus} from './spell-library.mjs';
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const hitMargin=(unit,boss,other=0)=>unit.kind==='boss'?boss*(unit.bodyScale??1):other;
@@ -423,7 +424,8 @@ export function invokeArm(game,input,aim=null) {
       for (let pulse=0;pulse<5;pulse++) {
         game.schedule(.05+pulse*.47,()=>{
           const radius=range*.76;
-          view.relicArea?.(arm,center,radius);
+          const final=pulse===4;
+          view.relicArea?.(arm,center,radius,final?{asset:auroraLeviathan,duration:1.62}:undefined);
           for (const foe of active(game)) {
             const d=distance(foe,center);
             if (d>radius+hitMargin(foe,.23,.23)) continue;
@@ -443,7 +445,7 @@ export function invokeArm(game,input,aim=null) {
         const fallTime=.12+pulse*.24;
         view.relicProjectile?.(arm,{...point,y:5.2},{...point,y:.24},fallTime,1.2,{asset:'fireball',primary:false});
         game.schedule(fallTime,()=>{
-          view.relicArea?.(arm,point,2.52);
+          view.relicArea?.(arm,point,2.52,pulse===2?{asset:solarLotus,duration:1.94}:undefined);
           for (const enemy of active(game)) if (distance(enemy,point)<2.52+hitMargin(enemy,.17,.17)) strike(enemy,power,point,.87);
         });
       }
@@ -472,7 +474,7 @@ export function invokeArm(game,input,aim=null) {
       const center=target();
       game.bound(center);
       for (let pulse=0;pulse<3;pulse++) game.schedule(.12+pulse*.42,()=>{
-        view.relicArea?.(arm,center,2.95+pulse*.23);
+        view.relicArea?.(arm,center,2.95+pulse*.23,pulse===2?{asset:cryoDendriteNova,duration:1.94}:undefined);
         for (const enemy of active(game)) {
           if (distance(center,enemy)>2.95+pulse*.23) continue;
           enemy.chill=Math.max(enemy.chill,3.2);

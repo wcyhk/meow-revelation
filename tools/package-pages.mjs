@@ -40,7 +40,7 @@ for (const [file, bytes, sha256] of files) {
   siteFiles.set(file, {bytes, sha256});
 }
 
-for (const required of ['index.html', 'eclipse/index.html', 'lantern-hall/index.html', 'privacy/index.html', 'terms/index.html', 'art-credits.txt', 'THREE-LICENSE.txt', 'eclipse/FONT-OFL.txt', 'eclipse/vendor/SUPABASE-LICENSE.txt', 'eclipse/audio/MUSIC-LICENSE.txt']) {
+for (const required of ['index.html', 'eclipse/index.html', 'lantern-hall/index.html', 'privacy/index.html', 'terms/index.html', 'art-credits.txt', 'THREE-LICENSE.txt', 'eclipse/FONT-OFL.txt', 'eclipse/vendor/SUPABASE-LICENSE.txt', 'eclipse/vendor/chiro-vfx/LICENSE.txt', 'eclipse/vendor/chiro-vfx/SOURCE.txt', 'eclipse/audio/MUSIC-LICENSE.txt']) {
   if (!siteFiles.has(required)) throw new Error(`Missing page or license notice: ${required}`);
 }
 

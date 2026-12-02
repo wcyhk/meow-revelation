@@ -7,23 +7,24 @@ import {twinSpec} from '../eclipse/lantern-route.mjs';
 import {monsterBattle,monsterCatalogue} from '../eclipse/monster-bestiary.mjs';
 import {difficulties,modeStage} from '../eclipse/nightfall.mjs';
 import {relicHunterSpec} from '../eclipse/relic-hunt.mjs';
-import {effects} from '../eclipse/vendor/00gamedevs/catalogue.mjs';
 import {moonPincerPreview} from '../eclipse/warden-moon-assist.mjs';
 import {moonSlashPattern} from '../eclipse/warden-moon-slash.mjs';
 import {wardenReinforcementSpecs,wardenSummonPattern} from '../eclipse/warden-reinforcements.mjs';
 import {telegraph} from '../eclipse/threats.mjs';
-import {spellAsset} from '../eclipse/spell-library.mjs';
+import {auroraLeviathan,spellAsset,spellAssets,spellLoaders} from '../eclipse/spell-library.mjs';
 
-const catalogue=new Map(effects.map(effect=>[effect.id,effect]));
 const placements=new Set(['aim','line','self','projectile']);
 function verify(pattern,phase,spec={}){
   const label=[spec.name,pattern,phase].filter(Boolean).join(' / ');
   const profile=bossEffect(pattern,phase,spec);
   assert(profile,label+' needs a spell effect');
-  const asset=catalogue.get(profile.id);
+  const asset=spellAssets.get(profile.id);
   assert(asset?.type==='scene-object',label+' needs a scene-object asset');
+  assert(['00gamedevs','chiro-vfx'].includes(asset.source)&&typeof spellLoaders[profile.id]==='function',
+    label+' needs a loader from an approved library');
   assert(placements.has(profile.placement),label+' needs known placement');
-  assert(profile.duration>0&&profile.duration<=1.5,label+' needs a short effect');
+  const maxDuration=profile.id===auroraLeviathan?1.62:1.5;
+  assert(profile.duration>0&&profile.duration<=maxDuration,label+' needs a short effect');
   if(profile.placement==='projectile'){
     assert.equal(asset.category,'projectile',label);
     assert.equal(asset.playback,'continuous',label);
@@ -78,6 +79,20 @@ assert.equal(bossEffect('moonSlash',2,warden,'line').id,'starblade-cataclysm');
 assert.equal(bossEffect('wardenSummon',2,warden,'area').id,'astral-gate');
 assert.equal(bossEffect('cross',0,{effect:'ice'},'line').id,'continuous-beam');
 assert.equal(bossEffect('spiral',0,reinforcement[2],'projectile').id,'spiral-gale');
+const waterBoss={effect:'water',attacks:['ring','cross','feathers']};
+const aurora=spellAssets.get(auroraLeviathan);
+assert.equal(aurora.source,'chiro-vfx');
+assert.equal(aurora.fallback,'tidal-surge');
+assert.equal(spellAssets.get(aurora.fallback).source,'00gamedevs');
+assert.equal(spellAsset(aurora.fallback,'area','water'),aurora.fallback);
+assert.equal(bossEffect('ring',0,waterBoss,'area').id,auroraLeviathan);
+assert(bossEffectsFor(waterBoss).includes(auroraLeviathan),'the water boss ring preloads Aurora Leviathan');
+assert.equal(bossEffect('ring',0,{effect:'fire'},'area').id,'astral-convergence');
+for(const [shape,expected] of [['line','continuous-beam'],['projectile','plasma-bolt']]){
+  const id=spellAsset(auroraLeviathan,shape,'water');
+  assert.equal(id,expected);
+  assert.equal(spellAssets.get(id).source,'00gamedevs');
+}
 for(const pattern of Object.keys(patterns)){
   const spec={name:'coverage',effect:'fire',tint:0xffaa66,chapterTrial:true};
   const owner={kind:'boss',x:0,z:0,spec,summons:0,hp:4};

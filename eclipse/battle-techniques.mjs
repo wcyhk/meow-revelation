@@ -126,8 +126,9 @@ export class BattleTechniques {
       ||damage<=0||hazard?.friendly||hazard?.kind==='residue')return false;
     hero.dodgeRewarded=true;
     hero.counterUntil=game.t+2.35;
-    game.view.spark(hero.x,.86,hero.z,retaliateInk,game.view.mobile?6:10,.74,'light');
-    game.view.shock(hero.x,hero.z,retaliateInk,1.11,.40);
+    const center={x:hero.x,y:.86+(hero.terrainLift??0),z:hero.z};
+    game.view.libraryCast('prism-parry','area',center,1.11,retaliateInk,'light',
+      {duration:.40,follow:hero,primary:false});
     game.audio.play('dodge-counter');
     return true;
   }
@@ -137,7 +138,9 @@ export class BattleTechniques {
     if(!(hero.counterUntil>game.t))return false;
     hero.counterUntil=0;
     this.notify(local(...copy.counter),game.t);
-    game.view.spark(origin.x,.89,origin.z,retaliateInk,game.view.mobile?5:10,.83,'light');
+    const center={x:origin.x,y:.89+(hero.terrainLift??0),z:origin.z};
+    game.view.libraryCast('energy-burst','area',center,1.18,retaliateInk,'light',
+      {duration:.37,seek:.3,primary:false});
     game.audio.play('dodge-counter');
     return true;
   }
@@ -179,13 +182,14 @@ export class BattleTechniques {
     if(!this.eligiblePart(game,part))return false;
     part.hp=Math.max(0,part.hp-damage);
     const broke=part.hp===0;
-    game.view.spark(part.x,part.y,part.z,crossfireInk,broke?14:4,broke?1.12:.61,'gold');
+    const center={x:part.x,y:part.y,z:part.z};
+    game.view.libraryCast(broke?'ice-shatter':'energy-burst','area',center,
+      broke?1.34:.67,crossfireInk,'gold',{duration:broke?.58:.27,seek:.3,primary:broke});
     if(!broke)return true;
     if(this.selected===part)this.selected=null;
     part.boss.recover=Math.max(part.boss.recover??0,.40);
     game.hitstop=Math.max(game.hitstop,.052);
     game.audio.play('part-break');
-    game.view.shock(part.x,part.z,crossfireInk,1.34,.58);
     this.notify(local(...part.config.broken),game.t,2.9);
     return true;
   }
@@ -243,7 +247,9 @@ export class BattleTechniques {
         damage:hazard.damage*(thrust?1.72:1.4),delay:1.05,returning:false,frozenUntil:0,friendly:{credit:'deflect'},
         owner:hero,source:{x:hero.x,z:hero.z},deflected:true,deflectable:false,crossfire:false});
       view.markTechniqueProjectile?.(hazard.visual,'returned');
-      view.spark(hazard.x,.57,hazard.z,retaliateInk,view.mobile?6:10,.92,'light');
+      const contact={x:hazard.x,y:.57,z:hazard.z};
+      view.libraryCast('prism-parry','area',contact,.84,retaliateInk,'light',
+        {angle:Math.atan2(direction.dz,direction.dx),duration:.32,primary:false});
       count++;
     }
     if(count){

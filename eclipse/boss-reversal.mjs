@@ -76,9 +76,10 @@ export class BossReversal {
     const dx=projectile.x-oldX,dz=projectile.z-oldZ;
     const step=Math.min(1,Math.max(0,((cover.x-oldX)*dx+(cover.z-oldZ)*dz)/Math.max(.001,dx*dx+dz*dz)));
     if(Math.hypot(oldX+dx*step-cover.x,oldZ+dz*step-cover.z)>1.18)return false;
-    if(this.game.t>(cover.sparkAt??-Infinity)){
-      cover.sparkAt=this.game.t+.15;
-      this.game.view.spark(cover.x,.56,cover.z,brass,5,.65,'stone');
+    if(this.game.t>(cover.deflectCueAt??-Infinity)){
+      cover.deflectCueAt=this.game.t+.15;
+      this.game.view.libraryCast('prism-parry','area',{x:cover.x,y:.56,z:cover.z},.74,brass,'stone',
+        {boss:true,duration:.28,primary:false});
     }
     return true;
   }
@@ -87,8 +88,8 @@ export class BossReversal {
     if(rope!==this.rope||!rope?.hp||this.bell.fallen)return false;
     rope.hp=0;
     this.bell.armed=true;
-    this.game.view.shock(rope.x,rope.z,brass,1.72,1.0);
-    this.game.view.spark(rope.x,2.13,rope.z,brass,9,.91,'gold');
+    this.game.view.libraryCast('prism-parry','area',{x:rope.x,y:2.13,z:rope.z},.82,brass,'gold',
+      {boss:true,duration:.55});
     this.game.audio.play('blessing');
     return true;
   }
@@ -238,8 +239,6 @@ export class BossReversal {
     if(site.kind==='bell'){
       site.fallen=true;
       site.droppedAt=game.t;
-      game.view.shock(site.x,site.z,brass,3.6,1.2);
-      game.view.spark(site.x,1.12,site.z,brass,game.view.mobile?11:21,1.28,'gold');
     }
     if(this.bell&&site.kind==='pillar'){
       site.cracked=true;
@@ -250,7 +249,8 @@ export class BossReversal {
       const seals=arena.points.filter(point=>!point.done);
       const seal=seals.reduce((nearest,point)=>!nearest||gap(point,site)<gap(nearest,site)?point:nearest,null);
       if(seal){
-        game.view.bolt({...site,y:.95},{...seal,y:.75},site.ink,2.0);
+        game.view.libraryCast('arc-ray','line',{x:site.x,y:.95,z:site.z},.42,site.ink,'lightning',
+          {boss:true,target:{x:seal.x,y:.75,z:seal.z},duration:.48,primary:false});
         arena.hit(seal,seal.hp);
       }
     }
@@ -260,8 +260,9 @@ export class BossReversal {
     unit.kx=unit.kz=0;
     unit.recover=Math.max(unit.recover,1.8);
     const phase=unit.bossPhase;
-    game.view.shock(site.x,site.z,site.ink,2.7,1.05);
-    game.view.spark(unit.x,unit.spec.height*.42,unit.z,site.ink,game.view.mobile?14:23,1.1,'stone');
+    const asset=site.kind==='bell'?'shockwave':site.kind==='pillar'?'ice-shatter':'prism-parry';
+    const impactRadius=site.kind==='bell'?1.75:site.kind==='pillar'?1.82:1.55;
+    game.view.libraryCast(asset,'area',site,impactRadius,site.ink,'gold',{boss:true,duration:.75});
     game.view.feedback.kick(.19,.25);
     if(!arena?.locked)game.hit(unit,unit.spec.hp*(site.kind==='bell'?.48:impact),site,0,site.ink,'heavy',undefined,'counter');
     const exposed=unit.hp>0&&unit.bossPhase===phase&&!arena?.locked;

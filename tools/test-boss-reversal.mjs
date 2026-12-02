@@ -25,8 +25,10 @@ warnings.clear();
 const noop=()=>{};
 const makeGame=(stage,routeSeed)=>({
   t:0,state:'play',routeSeed,stage,hero:{...stage.spawn},
-  view:{warning:noop,bolt:noop,shock:noop,spark:noop,feedback:{kick:noop}},
-  audio:{play:noop},warnEnemyAttack:noop,
+  view:{warning:noop,casts:[],
+    libraryCast(asset,shape,from,radius,tint,element,options){this.casts.push({asset,shape,from,radius,options});},
+    feedback:{kick:noop}},
+  audio:{play:noop},warnEnemyAttack:noop,impact:noop,
   hurt(){throw Error('The player should have moved away from the telegraph');},
   hit(unit,amount,origin,knock,tint,weight,report,source){
     assert.equal(source,'counter');unit.hp-=amount;
@@ -36,7 +38,7 @@ const makeGame=(stage,routeSeed)=>({
       ||this.roomReversal?.blocks(point,margin);
   },
 });
-const boss=(x,z)=>({kind:'boss',hp:100,bossPhase:0,phaseGuard:0,x,z,recover:0,exposed:0,
+const boss=(x,z)=>({kind:'boss',hp:100,bossPhase:0,phaseGuard:0,x,z,recover:0,exposed:0,cool:0,
   spec:{hp:100,hurt:21,height:2}});
 
 for(const stage of stages){
@@ -67,6 +69,17 @@ assert.equal(attack.pattern,'arenaBait');
 const reach=Math.hypot(tablet.x-executionBoss.x,tablet.z-executionBoss.z);
 assert.ok(Math.abs(attack.dx-(tablet.x-executionBoss.x)/reach)<1e-9&&
   Math.abs(attack.dz-(tablet.z-executionBoss.z)/reach)<1e-9,'tablet attack supplies the actual bearing for release particles and camera shake');
+for(const point of executionArena.points.slice(1))executionArena.activate(point);
+executionArena.activate(tablet);
+assert.deepEqual(executionGame.view.casts.at(-2),{
+  asset:'arc-ray',shape:'line',from:{x:tablet.x,y:.62,z:tablet.z},radius:.44,
+  options:{boss:true,target:{x:executionBoss.x,y:1.68,z:executionBoss.z},duration:.45,primary:false},
+});
+assert.equal(executionGame.view.casts.at(-1).from,executionBoss,'the shield release originates at the exposed boss');
+assert.equal(executionGame.view.casts.at(-1).asset,'ice-shatter');
+executionArena.counters.trigger(tablet);
+assert.equal(executionGame.view.casts.at(-1).asset,'shockwave','weak point activation uses the library');
+assert.equal(executionGame.view.casts.at(-1).from,tablet);
 
 const game=makeGame({floor:5,props:[],spawn:{x:0,z:7}},8);
 const encounter=game.roomReversal=new BossReversal(game);
@@ -86,6 +99,8 @@ assert.equal(encounter.pillarLesson,false);
 assert.ok(primary.recover>0);
 assert.ok(primary.stun>1.5);
 assert.equal(encounter.tryLure(primary),false,'the next attack waits for the device to recharge');
+assert.equal(game.view.casts.at(-1).asset,'ice-shatter','struck stone uses the library impact');
+assert.equal(game.view.casts.at(-1).from,pillar);
 
 const shadow=boss(mirror.x+5,mirror.z);
 game.t=5;
@@ -97,6 +112,8 @@ shadow.attack=null;
 encounter.release(shadow,reflection);
 assert.equal(shadow.hp,65);
 assert.equal(primary.hp,65,'an echo can be countered directly without damaging the main boss');
+assert.equal(game.view.casts.at(-1).asset,'prism-parry','the mirror uses the library reflection');
+assert.equal(game.view.casts.at(-1).from,mirror);
 
 const seals=[{x:0,z:0,hp:5},{x:1,z:5,hp:5},{x:-2,z:3,hp:5}];
 game.bossArena={boss:primary,plan:{mode:'break'},locked:true,points:seals,
@@ -104,6 +121,11 @@ game.bossArena={boss:primary,plan:{mode:'break'},locked:true,points:seals,
 encounter.impact(primary,mirror);
 assert.equal(primary.hp,65);
 assert.equal(seals.filter(seal=>seal.done).length,1);
+const reflectedPath=game.view.casts.find(cue=>cue.shape==='line');
+const brokenSeal=seals.find(seal=>seal.done);
+assert.equal(reflectedPath.asset,'arc-ray');
+assert.deepEqual(reflectedPath.from,{x:mirror.x,y:.95,z:mirror.z});
+assert.deepEqual(reflectedPath.options.target,{x:brokenSeal.x,y:.75,z:brokenSeal.z});
 encounter.impact(primary,mirror);
 encounter.impact(primary,mirror);
 assert.equal(game.bossArena.locked,false);

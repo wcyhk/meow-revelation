@@ -81,8 +81,8 @@ assert.equal(maw.options.active(),true);
 assert.equal(combat.activeMaw.stacks,1);
 assert.ok((combat.activeMaw.damage-1)>.05);
 assert.ok((combat.activeMaw.speed-1)>.04);
-assert.equal(combat.activeMaw.slots[0].art.hole.material.isShaderMaterial,undefined);
-combat.activeMaw.update(game.t+1.1);
+assert.equal(maw.point.z,target.z+target.maw.z,'The licensed rift matches the defeated unit’s pull destination');
+combat.activeMaw.clearVisuals();
 assert.equal(maw.options.active(),false);
 
 for(const part of combat.tendrils.tendrils){

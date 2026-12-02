@@ -207,7 +207,8 @@ function releaseEchoAttack(game,unit,attack){
     Object.assign(unit,landing);
     if(pattern==='pounce'&&gap(origin,landing)>.3){
       unit.motion.dash={x:origin.x-landing.x,z:origin.z-landing.z};
-      game.view.motion?.enemyTrail(origin,unit);
+      game.view.libraryCast?.('pulse-beam','line',height(origin,.55),.78,unit.spec.tint,unit.spec.effect,
+        {target:height(landing,.55),duration:.36,primary:false});
     }
   }else if(pattern==='pounce'){
     for(let i=0;i<5;i++)if(game.moveUnit(mover,dx*.35,dz*.35,.38)<.04)break;

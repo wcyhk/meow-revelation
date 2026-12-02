@@ -3,7 +3,7 @@ import * as T from '../three.min.mjs';
 import {arms} from '../eclipse/armory.mjs';
 import {invokeArm} from '../eclipse/combat.mjs';
 import {CombatSpellFx} from '../eclipse/combat-spell-fx.mjs';
-import {spellAsset,spellAssets,threatSpellGeometry} from '../eclipse/spell-library.mjs';
+import {auroraLeviathan,cryoDendriteNova,solarLotus,spellAsset,spellAssets,spellLoaders,threatSpellGeometry} from '../eclipse/spell-library.mjs';
 import {relicVfx} from '../eclipse/relic-vfx.mjs';
 import {updateRelicCompanions} from '../eclipse/relic-cast.mjs';
 
@@ -38,6 +38,15 @@ assert.equal(hit.length,1);
 engine.update(.17);
 assert.deepEqual(hit.at(-1).toArray(),[scheduled.x,scheduled.y,scheduled.z],'a ballistic burst lands at its exact scheduled time and spot');
 engine.clear();
+
+const showFallback=new CombatSpellFx(new T.Scene(),true);
+const attempted=[];
+showFallback.load=id=>{attempted.push(id);return Promise.resolve(null);};
+showFallback.modules.set('tidal-surge',()=>({group:new T.Group(),update(){},dispose(){}}));
+assert.ok(showFallback.cue(auroraLeviathan,{x:1,z:-2},2,.84,undefined,null,false));
+assert.deepEqual(attempted,[auroraLeviathan]);
+assert.equal(showFallback.active[0].id,'tidal-surge','A missing Chiro texture uses the 00 water effect');
+showFallback.dispose();
 
 const arc=new T.Vector3(-3.25,.54,1.74),end=new T.Vector3(2.4,.54,-4.23);
 await engine.load('starblade-cataclysm');
@@ -83,6 +92,7 @@ function run(weapon,dx,dz){
     if(options.target)assert.ok(real(options.target),weapon.id+' finite target');
     const metadata=spellAssets.get(asset);
     assert.equal(metadata?.type,'scene-object',weapon.id+' uses an exported library effect');
+    assert.ok(['00gamedevs','chiro-vfx'].includes(metadata.source)&&spellLoaders[asset],weapon.id+' has an approved source');
     if(shape==='line')assert.ok(metadata.methods.includes('setEndpoints')||metadata.methods.includes('setSweepPath'));
     if(shape==='projectile')assert.ok(metadata.methods.includes('setDirection'));
     runtime.push({asset,shape,where,radius,options,time:game.t});
@@ -130,6 +140,14 @@ function run(weapon,dx,dz){
     updateRelicCompanions(game,.033);
   }
   assert.ok(runtime.length,weapon.id+' must produce its library-based visual through a real cast');
+  const signature={qilin:auroraLeviathan,flameblade:solarLotus,frostlute:cryoDendriteNova}[weapon.id];
+  if(signature){
+    assert.equal(runtime.filter(cue=>cue.asset===signature).length,1);
+    assert.equal(runtime.at(-1).asset,signature);
+    if(weapon.id!=='flameblade')assert.deepEqual(runtime.at(-1).where,center);
+    else assert.ok(Math.abs(Math.hypot(runtime.at(-1).where.x-center.x,runtime.at(-1).where.z-center.z)-.8)<1e-5);
+    assert.ok(damage.some(hit=>hit.at===runtime.at(-1).where));
+  }
   if(weapon.id==='cannon'){
     const projectile=runtime.find(v=>v.shape==='projectile');
     const impact=runtime.find(v=>v.shape==='area');
@@ -141,4 +159,18 @@ function run(weapon,dx,dz){
 }
 
 for(const weapon of arms)for(const [dx,dz] of bearings)run(weapon,dx,dz);
+globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
+const {Scenery}=await import('../eclipse/scenery.mjs');
+const cues=[],warnings=[];
+const zoneView={libraryCast(...args){cues.push(args);},warning(...args){warnings.push(args);}};
+const residue={x:2,z:3,shape:'line',radius:8,width:.76,angle:.5,delay:2.1,tint:0xff843c,effect:'fire',
+  residue:'embers',owner:{kind:'boss'},arenaPhase:1,encounter:{phase:1}};
+Scenery.prototype.lingeringThreat.call(zoneView,residue);
+assert.equal(cues[0][0],'burning-ground');
+assert.deepEqual(warnings[0].slice(0,7),['line',2,3,8,2.1,-.5,.76],'Residual danger keeps the true footprint');
+assert.equal(warnings[0][8](),true);
+residue.delay=.75;
+assert.ok(Math.abs(warnings[0][9]()-1.35)<1e-9);
+residue.encounter.phase=2;
+assert.equal(warnings[0][8](),false,'Outdated ground effects end with the phase');
 console.log(`${arms.length*bearings.length} real skill casts across four headings, plus exact tracked contact and lane endpoints, passed.`);

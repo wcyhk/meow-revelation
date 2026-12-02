@@ -406,8 +406,9 @@ export function advanceThreats(game,dt) {
         if(withinThreat(anchor,hazard))strikeHostile(game,anchor,hazard);
       if(hazard.residue){
         const duration=hazard.residue==='embers'?2.1:2.7;
-        game.hazards.push({...hazard,shape:hazard.kind,kind:'residue',delay:duration,tick:.33});
-        view.lingeringThreat(hazard,duration);
+        const residue={...hazard,shape:hazard.kind,kind:'residue',delay:duration,tick:.33};
+        game.hazards.push(residue);
+        view.lingeringThreat(residue);
       }
       continue;
     }
@@ -429,7 +430,7 @@ export function advanceThreats(game,dt) {
       game.hazards.push(residue);
       const counterable=counters?.watchRift(residue);
       if (hazard.tactic==='seal'||counterable) view.openBossFissure(residue);
-      else view.lingeringThreat(hazard,duration);
+      else view.lingeringThreat(residue);
     }
   }
 }

@@ -11,8 +11,10 @@ import {advanceThreats} from '../eclipse/threats.mjs';
 const stage=stages[34];
 const noop=()=>{};
 const hero={...stage.spawn,lanternOut:0};
+const casts=[];
 const game={hero,t:2,state:'play',routeSeed:17,stage,hazards:[],isBlocked:()=>false,bound:noop,lanternTarget:()=>null,
-  view:{warning:noop,chargeBoss:noop,bolt:noop,shock:noop,spark:noop,
+  view:{warning:noop,
+    libraryCast(asset,shape,from,radius){casts.push({asset,shape,from,radius});},
     moveProjectile:noop,removeProjectile:noop,feedback:{kick:noop}},
   audio:{play:noop},
   warnEnemyAttack:noop,hurt(){throw Error('Dodge should avoid the charge and falling bell');},
@@ -86,6 +88,9 @@ assert.equal(unit.hp,52);
 assert.ok(bell.fallen);
 assert.ok(unit.stun>1.5);
 assert.equal(reversal.cutRope(rope),false);
+assert.deepEqual(casts.map(cue=>cue.asset),['prism-parry','shockwave'],'cutting and dropping the bell use one cue each');
+assert.equal(casts[0].from.y,2.13);
+assert.deepEqual(casts[1],{asset:'shockwave',shape:'area',from:bell,radius:1.75});
 
 const pillar=reversal.sites.find(site=>site.kind==='pillar');
 game.t+=4;
@@ -95,6 +100,7 @@ game.hazards.push({kind:'projectile',x:pillar.x-3,z:pillar.z,delay:1,
   dx:1,dz:0,speed:24,visual:{}});
 advanceThreats(game,.25);
 assert.equal(game.hazards.length,0,'the debris intercepts a fast projectile across one physics step');
+assert.equal(casts.at(-1).asset,'prism-parry');
 game.t+=7;
 assert.equal(reversal.projectileCover({x:pillar.x+3,z:pillar.z},pillar.x-3,pillar.z),false);
 console.log('Melee recovery, guard coverage, hound flank, spells, both lantern intensities, 42 bell placements, rope/charge and projectile debris passed.');

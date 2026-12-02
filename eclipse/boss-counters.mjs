@@ -64,10 +64,10 @@ export class BossCounters {
     boss.kx=boss.kz=0;
     this.charge=null;
     if (distance(source,boss)>.50) {
-      view.bolt({...source,y:.80},{x:boss.x,z:boss.z,y:1.58},INK,1.8);
+      view.libraryCast('arc-ray','line',{x:source.x,y:.80,z:source.z},.48,INK,'lightning',
+        {boss:true,target:{x:boss.x,y:1.58,z:boss.z},duration:.47,primary:false});
     }
-    view.shock(source.x,source.z,INK,2.0,.93);
-    view.spark(boss.x,boss.spec.height*.53,boss.z,INK,26,1.18,'stone');
+    view.libraryCast('shockwave','area',source,2.0,INK,'light',{boss:true,duration:.72});
     view.shake=Math.max(view.shake,.26);
     if (!arena.locked) game.hit(boss,boss.spec.hp*weakness.damage,source,0,INK,undefined,undefined,'counter');
     if (boss.hp>0&&arena.phase===phase) {

@@ -739,7 +739,7 @@ export class Game {
       target.age=1;
       if(guard){
         target.attack={time:1,windup:1,pattern:'sweep',dx:0,dz:1};
-        this.view.sealFx(target.x,target.z,0xffcf9d,.94,.53);
+        this.view.libraryCast('prism-guard','area',target,.94,0xffcf9d,'gold',{duration:.53});
       }
     }
     this.ui.announce.classList.remove('visible');
@@ -2133,7 +2133,9 @@ export class Game {
       if (h.spellCool<=0) this.audio.link(this.weapon.id,false);
     }
     this.practiceRun?.coach?.arm(link,unit,kind);
-    if (this.weapon.id==='flameblade'&&link.contacts.length<=3) this.view.sealFx(unit.x,unit.z,this.weapon.tone,.72,.92);
+    if (this.weapon.id==='flameblade'&&link.contacts.length<=3) {
+      this.view.libraryCast('burning-ground','area',unit,.72,this.weapon.tone,'fire',{duration:.92,primary:false});
+    }
     if (this.weapon.id==='stormbow'&&first) this.view.spark(unit.x,1.04,unit.z,this.weapon.tone,9,.79);
   }
 
@@ -2154,7 +2156,7 @@ export class Game {
     const h = this.hero;
     this.practiceRun?.coach?.cast(link,this.t);
     const aim=!link&&(input.spellAim||!input.aim&&this.bossTargeting?.unit())?this.skillAim(input.spellAim?.drag):null;
-    this.view.releaseSigil(h);
+    this.view.releaseSigil();
     if(castAwakeningMove(this,input,aim))return;
     if(this.expeditionKit?.detonate(this))return;
     const originalCool=h.spellTime;
@@ -2604,7 +2606,7 @@ export class Game {
       if(attacker){
         if(!h.trainingWardSpent){
           h.trainingWardSpent=true;
-          this.view.shock(h.x,h.z,0xffba7b,1.65,.63);
+          this.view.libraryCast('prism-parry','area',h,1.65,0xffba7b,'gold',{duration:.63,primary:false});
         }
         invokeSchool(this,'ward',attacker);
         this.view.spark(h.x,1.24,h.z,0xffd991,this.view.mobile?5:9,.49,'light');
@@ -2655,7 +2657,8 @@ export class Game {
     }
     const kind=h.hp===0?'fall':blocked?'block':heavy?'heavy':'light';
     this.impact(h,origin,kind,blocked?0x91eee0:0xffad7d);
-    if (barrier||trained) this.view.shock(h.x,h.z,trained?0xffba7b:0xa9eee0,1.65,.63);
+    if (barrier||trained) this.view.libraryCast('prism-parry','area',h,1.65,trained?0xffba7b:0xa9eee0,
+      trained?'gold':'ice',{duration:.63,primary:false});
     const len = Math.max(.15,Math.hypot(h.x-x,h.z-z));
     this.moveUnit(h,(h.x-x)/len*.48,(h.z-z)/len*.48,.38);
     this.interruptLink();
@@ -2845,13 +2848,10 @@ export class Game {
       }
       const arena=this.bossArena?.boss===unit?this.bossArena:null;
       if (arena?.counters.stagger>0||arena?.counters.moveCharge(dt)) continue;
-      const lunging=unit.motion?.pattern==='pounce'&&unit.motion.age<.31;
-      const old=lunging?{x:unit.x,z:unit.z}:null;
       const bodyScale=unit.bodyScale??1;
       const clearance=.35*bodyScale;
       chaseMomentum(this,unit,dt,clearance);
       this.moveUnit(unit,unit.kx*dt,unit.kz*dt,clearance);
-      if (old) this.view.motion.enemyTrail(old,unit);
       const friction=unit.gravelSlide>this.t?4.2:10;
       unit.kx*=Math.exp(-dt*friction); unit.kz*=Math.exp(-dt*friction);
       unit.move*=Math.exp(-dt*13);
@@ -3308,7 +3308,6 @@ export class Game {
   animateActors(dt) {
     const h=this.hero, t=this.t;
     const maw=this.branchCombat.activeMaw;
-    maw?.update(t);
     advanceReaction(h,dt);
     if(h.reaction?.kind==='fall')this.playLanding(h);
     this.poseHero(dt);
@@ -4993,9 +4992,7 @@ function makeBossPractice(view,dossier,action,signal,sound) {
         if(unit.attack&&!unit.attack.moonSlash)practice.stepEnemyAttack(unit,dt);
         if(unit.motion)unit.motion.age+=dt;
         if(unit.kx||unit.kz){
-          const before={x:unit.x,z:unit.z};
           practice.moveUnit(unit,unit.kx*dt,unit.kz*dt,.35);
-          if(unit.motion?.pattern==='pounce')view.motion.enemyTrail(before,unit);
           const friction=Math.exp(-dt*10);
           unit.kx*=friction;unit.kz*=friction;
         }

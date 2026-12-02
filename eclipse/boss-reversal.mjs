@@ -168,7 +168,8 @@ export class BossReversal {
     game.view.warning('line',center.x,center.z,reach,time,-Math.atan2(dz,dx),.70,0xff715c,
       ()=>unit.hp>0&&unit.attack===attack&&this.windup?.attack===attack);
     if(site.kind==='bell')game.view.warning('circle',site.x,site.z,1.75,time+contact/25,0,0,brass,
-      ()=>unit.hp>0&&!site.fallen&&(this.windup?.attack===attack||this.dash?.attack===attack));
+      ()=>unit.hp>0&&!site.fallen&&(this.windup?.attack===attack||this.dash?.attack===attack),
+      undefined,undefined,true);
     game.warnEnemyAttack(unit);
     return true;
   }

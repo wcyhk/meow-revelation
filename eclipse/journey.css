@@ -32,7 +32,7 @@
 .relic[data-fusion-track=progress] {border-color:#90d8b9}
 .relic[data-fusion-track=unlock] {outline:2px solid #c6f3bd;outline-offset:-3px}
 .relic[data-fusion-track=unlock] .fusion-tracker-card-note {background:#d3eebf;color:#213b2a}
-#hud[data-rehearsal] :is(#spell,#strike,#journal,.touch-guide) {display:none!important}
+#hud[data-rehearsal] :is(#spell,#journal,.touch-guide) {display:none!important}
 .dodge-rehearsal-entry {min-height:44px;grid-column:1/-1;color:#ffe4ba}
 .practice-medal-panel {margin-block:10px;padding:12px 15px;border:1px solid #bd956946;border-radius:9px;background:#1c1924}
 .practice-medal-panel h3,.practice-medal-panel p {margin:0 0 7px}

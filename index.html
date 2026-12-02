@@ -37,7 +37,6 @@
   <link rel="stylesheet" href="./world-expedition.css?v=1">
   <link rel="stylesheet" href="./exploration.css?v=1">
   <link rel="stylesheet" href="./practice-workshop.css?v=1">
-  <link rel="stylesheet" href="./combat-expansion.css?v=1">
   <link rel="stylesheet" href="./expedition-kit.css?v=1">
   <link rel="stylesheet" href="./expedition-workshop.css">
   <link rel="stylesheet" href="./battle-techniques.css?v=1">
@@ -45,7 +44,7 @@
   <link rel="stylesheet" href="./interface-navigation.css?v=forest-shelf-1">
   <script type="module" src="./title-fire.mjs?v=lantern-reflections-1"></script>
   <script type="module" src="./traffic.mjs"></script>
-  <script type="module" src="./game.mjs?v=evernight-pillar-1"></script>
+  <script type="module" src="./game.mjs?v=simple-combat-1"></script>
   <script type="module" src="./offline.mjs?v=journey-handoff-1"></script>
 </head>
 <body>
@@ -120,6 +119,7 @@
       <div class="health-hud"><div class="portrait"></div><div class="health-info">
         <div class="hero-name">守燈貓 <span id="hp-number"></span></div>
         <div class="health-track" role="meter" aria-label="生命" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="hp-fill"></div></div>
+        <div id="attack-status" aria-hidden="true"></div>
         <div class="hero-loadout"><span id="equipped"></span><button id="relic-icons" type="button" aria-label="已獲得的祝福" hidden></button></div>
         <span id="field-support" hidden></span>
       </div></div>
@@ -158,10 +158,10 @@
         <div id="stick" aria-hidden="true" hidden><i></i></div>
         <div id="touch-cast" aria-hidden="true" hidden><i></i><b></b></div>
         <div class="touch-guide">
-          <span>拖動移動 · 連點第三擊重擊 · 快撥翻滾</span>
+          <span>點地面普攻 · 拖動移動 · 快撥翻滾</span>
           <span>點紋章自動瞄準 · 拖紋章放手施技</span>
         </div>
-        <div class="keys"><kbd>W A S D</kbd> 移動 <kbd>Esc</kbd> 暫停</div>
+        <div class="keys"><kbd>W A S D</kbd> 移動 <kbd>J</kbd> 普攻 <kbd>Esc</kbd> 暫停</div>
         <div class="actions">
           <button id="spell" type="button" class="action" aria-label="月輪" aria-disabled="true" hidden>
             <span aria-hidden="true">☾</span>
@@ -171,7 +171,6 @@
             <i id="skill-link" aria-hidden="true" hidden></i>
           </button>
           <button id="dodge" class="action" aria-label="翻滾"><span>»</span><em>翻滾</em><kbd>Space</kbd></button>
-          <button id="strike" class="action attack" aria-label="斬擊"><span>✦</span><em>斬擊</em><i class="combo-pips" aria-hidden="true"><b></b><b></b><b></b></i><kbd>J</kbd></button>
         </div>
       </div>
     </section>

@@ -18,6 +18,7 @@ export class TouchCombat {
     this.caption=this.prompt.querySelector('b');
     this.x=this.z=0;
     this.gesture=null;
+    this.attackTaps=new Map();
     this.timer=0;
 
     world.addEventListener('pointerdown',event=>this.begin(event));
@@ -25,7 +26,11 @@ export class TouchCombat {
     world.addEventListener('pointerup',event=>this.end(event));
     for(const type of ['pointercancel','lostpointercapture']) {
       world.addEventListener(type,event=>{
-        if(this.gesture?.id===event.pointerId) this.reset();
+        if(this.gesture?.id===event.pointerId){
+          if(this.strikeHeld)this.enqueue('cancel-strike');
+          this.clearGesture();
+        }
+        this.attackTaps.delete(event.pointerId);
       });
     }
   }
@@ -36,7 +41,9 @@ export class TouchCombat {
       // A second finger can attack while the first still owns the movement stick.
       if(this.gesture.mode==='move'&&this.gesture.id!==event.pointerId) {
         event.preventDefault();
-        this.enqueue('strike');
+        const {pointerId,clientX:x,clientY:y,timeStamp:start}=event;
+        this.attackTaps.set(pointerId,{x,y,start,drift:0});
+        this.world.setPointerCapture(pointerId);
       }
       return;
     }
@@ -79,11 +86,22 @@ export class TouchCombat {
     return this.gesture.selected?2:1;
   }
 
+  get strikeHeld(){
+    const g=this.gesture;
+    return g?.mode==='skill'&&g.drift<moveThreshold;
+  }
+
   skillSelected(g,event) {
     return Math.hypot(event.clientX-g.tx,event.clientY-g.ty)<=iconRadius;
   }
 
   move(event) {
+    const tap=this.attackTaps.get(event.pointerId);
+    if(tap){
+      event.preventDefault();
+      tap.drift=Math.max(tap.drift,Math.hypot(event.clientX-tap.x,event.clientY-tap.y));
+      return;
+    }
     const g=this.gesture;
     if(g?.id!==event.pointerId) return;
     event.preventDefault();
@@ -96,11 +114,13 @@ export class TouchCombat {
     }
     if(g.mode==='press'&&elapsed>=holdDelay) this.arm();
     if(g.mode==='skill'&&elapsed<holdDelay) {
+      if(this.strikeHeld)this.enqueue('cancel-strike');
       g.mode='press';
       this.stick.dataset.mode='press';
       this.prompt.hidden=true;
       this.timer=setTimeout(()=>this.arm(),holdDelay-elapsed);
     }
+    if(this.strikeHeld&&distance>=moveThreshold)this.enqueue('cancel-strike');
     g.drift=Math.max(g.drift,distance);
     if(g.mode==='press'&&distance>=moveThreshold) {
       clearTimeout(this.timer);
@@ -123,26 +143,46 @@ export class TouchCombat {
   }
 
   end(event) {
+    const tap=this.attackTaps.get(event.pointerId);
+    if(tap){
+      event.preventDefault();
+      this.attackTaps.delete(event.pointerId);
+      const distance=Math.hypot(event.clientX-tap.x,event.clientY-tap.y);
+      if(this.running()&&event.timeStamp-tap.start<holdDelay&&Math.max(tap.drift,distance)<moveThreshold)
+        this.enqueue('strike');
+      return;
+    }
     const g=this.gesture;
     if(g?.id!==event.pointerId) return;
     event.preventDefault();
-    if(g.edge){this.reset();return;}
+    if(g.edge){this.clearGesture();return;}
     const dx=event.clientX-g.x,dy=event.clientY-g.y;
     const distance=Math.hypot(dx,dy);
     const elapsed=event.timeStamp-g.start;
     if(this.running()) {
       if(g.mode!=='move'&&elapsed>=holdDelay) {
         if(this.skillSelected(g,event)) this.enqueue('spell');
+        else if(Math.max(g.drift,distance)<moveThreshold)this.enqueue('strike');
+        else if(this.strikeHeld)this.enqueue('cancel-strike');
       } else if(isTouchFlick(distance,elapsed,this.flickSensitivity())) {
         this.enqueue('dodge',[dx/distance,dy/distance,distance<62?.58:1]);
       } else if(g.mode!=='move'&&Math.max(g.drift,distance)<moveThreshold) {
         this.enqueue('strike');
       }
     }
-    this.reset();
+    this.clearGesture();
   }
 
   reset() {
+    if(this.strikeHeld)this.enqueue('cancel-strike');
+    this.clearGesture();
+    for(const id of this.attackTaps.keys()){
+      this.attackTaps.delete(id);
+      if(this.world.hasPointerCapture(id))this.world.releasePointerCapture(id);
+    }
+  }
+
+  clearGesture(){
     clearTimeout(this.timer);
     const id=this.gesture?.id;
     this.gesture=null;

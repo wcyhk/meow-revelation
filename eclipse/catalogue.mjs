@@ -8,8 +8,6 @@ import {dailyTrialGold,practiceGold} from './progression.mjs?v=story-repair-1';
 import {medalCopy,medalLimit,practiceMedals} from './practice-medals.mjs';
 import {menuPanels} from './interface-navigation.mjs';
 import {practiceLinkPanel} from './practice-link.mjs';
-import {bookingTechnique} from './relic-tactics.mjs';
-import {relicVariantCopy} from './relic-variants.mjs';
 
 function element(tag,style,content){
   const item=document.createElement(tag);
@@ -149,12 +147,6 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
   inspect.addEventListener('click',()=>previewWeapon(draft.weapon));
   shown.append(icon,details,inspect);
   weaponCard.append(shown);
-  const variantDetail=element('small','practice-variant');
-  const drawVariant=()=>{
-    variantDetail.hidden=draft.spellTuning!=='variant';
-    if(!variantDetail.hidden)variantDetail.textContent=relicVariantCopy(draft.weapon);
-  };
-  weaponCard.append(bookingTechnique(draft,drawVariant),variantDetail);
   const count=element('p','practice-summary');
   count.setAttribute('aria-live','polite');
   const summary=element('p','practice-build');
@@ -180,7 +172,6 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     const {weapon,ranks}=draft;
     icon.src=icons.get(weapon.id);
     details.textContent=textForLocale(weapon.skill);
-    drawVariant();
     const items=weapon.blessing?[weapon.blessing,...blessings]:blessings;
     const text=query.value.trim().toLowerCase();
     const totals=Object.keys(schools).map(key=>blessings.filter(item=>item.school===key)

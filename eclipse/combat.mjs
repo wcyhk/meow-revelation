@@ -348,7 +348,7 @@ function nightSkill(game,source,dx,dz,center,hit,release,linked) {
   }
 }
 
-export function invokeArm(game,input,aim=null) {
+export function invokeArm(game,input,aim=null,variant=alternateRelic(game)) {
   const {hero:h,view,weapon:arm}=game;
   const [dx,dz]=aim?[aim.dx,aim.dz]:game.aim(input,Math.max(h.reach+.8,h.spellRadius+.55));
   const origin={x:h.x,z:h.z};
@@ -357,7 +357,6 @@ export function invokeArm(game,input,aim=null) {
   h.dx=dx; h.dz=dz;
   if (Math.abs(dx)>.12) h.face=Math.sign(dx);
   h.attackAge=0;
-  const variant=alternateRelic(game);
   if(variant){
     castRelicVariant(game,{dx,dz,center:target()},variant,()=>active(game));
     return;
@@ -639,9 +638,8 @@ function linkedResonance(game,power,tier,fusion) {
   };
 }
 
-export function invokeLinkedArm(game,link,wind,fusion,perform) {
+export function invokeLinkedArm(game,link,wind,fusion,perform,variant=alternateRelic(game)) {
   const {hero:h,view,weapon:arm}=game;
-  const variant=alternateRelic(game);
   const {tone}=arm;
   const marks=link.contacts;
   const origin={x:h.x,z:h.z};

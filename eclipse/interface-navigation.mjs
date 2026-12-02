@@ -123,7 +123,7 @@ export function settingsGroups(game,{mobile=false,offline=false}={}){
     ['display',[game.hudAccessibility.panel(),game.comfort.panel('display'),setting]],
     ['sound',[game.comfort.panel('sound')]],
     ['reading',[game.comfort.panel('reading')]],
-    ['controls',[mobile&&game.input.mobileSettings(),game.input.controllerSettings(),game.input.desktopSettings()]],
+    ['controls',[game.combatAssist?.panel(),mobile&&game.input.mobileSettings(),game.input.controllerSettings(),game.input.desktopSettings()]],
   ];
   const diagnostics=offline&&document.getElementById('offline-preflight');
   if(diagnostics){

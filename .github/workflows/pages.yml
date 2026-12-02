@@ -33,6 +33,10 @@ jobs:
           node tools/test-branch-skill-effects.mjs
           node tools/test-native-weapon-effects.mjs
           node tools/test-library-impacts.mjs
+          node tools/test-attack-warning-fill.mjs
+          node tools/test-battlefield-input.mjs
+          node tools/test-combat-expansion.mjs
+          node tools/test-combat-assist.mjs
           node tools/test-boss-armor-impact.mjs
           node tools/test-adaptive-score.mjs
           node tools/test-boss-ground-motion.mjs

@@ -10,7 +10,7 @@ export class Input {
   constructor(world, dispatch, running) {
     this.world=world;
     this.keys = new Set();
-    this.hold = new Set();
+    this.attackPresses=0;
     this.mouseHeld=false;
     this.actions = new Set();
     this.bindings=new DesktopBindings();
@@ -27,6 +27,8 @@ export class Input {
       if(event.pointerType==='touch'&&!this.touchMode) touchLayout(true);
     },{capture:true,passive:true});
     this.touch=new TouchCombat(world,running,(action,direction)=>{
+      if(action==='strike'){this.queueAttack();return;}
+      if(action==='cancel-strike'){this.strikeCancelled=true;return;}
       if(action==='dodge') this.dodgeDirection=direction;
       this.actions.add(action);
     },()=>this.touchSettings.current.sensitivity);
@@ -65,35 +67,25 @@ export class Input {
       if(event.target.closest?.('dialog[open],input,textarea,select,[contenteditable]')||!action&&code!=='Escape'&&code!=='KeyL'
         ||!running()&&code!=='Escape')return;
       event.preventDefault();
+      const first=!this.keys.has(code);
       this.keys.add(code);
-      if(!repeat&&actionButtons.has(action))this.actions.add(action);
+      if(!repeat&&first&&action==='strike')this.queueAttack();
+      else if(!repeat&&actionButtons.has(action)&&action!=='strike')this.actions.add(action);
       if (!repeat && code === 'Escape') dispatch('pause');
       if (!repeat && code === 'KeyL'&&!action) dispatch('journal');
-      if (!repeat && action==='lantern')dispatch('lantern');
     });
     addEventListener('keyup', event => this.keys.delete(event.code));
     addEventListener('blur', () => this.reset());
-    for (const action of ['strike','dodge']) {
-      const button = $(action);
-      button.addEventListener('pointerdown',event => {
-        if (event.button !== 0 || !running()) return;
-        event.preventDefault();
-        button.setPointerCapture(event.pointerId);
-        this.actions.add(action);
-        if (action === 'strike') this.hold.add(event.pointerId);
-      });
-      for (const name of ['pointerup','pointercancel','lostpointercapture']) {
-        button.addEventListener(name,event => {
-          if(this.hold.delete(event.pointerId)&&name!=='pointerup'){
-            this.strikeCancelled=true;
-            this.actions.delete('strike');
-          }
-        });
-      }
-      button.addEventListener('click',event => {
-        if (event.detail === 0 && running()) this.actions.add(action);
-      });
-    }
+    const dodgeButton=$('dodge');
+    dodgeButton.addEventListener('pointerdown',event=>{
+      if(event.button!==0||!running())return;
+      event.preventDefault();
+      dodgeButton.setPointerCapture(event.pointerId);
+      this.actions.add('dodge');
+    });
+    dodgeButton.addEventListener('click',event=>{
+      if(event.detail===0&&running())this.actions.add('dodge');
+    });
     // Mouse events report each hardware button, including overlaps; pointer
     // down/up report only the first and last button of a mouse chord.
     const releaseMouse=(cancelled=false)=>{
@@ -112,17 +104,14 @@ export class Input {
       const action=this.bindings.action('Mouse'+event.button);
       if (action==='strike') {
         event.preventDefault();
+        if(!this.mouseHeld)this.queueAttack();
         this.mouseHeld=true;
         this.mouseStrikeButton=event.button;
         this.mouseAim={x:event.clientX,y:event.clientY};
-        this.actions.add('strike');
       } else if (actionButtons.has(action)) {
         event.preventDefault();
         this.spellRelease=null;
         this.actions.add(action);
-      }else if(action==='lantern'){
-        event.preventDefault();
-        dispatch(action);
       }
     });
     world.addEventListener('mousemove',event => {
@@ -140,6 +129,11 @@ export class Input {
   mobileSettings() {return this.touchSettings.panel();}
   controllerSettings() {return this.controller.panel();}
   desktopSettings() {return this.bindings.panel();}
+
+  queueAttack(){
+    this.attackPresses++;
+    this.actions.add('strike');
+  }
 
   aimSpell(event) {
     const gesture=this.spellGesture;
@@ -169,14 +163,17 @@ export class Input {
     const length = Math.max(1,Math.hypot(x,z));
     x /= length;
     z /= length;
+    const buttonStrikeHeld=k.has(keys.strike)||this.mouseHeld||this.controller.strike;
     const input = {
       x,z, dodge:this.actions.has('dodge'), dodgeDirection:this.dodgeDirection, spell:this.actions.has('spell'), interact:this.actions.has('interact'),
-      strike:this.actions.has('strike')||k.has(keys.strike)||this.mouseHeld||this.hold.size>0||this.controller.strike,
-      strikeHeld:k.has(keys.strike)||this.mouseHeld||this.hold.size>0||this.controller.strike,
+      strike:this.actions.has('strike')||buttonStrikeHeld,
+      attackPresses:this.attackPresses,
+      strikeHeld:buttonStrikeHeld||this.touch.strikeHeld,
       strikeCancelled:!!this.strikeCancelled,
       aim:this.mouseAim??this.strikeReleaseAim,
       spellAim:this.spellRelease,
     };
+    this.attackPresses=0;
     this.actions.clear();
     this.dodgeDirection=null;
     this.spellRelease=null;
@@ -190,7 +187,7 @@ export class Input {
     this.strikeCancelled=true;
     this.strikeReleaseAim=null;
     this.keys.clear();
-    this.hold.clear();
+    this.attackPresses=0;
     this.actions.clear();
     this.mouseHeld=false;
     this.mouseAim = null;

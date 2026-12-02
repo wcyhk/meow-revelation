@@ -39,7 +39,7 @@ export const validJourney=(entry,anyFloor=false)=>record(entry)
   &&(anyFloor?Number.isInteger(entry.floor)&&numeric(entry.floor,1,99):isCheckpoint(entry.floor))
   &&modes.has(entry.difficulty)
   &&typeof entry.weapon==='string'&&textList(entry.relics)&&textList(entry.hunted)
-  &&(entry.spellTuning===undefined||['original','focused'].includes(entry.spellTuning))
+  &&(entry.spellTuning===undefined||['original','focused','variant'].includes(entry.spellTuning))
   &&(entry.pausedSchools===undefined||(Array.isArray(entry.pausedSchools)&&entry.pausedSchools.length<=4&&
     entry.pausedSchools.every(school=>['wind','thunder','fire','ward'].includes(school))))
   &&(entry.guardedLanterns===undefined||(Number.isInteger(entry.guardedLanterns)&&numeric(entry.guardedLanterns,0,100)))

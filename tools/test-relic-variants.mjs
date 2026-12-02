@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {arms} from '../eclipse/armory.mjs';
 import {invokeArm,invokeLinkedArm,skillFootprint} from '../eclipse/combat.mjs';
-import {relicVariantAssets,relicVariantCopy,relicVariants,variantHit} from '../eclipse/relic-variants.mjs';
+import {RelicSkillDraw,alternateRelic,relicVariantAssets,relicVariantCopy,relicVariants,variantHit} from '../eclipse/relic-variants.mjs';
 import {spellAsset} from '../eclipse/spell-library.mjs';
 
 assert.deepEqual([...relicVariants.keys()].sort(),arms.map(weapon=>weapon.id).sort());
@@ -81,4 +81,22 @@ for(const weapon of arms){
 }
 assert.equal(geometrySignatures.size,73);
 assert.equal(textures.size,73);
+
+let rolls=0;
+const draw=new RelicSkillDraw(()=>[.16,.76,.83][rolls++]);
+const first=arms[0], second=arms[1];
+const game={weapon:first,relicSkillDraw:draw,bound(){}};
+const aim={dx:1,dz:0,center:{x:2,z:0}};
+game.hero={x:0,z:0,reach:first.reach,spellRadius:first.range};
+const preview=skillFootprint(game,aim);
+assert.deepEqual(skillFootprint(game,aim),preview);
+assert.equal(rolls,1,'reopening the aim preview never consumes or rerolls the upcoming skill');
+assert.equal(alternateRelic(game,draw.take(first.id)),relicVariants.get(first.id));
+game.weapon=second;
+assert.equal(alternateRelic(game,draw.take(second.id)),null);
+game.weapon=first;
+assert.equal(alternateRelic(game,draw.take(first.id)),null,'both skills appear within each pair, even across weapon swaps');
+assert.equal(alternateRelic(game,draw.take(first.id)),null,'the order of the next pair is randomly chosen again');
+assert.equal(alternateRelic(game,draw.take(first.id)),relicVariants.get(first.id));
+assert.equal(rolls,3);
 console.log(`73 alternate casts and linked casts, ${textures.size} distinct primary library assets, and matching aim / hit areas`);

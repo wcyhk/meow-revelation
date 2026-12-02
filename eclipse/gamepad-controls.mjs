@@ -1,7 +1,7 @@
 import {local} from './journey-copy.mjs';
 
 const key='meow.gamepad.v1';
-const defaults={strike:2,dodge:4,spell:5,interact:3,pause:9,journal:8,lantern:11,target:6};
+const defaults={strike:2,dodge:4,spell:5,interact:3,pause:9,journal:8,target:6};
 const buttons=new Map([[0,'A / ×'],[1,'B / ○'],[2,'X / □'],[3,'Y / △'],
   [4,'LB / L1'],[5,'RB / R1'],[6,'LT / L2'],[7,'RT / R2'],[8,'View / Share'],[9,'Menu / Options'],
   [10,'L3'],[11,'R3']]);
@@ -10,11 +10,10 @@ const names={
   spell:()=>local('神器技能','神器技能','Relic skill','神器スキル'),
   interact:()=>local('互動','交互','Interact','調べる'),
   pause:()=>local('暫停','暂停','Pause','一時停止'),journal:()=>local('手記','手记','Journal','手記'),
-  lantern:()=>local('提燈火力','提灯火力','Lantern flame','ランタンの火力'),
   target:()=>local('切換頭目鎖定','切换首领锁定','Switch boss lock','ボスのロック切替'),
 };
 const actions=Object.keys(defaults);
-const dispatchActions=new Set(['pause','journal','lantern','target']);
+const dispatchActions=new Set(['pause','journal','target']);
 const pressed=button=>button?.pressed||button?.value>.55;
 
 export function padBindings(values){
@@ -77,7 +76,8 @@ export class GamepadControls {
     this.bindingTarget=null;
     if(playing){
       for(const action of actions)if(edge(this.bindings[action])){
-        if(dispatchActions.has(action))this.dispatch(action);
+        if(action==='strike')this.input.queueAttack();
+        else if(dispatchActions.has(action))this.dispatch(action);
         else this.input.actions.add(action);
       }
     }else this.menu(movement,now,edge);

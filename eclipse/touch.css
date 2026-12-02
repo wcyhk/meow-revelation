@@ -6,7 +6,7 @@
 }
 #hud.touch-controls {--spell-bottom:max(76px,calc(env(safe-area-inset-bottom) + 67px))}
 .touch-controls .actions {display:contents}
-.touch-controls :is(.keys,#strike,#dodge,#inspect kbd) {display:none}
+.touch-controls :is(.keys,#dodge,#inspect kbd) {display:none}
 #hud:not(.touch-controls) .actions {bottom:max(36px,calc(env(safe-area-inset-bottom) + 30px))}
 .touch-controls .touch-guide {
   position:absolute;

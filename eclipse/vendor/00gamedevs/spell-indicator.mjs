@@ -68,6 +68,7 @@ function normalizeSpellIndicatorOptions(spec, options = {}) {
 		} : {},
 		detail: finite(options.detail, 1, .25, 2),
 		edgeScale: finite(options.edgeScale, 1, 1, 1.75),
+		outline: options.outline !== false,
 		pattern: finite(options.pattern, 0, 0, 2),
 		innerRadius: finite(options.innerRadius, 0, 0, 1),
 		angleDeg: spec.indicatorShape !== "sector" ? 360 : finite(options.angleDeg, 90, 5, 360),
@@ -91,6 +92,7 @@ function createSpellIndicatorEffect(THREE, spec, options = {}) {
 		uInnerRadius: { value: 0 },
 		uDetail: { value: 1 },
 		uEdgeScale: { value: 1 },
+		uOutline: { value: 1 },
 		uPattern: { value: 0 },
 		uOpacity: { value: 1 },
 		uFlash: { value: 0 },
@@ -113,7 +115,7 @@ function createSpellIndicatorEffect(THREE, spec, options = {}) {
       void main(){vPoint=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
 		fragmentShader: `
       uniform float uTime,uProgress,uHalfAngle,uInnerRadius,uDetail,uOpacity,uFlash;
-      uniform float uEdgeScale,uPattern;
+      uniform float uEdgeScale,uOutline,uPattern;
       uniform vec3 uColor,uEdgeColor;
       uniform vec2 uRectangleSize;
       uniform float uCenterOut;
@@ -156,12 +158,17 @@ function createSpellIndicatorEffect(THREE, spec, options = {}) {
         float wave=pow(.5+.5*sin(radius*28.0-angle*2.0-uTime*2.6),8.0);
         #endif
         float coverage=smoothstep(-aa,aa,boundary);
-        float edge=1.0-smoothstep(.007*uEdgeScale,.014*uEdgeScale+aa,boundary);
-        float halo=1.0-smoothstep(.014*uEdgeScale,.075*uEdgeScale+aa,boundary);
-        float seam=smoothstep(.018*uEdgeScale,.027*uEdgeScale,boundary)*(1.0-smoothstep(.039*uEdgeScale,.061*uEdgeScale+aa,boundary));
+        float edge=0.0,halo=0.0,seam=0.0;
+        if(uOutline>.5){
+          edge=1.0-smoothstep(.007*uEdgeScale,.014*uEdgeScale+aa,boundary);
+          halo=1.0-smoothstep(.014*uEdgeScale,.075*uEdgeScale+aa,boundary);
+          seam=smoothstep(.018*uEdgeScale,.027*uEdgeScale,boundary)*(1.0-smoothstep(.039*uEdgeScale,.061*uEdgeScale+aa,boundary));
+        }
+        front*=uOutline;
         float closing=smoothstep(.66,.97,uProgress);
         float flow=wave*(.35+.65*filled)*(.018*uDetail);
-        float alpha=(.105+.17*filled+.12*halo+flow+.22*front+(.57+.12*closing)*edge+.16*seam)*coverage*uOpacity;
+        float fillVisibility=1.+.55*(uEdgeScale-1.)*(1.-uOutline);
+        float alpha=((.105+.17*filled+flow)*fillVisibility+.12*halo+.22*front+(.57+.12*closing)*edge+.16*seam)*coverage*uOpacity;
         vec3 color=uColor*(.65+.20*filled);
         color=mix(color,uEdgeColor,clamp(.30*halo+.75*edge+.44*front,0.0,1.0));
         color=mix(color,vec3(.026,.013,.019),seam*.77);
@@ -193,6 +200,7 @@ function createSpellIndicatorEffect(THREE, spec, options = {}) {
 		uniforms.uInnerRadius.value = settings.innerRadius;
 		uniforms.uDetail.value = settings.detail;
 		uniforms.uEdgeScale.value = settings.edgeScale;
+		uniforms.uOutline.value = settings.outline ? 1 : 0;
 		uniforms.uPattern.value = settings.pattern;
 		uniforms.uColor.value.set(settings.color);
 		const hsl = {};

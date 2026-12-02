@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {ExpeditionSummary,WeeklyRelicRules,restoreWeeklyRule,weeklyRuleAt} from '../eclipse/expedition-extras.mjs';
 import {GamepadControls,padAxis,padBindings} from '../eclipse/gamepad-controls.mjs';
+import {bindingAction,normalizeBindings} from '../eclipse/desktop-bindings.mjs';
 
 const sunday=Date.parse('2026-12-06T15:59:59.999Z');
 const monday=sunday+1;
@@ -61,17 +62,36 @@ assert.deepEqual(padAxis(.11,.19),{x:0,z:0});
 const diagonal=padAxis(1,1);
 assert.ok(Math.abs(Math.hypot(diagonal.x,diagonal.z)-1)<1e-9);
 assert.deepEqual(padBindings({strike:2}),padBindings());
-const controlInput={actions:new Set()};
+const oldPad={...padBindings(),strike:11,lantern:2};
+assert.equal(padBindings(oldPad).strike,11);
+assert.equal(padBindings(oldPad).lantern,undefined);
+const bindings=normalizeBindings();
+assert.equal(bindingAction(bindings,'KeyJ'),'strike');
+assert.equal(bindingAction(bindings,'Mouse0'),'strike');
+const migrated=normalizeBindings({keys:{strike:'KeyF',lantern:'KeyJ'},mouse:{lantern:'Mouse0',spell:'Mouse2'}});
+assert.equal(bindingAction(migrated,'KeyF'),'strike');
+assert.equal(bindingAction(migrated,'KeyJ'),null);
+assert.equal(bindingAction(migrated,'Mouse0'),'strike');
+assert.equal(bindingAction(migrated,'Mouse2'),'spell');
+const controlInput={
+  actions:new Set(),
+  presses:0,
+  queueAttack(){this.presses++;this.actions.add('strike');},
+};
 const dispatched=[];
 const pad=new GamepadControls(controlInput,()=>true,action=>dispatched.push(action));
 const state=pressed=>Array.from({length:16},(_,index)=>({pressed:pressed.includes(index),value:Number(pressed.includes(index))}));
 pad.update(state([2,4,5]),[.7,0],0);
 assert.deepEqual([...controlInput.actions],['strike','dodge','spell']);
+assert.equal(controlInput.presses,1);
 assert.ok(pad.x>0&&pad.strike);
 controlInput.actions.clear();
 pad.update(state([2,4,5]),[.7,0],16);
 assert.equal(controlInput.actions.size,0);
+assert.equal(controlInput.presses,1);
 pad.update(state([9]),[0,0],32);
 assert.deepEqual(dispatched,['pause']);
 assert.equal(pad.strike,false);
-console.log('Weekly Hong Kong boundary, relic charge/recharge, saved scorecard, and gamepad input passed.');
+pad.update(state([2]),[0,0],48);
+assert.equal(controlInput.presses,2);
+console.log('Weekly Hong Kong boundary, relic charge/recharge, saved scorecard, saved bindings, and gamepad attack edges passed.');

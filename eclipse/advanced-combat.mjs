@@ -20,7 +20,6 @@ const raisedFloors=new Set([31,35,53,59,93,95]);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(n,low=0,high=1)=>Math.max(low,Math.min(high,n));
 const message={
-  guard:['面向敵人長按斬擊格擋，鬆手出招','面向敌人长按斩击格挡，松手出招','Hold Attack to guard facing the foe. Release to strike.','敵に向いて攻撃長押しでガード、離して反撃'],
   break:['姿態崩解','姿态崩解','Stance broken','体勢崩し'],
   guardHit:['正面格擋','正面格挡','Frontal block','正面ガード'],
   charge:['蓄力完成 · 放手重擊','蓄力完成 · 松手重击','Charged · release to strike','溜め完了・離して強撃'],
@@ -211,14 +210,7 @@ export class AdvancedCombat {
     this.raisedArt=ring(this.root,.69,.90,0xffebb4,.63);
     this.raisedArt.visible=false;
     this.adapted=new Map();
-    this.button=game.ui.strike;
-    if(this.button){
-      const gauge=document.createElement('i');
-      gauge.className='stance-gauge';
-      gauge.setAttribute('aria-hidden','true');
-      this.button.append(gauge);
-      this.button.title=local(...message.guard);
-    }
+    this.indicator=game.ui['attack-status'];
   }
 
   say(id,span=1.45) {
@@ -250,7 +242,7 @@ export class AdvancedCombat {
     this.qualified=false;
     this.linkUnavailable=false;
     this.gaugeValue=-1;
-    this.button?.removeAttribute('data-stance');
+    this.indicator?.removeAttribute('data-stance');
     if(this.game.hero)this.game.hero.terrainLift=0;
   }
 
@@ -499,16 +491,18 @@ export class AdvancedCombat {
 
   paint() {
     const {game}=this,h=game.hero;
-    if(!this.root.visible||!h)return;
-    const t=game.t,subdued=game.view.feedback.subdued;
+    if(!h)return;
+    const t=game.t;
     const charging=this.holdAge>=guardThreshold;
     const state=charging?(t<this.blockedUntil?'broken':this.holdAge>=fullCharge?'full':'guard'):'';
-    if(this.button?.dataset.stance!==state&&this.button)this.button.dataset.stance=state;
+    if(this.indicator&&this.indicator.dataset.stance!==state)this.indicator.dataset.stance=state;
     const gauge=Math.round(this.guard*20);
     if(gauge!==this.gaugeValue){
       this.gaugeValue=gauge;
-      this.button?.style.setProperty('--stance',gauge*5+'%');
+      this.indicator?.style.setProperty('--stance',gauge*5+'%');
     }
+    if(!this.root.visible)return;
+    const subdued=game.view.feedback.subdued;
     const hero=this.heroArc.root;
     hero.visible=this.guarding();
     if(hero.visible){

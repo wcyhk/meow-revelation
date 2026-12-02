@@ -1,13 +1,13 @@
 import {local} from './journey-copy.mjs';
 
 const key='meow.desktop-bindings.v1';
-const defaults={strike:'KeyJ',spell:'KeyQ',dodge:'Space',interact:'KeyE',lantern:'KeyF',up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD'};
+const defaults={strike:'KeyJ',spell:'KeyQ',dodge:'Space',interact:'KeyE',up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD'};
 const mouseDefaults={strike:'Mouse0',spell:'Mouse2'};
 export const canRebind=code=>typeof code==='string'&&/^(Key[A-Z]|Digit[0-9]|Arrow(?:Up|Left|Down|Right)|Space|Shift(?:Left|Right)|Control(?:Left|Right)|Mouse[0-2])$/.test(code);
 const name={
   strike:()=>local('普攻','普攻','Basic attack','通常攻撃'),spell:()=>local('技能','技能','Skill','スキル'),
   dodge:()=>local('翻滾','翻滚','Dodge','回避'),interact:()=>local('互動','交互','Interact','調べる'),
-  lantern:()=>local('提燈','提灯','Lantern','ランタン'),up:()=>local('向上','向上','Move up','上へ'),
+  up:()=>local('向上','向上','Move up','上へ'),
   left:()=>local('向左','向左','Move left','左へ'),down:()=>local('向下','向下','Move down','下へ'),
   right:()=>local('向右','向右','Move right','右へ'),
 };
@@ -34,6 +34,9 @@ export function normalizeBindings(value){
       if(Object.hasOwn(defaults,action)&&!['up','left','down','right'].includes(action)&&/^Mouse[0-2]$/.test(code)&&!claimed.has(code)){
         copy.mouse[action]=code;claimed.add(code);
       }
+    }
+    for(const [action,code] of Object.entries(mouseDefaults)){
+      if(value.mouse.lantern===code&&!Object.hasOwn(copy.mouse,action)&&!claimed.has(code))copy.mouse[action]=code;
     }
   }
   return copy;

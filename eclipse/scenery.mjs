@@ -217,10 +217,10 @@ function laneEdges(length,width,stroke=.045) {
 function warningMaterial() {
   return new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
     uniforms:{life:{value:0},opacity:{value:.41},ink:{value:new T.Color()},shaded:{value:0},
-      pattern:{value:0},patternEdge:{value:new T.Color()}},
+      pattern:{value:0},patternEdge:{value:new T.Color()},fillVisibility:{value:1}},
     vertexShader:`varying vec2 tex; void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`
-      varying vec2 tex; uniform float life,opacity,shaded,pattern; uniform vec3 ink,patternEdge;
+      varying vec2 tex; uniform float life,opacity,shaded,pattern,fillVisibility; uniform vec3 ink,patternEdge;
       ${warningPatternGLSL}
       void main(){
         float threads=pow(.5+.5*sin((tex.x+tex.y*.43)*68.-life*9.),4.);
@@ -236,7 +236,7 @@ function warningMaterial() {
           color=mix(color,patternEdge,mark*.76);
           alpha=max(alpha,mark*opacity*1.32);
         }
-        gl_FragColor=vec4(color,alpha);
+        gl_FragColor=vec4(color,min(1.,alpha*fillVisibility));
         #include <colorspace_fragment>
       }
     `});
@@ -1934,8 +1934,8 @@ export class Scenery {
     this.backdropDirty=true;
   }
 
-  warning(kind,x,z,radius,time,angle=0,width=0,tint=0xffb780,active,elapsed,warningInk) {
-    if(this.attackWarnings?.show(kind,x,z,radius,time,angle,width,warningInk,active,elapsed,this.feedback.subdued))return;
+  warning(kind,x,z,radius,time,angle=0,width=0,tint=0xffb780,active,elapsed,warningInk,outline=warningInk===friendlyWarningInk) {
+    if(this.attackWarnings?.show(kind,x,z,radius,time,angle,width,warningInk,active,elapsed,this.feedback.subdued,outline))return;
     const friendly=warningInk===friendlyWarningInk;
     const priority=this.mobile&&!friendly;
     const appearance=this.hudWarningAppearance??defaultWarningAppearance;
@@ -1952,13 +1952,14 @@ export class Scenery {
       const material=this.effectMaterial(materialKey,warningMaterial);
       material.uniforms.life.value=0;
       material.uniforms.opacity.value=.41;
-      const fx=paint(geometry,point,0xde442f,{...settings,material,materialKey,opacity:.47,order:35});
+      const fx=paint(geometry,point,0xde442f,{...settings,material,materialKey,opacity:.47,order:priority&&!outline?104:35});
       const uniforms=material.uniforms;
-      fx.applyWarningAppearance=({patterns})=>{
+      fx.applyWarningAppearance=({patterns,scale})=>{
         uniforms.shaded.value=warningInk!==undefined||patterns?1:0;
         uniforms.pattern.value=patterns?(friendly?2:1):0;
         uniforms.ink.value.setHex(patterns?(friendly?allyColor:dangerColor):warningInk??0xde442f);
         uniforms.patternEdge.value.setHex(friendly?allyEdge:dangerEdge);
+        uniforms.fillVisibility.value=outline?1:1+.55*(scale-1);
       };
       fx.applyWarningAppearance(appearance);
     };
@@ -1981,11 +1982,12 @@ export class Scenery {
     if (kind === 'line') {
       const fill=new T.PlaneGeometry(radius,width*2).rotateX(-PI/2);
       shade(fill,{owned:true,angle});
-      edge(scale=>laneEdges(radius,width,.045*scale),{angle});
+      if(outline)edge(scale=>laneEdges(radius,width,.045*scale),{angle});
       return;
     }
     if (kind==='ring') {
       shade(circle(radius,width),{owned:true});
+      if(!outline)return;
       edge(scale=>circle(radius,Math.min(width,.061*scale)),{});
       edge(scale=>{
         const inner=radius-width;
@@ -1998,7 +2000,7 @@ export class Scenery {
     if (kind==='cone') {
       const fan=new T.CircleGeometry(radius,34,-width,width*2).rotateX(-PI/2);
       shade(fan,{owned:true,angle});
-      edge(scale=>new T.RingGeometry(Math.max(0,radius-.065*scale),radius,36,1,-width,width*2).rotateX(-PI/2),{angle});
+      if(outline)edge(scale=>new T.RingGeometry(Math.max(0,radius-.065*scale),radius,36,1,-width,width*2).rotateX(-PI/2),{angle});
       return;
     }
     if (kind==='aura') {
@@ -2006,7 +2008,7 @@ export class Scenery {
       return;
     }
     shade(this.disc,{scale:radius});
-    edge(roundEdge,{scale:radius});
+    if(outline)edge(roundEdge,{scale:radius});
   }
 
   moonEscapeGuide(route,duration,active,elapsed) {

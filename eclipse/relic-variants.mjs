@@ -127,7 +127,29 @@ export function relicVariantCopy(weapon){
     ' · '+local(...bonuses[profile.bonus]);
 }
 
-export const alternateRelic=game=>game.spellTuning==='variant'?relicVariants.get(game.weapon.id):null;
+export class RelicSkillDraw {
+  constructor(random=Math.random) {
+    this.random=random;
+    this.decks=new Map();
+  }
+
+  deck(id) {
+    let deck=this.decks.get(id);
+    if(!deck?.length){
+      const alternateFirst=this.random()<.5;
+      deck=[alternateFirst,!alternateFirst];
+      this.decks.set(id,deck);
+    }
+    return deck;
+  }
+
+  peek(id){return this.deck(id)[0];}
+  take(id){return this.deck(id).shift();}
+}
+
+export function alternateRelic(game,useAlternate=game.relicSkillDraw?.peek(game.weapon.id)??(game.spellTuning==='variant')){
+  return useAlternate?relicVariants.get(game.weapon.id):null;
+}
 
 function castMarks(game,origin,aim,profile){
   const {dx,dz}=aim;

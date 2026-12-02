@@ -76,9 +76,7 @@
   background:radial-gradient(circle at 41% 25%,#59434a,#231d2bd9 70%);
   box-shadow:inset 0 0 0 3px #18131f,inset 0 0 0 4px #daa87842,0 4px 12px #07070bad;
 }
-.action.attack {background:radial-gradient(circle at 41% 24%,#974c50,#421f34 74%);border-color:#ffbf85}
 .action span {text-shadow:0 0 9px currentColor}
-.action.attack span {font-size:28px}
 #stick {border-color:#e6bd868c;background:#1a15227a;box-shadow:inset 0 0 0 3px #d4a66a24}
 #stick i {background:radial-gradient(circle at 36% 24%,#eac3919e,#7e52649c);border-color:#ffcf9aab}
 

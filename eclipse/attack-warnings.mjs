@@ -16,11 +16,11 @@ export class AttackWarnings {
     this.appearance=defaultWarningAppearance;
   }
 
-  styleOptions(ink) {
+  styleOptions(ink,outline) {
     const allied=ink===friendlyWarningInk;
     const {scale,patterns}=this.appearance;
     return {color:hex(patterns?(allied?allyColor:dangerColor):ink??0xff303e),
-      edgeScale:scale,pattern:patterns?(allied?2:1):0};
+      edgeScale:scale,outline,pattern:patterns?(allied?2:1):0};
   }
 
   styleEdge(indicator,ink) {
@@ -32,13 +32,13 @@ export class AttackWarnings {
   setAppearance(appearance) {
     if(this.appearance.scale===appearance.scale&&this.appearance.patterns===appearance.patterns)return;
     this.appearance=appearance;
-    for(const {indicator,ink} of this.active){
-      indicator.setOptions(this.styleOptions(ink));
+    for(const {indicator,ink,outline} of this.active){
+      indicator.setOptions(this.styleOptions(ink,outline));
       this.styleEdge(indicator,ink);
     }
   }
 
-  show(kind,x,z,radius,duration,angle,width,ink,active,elapsed,subdued) {
+  show(kind,x,z,radius,duration,angle,width,ink,active,elapsed,subdued,outline=ink===friendlyWarningInk) {
     const shape=shapes[kind];
     const angleDeg=width*360/Math.PI;
     if(!shape||!fits(radius)||(kind==='line'&&!fits(width*2))||(kind==='ring'&&!(width>0&&width<radius))||
@@ -46,7 +46,7 @@ export class AttackWarnings {
 
     const indicator=this.free[shape].pop()??createWarningIndicator(shape);
     indicator.reset();
-    indicator.setOptions({...this.styleOptions(ink),size:radius,length:radius,width:width*2,angleDeg,
+    indicator.setOptions({...this.styleOptions(ink,outline),size:radius,length:radius,width:width*2,angleDeg,
       innerRadius:kind==='ring'?1-width/radius:0,
       fillMode:'center-out',detail:subdued?.25:1});
     // The imported surface adds .01 units above its group.
@@ -57,7 +57,7 @@ export class AttackWarnings {
     surface.renderOrder=priority?104:37;
     this.styleEdge(indicator,ink);
     this.scene.add(indicator.group);
-    this.active.push({shape,indicator,duration,active,elapsed,age:0,subdued,ink});
+    this.active.push({shape,indicator,duration,active,elapsed,age:0,subdued,ink,outline});
     return true;
   }
 

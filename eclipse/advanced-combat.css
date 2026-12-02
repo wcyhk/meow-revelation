@@ -1,56 +1,29 @@
-#strike {position:relative;touch-action:none}
-#strike .stance-gauge {
+.health-info {position:relative}
+#attack-status {
   display:none;
   position:absolute;
-  inset:auto 16% 10% 16%;
+  inset:auto 1px -5px;
   height:3px;
   overflow:hidden;
   pointer-events:none;
   background:#342735;
   border-radius:5px;
 }
-#strike .stance-gauge::after {
+#attack-status::after {
   content:"";
   display:block;
   width:var(--stance,100%);
   height:100%;
-  background:#b5f3de;
+  background:var(--stance-ink,#b5f3de);
   border-radius:inherit;
 }
-#strike[data-stance]:not([data-stance=""]) .stance-gauge {display:block}
-#strike[data-stance="guard"] {border-color:#b5f3de;box-shadow:inset 0 0 12px #a2fff94d}
-#strike[data-stance="full"] {border-color:#ffe4ad;box-shadow:inset 0 0 14px #ffce7b66,0 0 12px #ffce7b59}
-#strike[data-stance="full"] .stance-gauge::after {background:#ffdc91}
-#strike[data-stance="broken"] {border-color:#f29082}
-#hud.touch-controls #strike {
-  --stance-side:1;
-  --stance-origin:clamp(calc(max(12px,env(safe-area-inset-left)) + var(--spell-size) / 2),
-    var(--touch-preference-x,50%),calc(100% - max(12px,env(safe-area-inset-right)) - var(--spell-size) / 2));
-  position:absolute;
-  display:grid;
-  left:clamp(31px,calc(var(--stance-origin) + (var(--spell-size) / 2 + 30px) * var(--stance-side)),calc(100% - 31px));
-  bottom:calc(var(--spell-bottom) + (var(--spell-size) - 48px) / 2);
-  translate:-50% 0;
-  width:48px;
-  height:48px;
-  min-height:44px;
-  z-index:1;
-}
-#hud.touch-controls[data-touch-offset-right] #strike {--stance-side:-1}
-#hud.touch-controls #strike :is(kbd,.combo-pips) {display:none}
-#hud.touch-controls #strike > span {font-size:20px;line-height:1}
-#hud.touch-controls #strike > em {font-size:8px;padding-inline:2px}
-#hud.touch-controls :is(#boss-target-switch,#lantern-mode,#expedition-tool) {
+#attack-status:is([data-stance="guard"],[data-stance="full"],[data-stance="broken"]) {display:block}
+#attack-status[data-stance="full"] {--stance-ink:#ffdc91;box-shadow:0 0 9px #ffce7b66}
+#attack-status[data-stance="broken"] {background:#f29082}
+#hud.touch-controls :is(#boss-target-switch,#expedition-tool) {
   --secondary-action-step:53px;
-}
-#hud.touch-controls #boss-target-switch,
-#hud.touch-controls #lantern-mode {
   bottom:calc(var(--spell-bottom) + (var(--spell-size) - 44px) / 2 + var(--secondary-action-step));
 }
-#hud.touch-controls #expedition-tool,
-#hud.touch-controls:has(#boss-target-switch:not([hidden])) #lantern-mode {
-  bottom:calc(var(--spell-bottom) + (var(--spell-size) - 44px) / 2 + var(--secondary-action-step) * 2);
-}
 #hud.touch-controls:has(#boss-target-switch:not([hidden])) #expedition-tool {
-  bottom:calc(var(--spell-bottom) + (var(--spell-size) - 44px) / 2 + var(--secondary-action-step) * 3);
+  bottom:calc(var(--spell-bottom) + (var(--spell-size) - 44px) / 2 + var(--secondary-action-step) * 2);
 }

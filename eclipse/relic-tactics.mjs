@@ -75,20 +75,3 @@ export function skinTechnique(hero,mode){
   hero.spellDamage*=1.14;
   hero.spellRadius*=.86;
 }
-
-export function bookingTechnique(draft,onChange){
-  const node=document.createElement('label');node.className='relic-technique-entry';
-  node.append(local('神器施放方式','神器施放方式','Relic casting style','神器の発動方式'));
-  const selection=document.createElement('select');
-  selection.dataset.castingStyle='';
-  const modes=[
-    ['original',local('原式','原式','Standard','標準')],
-    ['focused',local('集中式 · 威力 +14% ／ 距離 −14%','集中式 · 威力 +14% ／ 距离 −14%',
-      'Focused · Power +14% / range −14%','集中・威力 +14%／射程 −14%')],
-    ['variant',local('神器變式','神器变式','Relic alternate','神器の変式')],
-  ];
-  for(const [value,text] of modes){const option=document.createElement('option');option.value=value;option.textContent=text;selection.append(option);}
-  selection.value=draft.spellTuning??'original';
-  selection.addEventListener('change',()=>{draft.spellTuning=selection.value;onChange?.();});
-  node.append(selection);return node;
-}

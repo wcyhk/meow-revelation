@@ -13,8 +13,9 @@ import {BattleTechniques,bodyPart,damagedBossPattern} from './battle-techniques.
 import {AdvancedCombat,ledgeLift} from './advanced-combat.mjs';
 import {cancelRecovery,readyRecovery} from './recovery-dodge.mjs';
 import {chaseMomentum,handlingMove,movementWhileAiming,paintReprisal,phaseMarks,prepareReprisal,reclaimHealth,recoilOil,setImpactChain} from './weapon-handling.mjs';
-import {armorSeam,bookingTechnique,clearRelicReservation,openingRelics,readRelicReservation,relicTechnique,relicTip,reservationButton,shoulderedForm,skinTechnique} from './relic-tactics.mjs';
-import {relicVariantAssets,relicVariantCopy,relicVariantName} from './relic-variants.mjs';
+import {armorSeam,clearRelicReservation,openingRelics,readRelicReservation,relicTechnique,relicTip,reservationButton,shoulderedForm,skinTechnique} from './relic-tactics.mjs';
+import {RelicSkillDraw,alternateRelic,relicVariantAssets,relicVariantName} from './relic-variants.mjs';
+import {CombatAssist} from './combat-assist.mjs';
 import {expeditionAdvice,passiveControls,skipSchool} from './expedition-advice.mjs';
 import {chooseEncounterPattern,disarmEncounter,encounterPrompt,interceptBossFall,mirrorEncounter,movingPlate,plateDamage,
   prepareEncounterSeals,resolveEncounterElement,separateFlame,stepDeathRite,stepEncounterClimb,useEncounterPrompt} from './boss-encounter-choices.mjs';
@@ -78,7 +79,7 @@ import {bossWeaknesses} from './boss-weaknesses.mjs?v=counter-1';
 import {advanceReaction, blendPose, enemyPose, heroAction, heroPose, reactionPose, reactionTime, recoil} from './combat-motion.mjs?v=journey-expansion-1';
 import {relicPerformances} from './relic-performances.mjs?v=forged-arsenal-1';
 import {dailyTrial,dailyLabels,dailyBest,dailyTime,recordDailyBest,makeDailyShare} from './daily-trial.mjs';
-import {comboMove, comboNames, comboTiming, linkWindow, skillLinks} from './weapon-combos.mjs?v=weapon-audit-1';
+import {comboMove, comboTiming, linkWindow, skillLinks} from './weapon-combos.mjs?v=weapon-audit-1';
 import {linkResonances, resonanceMarks, resonancePreview, resonanceText} from './link-blessings.mjs?v=resonance-1';
 import {fusionChoices, pickFusion} from './link-fusions.mjs?v=nightfall-1';
 import {ultimateProgress, ultimateRank} from './ultimate-recipes.mjs?v=nightfall-1';
@@ -119,7 +120,9 @@ const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const blend = (speed,dt) => 1-Math.exp(-speed*dt);
 const fixed = value => Math.max(0, Math.ceil(value));
 const random = (low,high) => low + Math.random() * (high-low);
-const actionIds = ['dodge','spell','strike'];
+const actionIds = ['dodge','spell'];
+const skillButtonLabel=local('技能','技能','Skill','スキル');
+const linkButtonLabel=local('接技','接技','Follow-up','連携技');
 const weaponById=new Map(arms.map(weapon=>[weapon.id,weapon]));
 const blessingById=new Map([...blessings,...arms.flatMap(weapon=>weapon.blessing?[weapon.blessing]:[])]
   .map(blessing=>[blessing.id,blessing]));
@@ -239,7 +242,7 @@ export class Game {
       'relic-icons','route-name','route-floor','route-dots','boss-name','damage-vignette','announce','announce-kicker','announce-title','announce-line',
       'mission-status','mission-title','mission-text','mission-track','mission-fill','mission-pins','school-toast','boss-arena-hint','boss-weakness','skill-link',
       'boss-primary','boss-echo','boss-echo-name','boss-echo-fill','run-kills','run-time','run-gold','entry-gold','training','records','bestiary','time-fracture',
-      'modal-kicker','modal-title','modal-copy','modal-mark','modal-content','modal-actions','journal','inspect','equipped','field-support','spell-cooldown','weekly-charge','practice-edit',...actionIds].map(id=>[id,$(id)]));
+      'modal-kicker','modal-title','modal-copy','modal-mark','modal-content','modal-actions','journal','inspect','equipped','field-support','spell-cooldown','weekly-charge','practice-edit','attack-status',...actionIds].map(id=>[id,$(id)]));
     this.meter = this.ui['hp-fill'].parentElement;
     this.hudAccessibility=new HudAccessibility(this.ui.hud,{onChange:settings=>this.view.setHudAccessibility(settings)});
     this.schoolOrder=new SchoolOrder();
@@ -247,16 +250,16 @@ export class Game {
     this.input = new Input(view.canvas,action=>{
       if(this.weaponViewer.open)return;
       if(action==='journal')this.showJournal();
-      else if(action==='lantern')this.fieldLantern?.toggle();
       else if(action==='target')this.bossTargeting?.cycle();
       else if(action==='pause'&&!this.ui.cover.hidden&&!this.ui.modal.hidden&&
         ['armory','training','settings','checkpoint-menu','records','practice-loadout','chapter-memory','account','leaderboard'].includes(this.state))this.showCover();
       else if(action==='pause'||this.state==='pause'||this.state==='journal'||this.state==='run-blessings')this.togglePause();
     },()=>this.state==='play'&&!this.weaponViewer.open);
     this.bossTargeting=new BossTargeting(this,this.ui.hud);
-    this.fieldLantern=new FieldLantern(this,this.ui.hud);
+    this.fieldLantern=new FieldLantern(this);
     this.battleTechniques=new BattleTechniques(this.ui.hud);
     this.advancedCombat=new AdvancedCombat(this);
+    this.combatAssist=new CombatAssist(this);
     this.fieldFormation=new FieldFormation(this);
     this.fusionTracker=new FusionTracker();
     this.highlights=new HighlightRecorder();
@@ -438,7 +441,7 @@ export class Game {
       weeklyRule:this.weeklyRules?.rule,expeditionSummary:this.expeditionSummary?.snapshot(),
       mirrorActions:this.mirrorMemory?.actions,
       expeditionKit:this.expeditionKit?.snapshot(),
-      spellTuning:this.spellTuning,
+      ...(this.legacySpellTuning?{spellTuning:this.legacySpellTuning}:{}),
       pausedSchools:[...this.disabledSchools],
       guardedLanterns:this.guardedLanterns??0,
       workshop:this.workshop?.snapshot(),
@@ -564,10 +567,7 @@ export class Game {
       makeButton({ja:'エフェクト試演',en:'Effect Lab','zh-Hans':'特效演练','zh-Hant':'特效演練'}[language],
         ()=>import('./effect-lab.mjs?v=library-coverage-2').then(module=>{
           if(this.state!=='practice-loadout')return;
-          module.openEffectLab(id=>{
-            this.practiceDraft.spellTuning='original';
-            tryWeapon(arms.find(weapon=>weapon.id===id));
-          },()=>{
+          module.openEffectLab(id=>tryWeapon(arms.find(weapon=>weapon.id===id)),()=>{
             this.setPracticeBoss(bossDossiers.find(entry=>entry.floor===100));
             this.practiceDraft.phase=1;
             this.startPractice();
@@ -618,7 +618,7 @@ export class Game {
     const medals={goal,label:goal?medalCopy(limit)[goal]:'',limit,counter:false,hit:false};
     this.practiceRun={phase,seed:draft.seed,relics,damage:new PracticeDamage(),medals,custom:!!this.activePracticeTrial};
     this.audio.start().catch(()=>{});
-    this.start(weapon,null,false,null,false,null,null,{spellTuning:draft.spellTuning});
+    this.start(weapon);
   }
 
   retryPractice(){
@@ -765,12 +765,12 @@ export class Game {
   rehearseDowning(blow,stage=this.stage){
     if(!blow?.rehearsal)return;
     const loadout=this.practiceRun?.rehearsal?.loadout??{
-      weapon:this.weapon,relics:[...this.relics],spellTuning:this.spellTuning,
+      weapon:this.weapon,relics:[...this.relics],
     };
     this.clearDodgeProjectile();
     this.practiceRun={rehearsal:{blow,stage,loadout},relics:loadout.relics};
     this.duelMonster=null;
-    this.start(loadout.weapon,null,false,null,false,null,null,{spellTuning:loadout.spellTuning});
+    this.start(loadout.weapon);
   }
 
   beginDodgeRehearsal(rehearsal,title){
@@ -985,9 +985,6 @@ export class Game {
         body.textContent=copy;
         details.append(title,body);
       }
-      const alternate=document.createElement('span');
-      alternate.className='arm-resonance';alternate.textContent=relicVariantCopy(weapon);
-      details.append(alternate);
       const signature={qilin:'wind',flameblade:'fire',stormbow:'thunder',turtle:'ward'}[weapon.id];
       const fusion=milestone?pickFusion(fusionChoices(weapon,this.hero.resonance),this.fusionPin):null;
       const secret=milestone?ultimateProgress(weapon,this.hero.resonance):null;
@@ -1035,7 +1032,7 @@ export class Game {
       }):null;
       fieldOptions=expeditionOptions([
         ['branch',[branch]],
-        ['equipment',kitDraft?[bookingTechnique(kitDraft),expeditionKitPicker(arms,kitDraft)]:[]],
+        ['equipment',kitDraft?[expeditionKitPicker(arms,kitDraft)]:[]],
         ['challenges',[weekly,sharePanel,relay,extras&&this.bestRoute.panel()]],
       ]);
       if(shared)fieldOptions.open=true;
@@ -1095,7 +1092,8 @@ export class Game {
     if (this.heroVisual) this.view.removeEquippedActor(this.heroVisual);
     this.hero = makeHero();
     this.expeditionKit=new ExpeditionKit(saved?.expeditionKit??kitDraft,weapon.id,id=>weaponById.get(id));
-    this.spellTuning=saved?.spellTuning??kitDraft?.spellTuning??'original';
+    this.legacySpellTuning=saved?.spellTuning==='focused'?'focused':undefined;
+    this.relicSkillDraw=new RelicSkillDraw();
     this.disabledSchools=skipSchool(saved?.pausedSchools);
     this.guardedLanterns=saved?.guardedLanterns??0;
     this.expeditionKit.mount(this);
@@ -1196,17 +1194,14 @@ export class Game {
       ?new RelicHunt(this,weapon,pendingHunt):null;
     this.hero.projectileAim=null;
     this.view.equip(this.heroVisual,weapon);
-    this.relicCastLabel=this.spellTuning==='variant'?relicVariantName(weapon):weapon.skill;
-    if(this.spellTuning==='variant')for(const id of relicVariantAssets(weapon))this.view.combatSpellFx.load(id);
+    for(const id of relicVariantAssets(weapon))this.view.combatSpellFx.load(id);
     this.input.touch.setWeapon(weapon);
     const floor=this.practiceRun?(this.practiceRun.rehearsal?.stage.floor??this.duelMonster?.floor??12):this.level+1;
     this.ranks=buildStats(this.hero,weapon,floor,this.relics,this.training);
-    skinTechnique(this.hero,this.spellTuning);
+    skinTechnique(this.hero,this.legacySpellTuning);
     this.ui.equipped.textContent=textForLocale(weapon.name);
     this.ui.equipped.style.color=weaponThemeInk(weapon);
-    this.action('strike',weapon.attack,'✦',weapon.ink);
-    this.ui.strike.title=textForLocale(comboNames(weapon).join(' → '));
-    this.action('spell',this.expeditionKit?.skillLabel(this,null)??this.relicCastLabel,weapon.mark,weapon.ink);
+    this.action('spell',this.expeditionKit?.skillLabel(this,null)??skillButtonLabel,weapon.mark,weapon.ink);
     this.refreshFusion();
     this.hero.link=null;
   }
@@ -1214,8 +1209,8 @@ export class Game {
   refreshFusion() {
     this.fusions=fusionChoices(this.weapon,this.hero.resonance);
     this.fusion=pickFusion(this.fusions,this.fusionPin);
-    const skill=skillLinks[this.weapon.id].name;
-    this.ui.spell.title=textForLocale(this.weapon.skill+' · 第三擊命中後接技：'+skill+(this.fusion?'｜'+this.fusion.name+'：'+this.fusion.detail:''));
+    const hint=local('第三擊命中後接技','第三击命中后接技','Use the skill after your third attack hits','3撃目を当ててスキルで追撃');
+    this.ui.spell.title=this.fusion?hint+' · '+textForLocale(this.fusion.name):hint;
   }
 
   ultimateClue(progress,school) {
@@ -1309,7 +1304,7 @@ export class Game {
     const oldMax=h.maxHp;
     this.expeditionKit?.enter(this,stage.floor);
     this.ranks=buildStats(h,this.weapon,stage.floor,this.relics,this.training);
-    skinTechnique(h,this.spellTuning);
+    skinTechnique(h,this.legacySpellTuning);
     h.hp=Math.min(h.maxHp,h.hp+Math.max(0,h.maxHp-oldMax));
     h.trainingWardSpent=false;
     h.braceOil=1;
@@ -1322,7 +1317,6 @@ export class Game {
     h.relicGiantUntil=0;
     h.lanternOut=0;
     h.recoveryDodge=0;
-    h.flameReady=0;
     h.wardenBoonStacks=h.wardenBoonUntil=0;
     h.skillContact=null;
     h.snuffCooldown=0;
@@ -2174,6 +2168,8 @@ export class Game {
     const mod=this.expeditionKit?.modified(weapon);
     const hunter=!mod&&(this.pursuitLamp?.consumeEcho(weapon)
       ||this.defeatedHunters?.has(weapon.id)&&hunterFormReady(this.defeatedHunters,weapon,Math.random()));
+    const fusion=link&&!hunter&&!mod?this.fusionForLink(link):null;
+    const variant=hunter||mod||fusion?.ultimate?null:alternateRelic(this,this.relicSkillDraw?.take(weapon.id));
     if(h.relicAugments?.burn||h.relicAugments?.drain){
       const landing=aim?.center??link?.contacts.at(-1)?.unit??this.skillAim().center;
       relicBlessingCast(this,{x:landing.x,z:landing.z},this.weapon);
@@ -2187,7 +2183,8 @@ export class Game {
     this.mirrorMemory?.remember(weapon,'skill',weapon.spell?.action);
     h.link=null;
     const sustained=['boss','form','berserk','mirror','convert','summon'].includes(weapon.awakening?.kind);
-    const cue=hunter?null:{weapon,aim:visualAim,source:link?'link':'skill',variant:this.spellTuning==='variant'&&!mod,
+    const cue=hunter?null:{weapon,aim:visualAim,source:link?'link':'skill',variant:!!variant,
+      name:variant?relicVariantName(weapon):weapon.skill,
       until:this.t+(sustained||weapon.spell?.action==='minion'?8:4.6)};
     h.skillContact=cue;
     const release=(heading,look)=>{
@@ -2226,7 +2223,6 @@ export class Game {
       this.audio.arm(this.weapon.id);
     }else if (link) {
       const profile=skillLinks[weapon.id];
-      const fusion=this.fusionForLink(link);
       const wind=profile.wind+(fusion?.ultimate?.065:0);
       const recovery=.22-linkResonances.wind.recovery[h.resonance.wind];
       const linkAim={dx:link.dx,dz:link.dz,center:link.contacts.at(-1)?.unit??visualAim.center};
@@ -2244,7 +2240,7 @@ export class Game {
         this.schedule(wind,()=>perform([link.dx,link.dz]));
         launchUltimate(this,link,wind,fusion);
       } else {
-        invokeLinkedArm(this,link,wind,fusion,perform);
+        invokeLinkedArm(this,link,wind,fusion,perform,variant);
       }
       if (!h.rush) heroAction(h,'link',profile,{cycle:wind+recovery,hits:[{at:wind}]},performance);
       h.atk=h.rush ? .26 : wind+recovery;
@@ -2271,7 +2267,7 @@ export class Game {
         if(this.weapon!==weapon||this.hero!==h)return;
         release(direction,visualAim);
         const age=h.attackAge;
-        invokeArm(this,input,visualAim);
+        invokeArm(this,input,visualAim,variant);
         if(!h.rolling)h.attackAge=age;
         this.audio.arm(weapon.id);
         invokeSchool(this,'fire');
@@ -2415,7 +2411,7 @@ export class Game {
     if(!cue||cue.source!==source||cue.until<=this.t)return;
     this.hero.skillContact=null;
     if(!this.testRun&&!this.practiceRun&&!this.duelMonster)this.highlights?.mark('skill',this.t,unit,
-      cue.variant?this.relicCastLabel:cue.weapon.skill);
+      cue.name??cue.weapon.skill);
     this.view.skillContact?.(unit,cue.weapon,source==='link',origin);
     if(!cue.variant)this.view.relicImpactVfx(cue,unit);
     if(!cue.variant&&cue.weapon.id==='han-spear'&&this.weapon===cue.weapon&&this.state==='play'){
@@ -3367,6 +3363,7 @@ export class Game {
     input=this.worldExpedition?.limitInput(input,this.buffered)??input;
     const form=activeAwakening(this);
     input=this.advancedCombat?.input(dt,input,form)??input;
+    input=this.combatAssist?.apply(input,{form})??input;
     this.buffered.dodge = input.dodge ? .39 : this.buffered.dodge-dt;
     if(input.dodge) this.buffered.dodgeDirection=input.dodgeDirection??null;
     const h=this.hero;
@@ -3377,13 +3374,16 @@ export class Game {
     if(input.spell)this.buffered.spellAim=input.spellAim??null;
     this.buffered.strike = input.strike ? Math.max(form?.51:.23,h.atk+.09) : this.buffered.strike-dt;
     if (this.hitstop>0) {
+      this.fieldLantern?.tick(dt,{presses:input.attackPresses});
       this.hitstop-=dt;
       return;
     }
     if(!this.runClock)this.elapsed+=dt;
     this.t+=dt;
     this.branchCombat.activeMaw?.expire(this.t);
+    const previousX=h.x,previousZ=h.z;
     this.updateHero(dt,input);
+    this.fieldLantern?.tick(dt,{presses:input.attackPresses,moving:Math.hypot(h.x-previousX,h.z-previousZ)>.005});
     this.worldExpedition?.carryAfterMove();
     this.worldExpedition?.exploration.step();
     if (this.state!=='play') return;
@@ -3429,7 +3429,6 @@ export class Game {
 
   renderUI() {
     if(this.practiceRun&&!this.practiceRun.coach)this.paintDamage(this.practiceRun.damage);
-    this.fieldLantern?.paint();
     this.expeditionKit?.paint(this);
     const h=this.hero;
     const maw=this.branchCombat.activeMaw;
@@ -3513,16 +3512,14 @@ export class Game {
       weakness.classList.toggle('windup',!!(reversal?.windup||reversal?.dash)||counter?.chargeHint>0);
       if (weakness.textContent!==textForLocale(hint)) weakness.textContent=textForLocale(hint);
     }
-    const cooldowns=[h.rollCool/h.rollTime,form?Math.max(0,form.deck.next-this.t)/.44:h.spellCool/h.spellTime,h.atk/h.atkTotal];
-    const combo=String(h.comboLeft>0?h.combo:0);
-    if (this.ui.strike.dataset.combo!==combo) this.ui.strike.dataset.combo=combo;
+    const cooldowns=[h.rollCool/h.rollTime,form?Math.max(0,form.deck.next-this.t)/.44:h.spellCool/h.spellTime];
     const ready=this.readyLink();
     const queued=h.link?.pending&&!ready&&this.buffered.spell>0&&h.spellCool<=0;
     const linkState=ready?'ready':queued?'queued':h.linkFlash>0?'cast':'';
     const spell=this.ui.spell, hint=this.ui['skill-link'];
     const fusion=ready?this.fusionForLink(ready):linkState==='cast'?h.linkFusion:null;
     const kitLabel=!form?this.expeditionKit?.skillLabel(this,ready):null;
-    const name=kitLabel??fusion?.name??skillLinks[this.weapon.id].name;
+    const name=kitLabel??fusion?.name;
     if (spell.dataset.link!==linkState||spell.dataset.fusion!==(fusion?.id??'')||spell.dataset.kitLabel!==(kitLabel??'')) {
       spell.dataset.link=linkState;
       spell.dataset.fusion=fusion?.id??'';
@@ -3533,7 +3530,11 @@ export class Game {
       hint.hidden=!linkState;
       const marks=resonanceMarks(h.resonance);
       const suffix=fusion?' '+fusion.mark:marks?' '+marks:'';
-      if (linkState) hint.textContent=textForLocale(linkState==='queued'?'等候命中':ready?'接技 · '+name+suffix:name+'！'+suffix);
+      if(linkState){
+        const display=name?textForLocale(name):linkButtonLabel;
+        hint.textContent=linkState==='queued'?textForLocale('等候命中')
+          :(ready&&name?linkButtonLabel+' · '+display:display)+(ready?'':'！')+suffix;
+      }
     }
     if (ready) spell.style.setProperty('--link-left',Math.round((ready.until-this.t)/ready.window*360)+'deg');
     const detonate=!form&&this.expeditionKit?.canDetonate(this.t);
@@ -3546,8 +3547,8 @@ export class Game {
     const charges=this.weeklyRules?.rule?.id==='double-charge'&&!form?this.weeklyRules.charges(this.t):null;
     if(weeklyCharge.hidden!==(charges===null))weeklyCharge.hidden=charges===null;
     if(charges!==null&&weeklyCharge.textContent!==String(charges))weeklyCharge.textContent=String(charges);
-    const standaloneLabel=kitLabel??this.relicCastLabel??this.weapon.skill;
-    const spellLabel=form?moveName:ready?kitLabel??'接技：'+name
+    const standaloneLabel=kitLabel??skillButtonLabel;
+    const spellLabel=form?moveName:ready?kitLabel??(name?linkButtonLabel+' · '+textForLocale(name):linkButtonLabel)
       :seconds?format('《0》，冷卻 《1》 秒',standaloneLabel,seconds):standaloneLabel;
     const caption=spell.querySelector('em');
     const shown=textForLocale(form?moveName:standaloneLabel);
@@ -4096,7 +4097,7 @@ export class Game {
     const oldSeals=h.seals;
     const knownUltimate=this.fusions.some(fusion=>fusion.ultimate);
     this.ranks=buildStats(h,this.weapon,this.stage.floor,this.relics,this.training);
-    skinTechnique(h,this.spellTuning);
+    skinTechnique(h,this.legacySpellTuning);
     this.refreshFusion();
     h.hp=blessingHealing(relic,h,oldMax);
     if(h.hp>oldHp&&(relic.id==='flower'||relic.id==='spring'))

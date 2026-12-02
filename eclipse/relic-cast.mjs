@@ -68,8 +68,8 @@ export function castRelic(game,origin,dx,dz,center,power,range,linked=false,onHi
     return landed;
   }
 
-  function burst(point,size,scale=1,index=0,accent=true,force=.72,credit=castSource,asset){
-    view.relicArea?.(weapon,point,size,{asset,primary:accent&&index===0,duration:.92});
+  function burst(point,size,scale=1,index=0,accent=true,force=.72,credit=castSource,asset,visual){
+    view.relicArea?.(weapon,point,size,{asset,primary:accent&&index===0,duration:.92,...visual});
     for(const unit of [...game.enemies,...game.breakables(),...(game.bossArena?.targets??[])]){
       if(unit.hp>0&&gap(unit,point)<=size+hitMargin(unit,.58,.12))strike(unit,point,scale,force,true,credit);
     }

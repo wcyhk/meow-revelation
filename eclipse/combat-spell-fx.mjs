@@ -25,7 +25,7 @@ const accents={
 const primeEffects=new Set(['fireball','dark-lightning','doomsday-meteor','hellfire-pillar','ice-shield-study',
   'meteor-strike','starblade-cataclysm','sustained-arc','hyperdimensional-meteor-arrow','energy-blade-flying-slash',
   'darkchain-detonation','interactive-ground-fog','smoke-column','anime-flame-shield','flame-magic-bolt',
-  'ice-lance-study',flameUltimate,...Object.values(chiroForRelic)]);
+  'ice-lance-study','dark-pillar-burst',flameUltimate,...Object.values(chiroForRelic)]);
 const whileIdle=callback=>typeof requestIdleCallback==='function'?requestIdleCallback(callback):setTimeout(callback,0);
 
 function keepLocalMaterial(material){
@@ -78,6 +78,7 @@ export class CombatSpellFx {
     const effects=[config[0],config[2],weaponId==='flameblade'?flameUltimate:null].filter(Boolean)
       .map(id=>spellAsset(id,'area',weapon?.element??weapon?.effect));
     if(chiroForRelic[weaponId])effects.push(chiroForRelic[weaponId]);
+    if(weaponId==='emperor-rod')effects.push('astral-gate');
     effects.push(...nativeRelicEffects(weaponId));
     for(const shape of ['line','projectile'])effects.push(spellAsset(config[0],shape,weapon?.element??weapon?.effect));
     for(const id of effects)this.loadWithFallback(id);

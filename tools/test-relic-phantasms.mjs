@@ -86,6 +86,25 @@ const passiveReel=fixture('vritra-spear');
 passiveReel.cast();passiveReel.stepTo(1.9);
 assert.ok(passiveReel.hits.length>0&&passiveReel.hero.rollCool>.8,'untriggered reel has a weaker attack and no dodge refund');
 
+const gateStaff=fixture('emperor-rod'),returned=[];
+gateStaff.game.view.relicLine=(weapon,from,to,radius,options)=>returned.push({shape:'line',from,to,options});
+gateStaff.game.view.relicArea=(weapon,point,radius,options)=>returned.push({shape:'area',point,radius,options});
+const gateTarget=unit(.28,.57);
+gateStaff.game.enemies.push(gateTarget);
+gateStaff.cast();gateStaff.stepTo(.50);
+assert.ok(gateStaff.hero.x>4,'the first stage still teleports the caster');
+assert.equal(gateStaff.visuals.filter(id=>id==='astral-gate').length,2,'both entrances are cued before the follow-up');
+assert.equal(returned.length,0,'the returning strike waits for the second stage');
+gateStaff.stepTo(.60);
+assert.deepEqual(returned.map(cue=>cue.shape),['line','area']);
+const eruption=returned[1];
+assert.equal(eruption.options.asset,'dark-pillar-burst','the second stage explicitly selects the authored pillar');
+assert.equal(eruption.options.primary,true,'the pillar can displace a gate even when both mobile slots are full');
+assert.equal(eruption.options.seek,1.15,'the authored column ignites on the gameplay impact');
+assert.deepEqual(eruption.point,{x:0,z:0});
+assert.equal(eruption.radius,1.53);
+assert.ok(gateStaff.hits.some(({target,origin})=>target===gateTarget&&origin.x===0),'pillar still damages at the first gate');
+
 const familiars=new Set();
 for(const id of ['oni-bow','turtle-bow','zhurong-axe','snake','western-rifle']){
   const {game,hero,boss,lesser,hits,props,visuals,stepTo,cast}=fixture(id);

@@ -32,7 +32,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
   const at=(p,a,d)=>({x:p.x+Math.cos(a)*d,z:p.z+Math.sin(a)*d});
   const inside=(p,a,d)=>{const q=at(p,a,d);game.bound(q);return q;};
   const ring=(p,count,r,start=bearing)=>Array.from({length:count},(_,i)=>inside(p,start+2*PI*i/count,r));
-  const circle=(p,size,power,force=.86,asset)=>burst(p,size,power,0,Boolean(asset),force,undefined,asset);
+  const circle=(p,size,power,force=.86,asset,visual)=>burst(p,size,power,0,Boolean(asset),force,undefined,asset,visual);
   const fx=(shape,p,options,color=tint)=>awakeningFx(view,shape,p,color,options,weapon.id);
   const trace=(shape,a,b,life,size=.65,y=.66)=>fx(shape,a,{y,size,life,angle:-angle(a,b)+PI/2,dx:b.x-a.x,dz:b.z-a.z});
   const ray=(a,b,size=.68,y=.46,life=.27)=>fx('thread',a,{y,size,life,angle:PI/2-angle(a,b),stretchZ:distance(a,b)/size});
@@ -337,8 +337,8 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
       fx('door',exit,{size:1.50,y:1.17,angle:PI/2-bearing,life:.93});
       schedule(.18,()=>placeHero(exit));
       schedule(.57,()=>{
-        trace('blade',exit,origin,.28,1.54,1.12);ray(exit,origin,2.85,.54);
-        line(exit,origin,1.27,2.20,1.16);circle(origin,1.53,1.24);
+        line(exit,origin,1.27,2.20,1.16,undefined,{asset:'sustained-arc',duration:.42});
+        circle(origin,1.53,1.24,.86,'dark-pillar-burst',{seek:1.15});
       });
       break;
     }

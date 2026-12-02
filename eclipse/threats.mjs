@@ -302,11 +302,13 @@ export function advanceThreats(game,dt) {
         hazard.dx*=-1;
         hazard.dz*=-1;
       }
+      const oldX=hazard.x,oldZ=hazard.z;
       hazard.x+=hazard.dx*hazard.speed*dt;
       hazard.z+=hazard.dz*hazard.speed*dt;
       view.moveProjectile(hazard.visual,hazard.x,hazard.z,Math.atan2(hazard.dz,hazard.dx));
-      const blocked=game.isBlocked(hazard,.17)||game.relicWalls?.some(wall=>wall.until>game.t&&distance(wall,hazard)<wall.radius);
       const friendly=hazard.friendly;
+      const debris=!friendly&&game.roomReversal?.projectileCover?.(hazard,oldX,oldZ);
+      const blocked=debris||game.isBlocked(hazard,.17)||game.relicWalls?.some(wall=>wall.until>game.t&&distance(wall,hazard)<wall.radius);
       if (blocked&&hazard.delay>0&&!friendly) counters?.projectileBlocked(hazard);
       if (hazard.delay<=0 || hazard.x<roomBounds.minX-.55 || hazard.x>roomBounds.maxX+.55 || hazard.z<roomBounds.minZ-.55 || hazard.z>roomBounds.maxZ+.55 || blocked
         || (friendly

@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import {arms} from '../eclipse/armory.mjs?v=emberlight-1';
+import {blessings} from '../eclipse/blessings.mjs?v=boss-borrow-1';
+import {conversionCandidates,conversionChapter,convertBlessings} from '../eclipse/blessing-conversion.mjs';
+import {JourneyCheckpoints} from '../eclipse/journey-checkpoints.mjs?v=practice-workshop-1';
+import {PracticeLoadouts,resolvePracticeLoadout} from '../eclipse/practice-loadouts.mjs';
+import {ComboDrill,WeaponMastery} from '../eclipse/weapon-mastery.mjs';
+
+const storage={entries:new Map(),getItem(key){return this.entries.get(key);},setItem(key,value){this.entries.set(key,value);}};
+const arm=arms.find(weapon=>weapon.id==='qilin');
+const boss={id:'floor-10'};
+const describe=()=>({spec:{phases:[.58]}});
+const draft={weapon:arm,boss,ranks:new Map([['thorn',3],['moon',2]]),phase:1};
+const builds=new PracticeLoadouts(storage);
+assert.equal(builds.save('  First test  ',draft),true);
+assert.equal(builds.save('first test',draft),false);
+assert.equal(builds.save(' ',draft),false);
+const fresh=new PracticeLoadouts(storage);
+assert.deepEqual(resolvePracticeLoadout(fresh.saved[0],arms,[boss],describe),
+  {name:'First test',...draft,seed:null,medalGoal:''});
+const old={...fresh.saved[0],phase:2,ranks:[['thorn',50],['retired',2]]};
+assert.deepEqual(resolvePracticeLoadout(old,arms,[boss],describe).ranks,new Map([['thorn',6]]));
+assert.equal(resolvePracticeLoadout(old,arms,[boss],describe).phase,1);
+fresh.remove('First test');
+assert.deepEqual(new PracticeLoadouts(storage).saved,[]);
+
+const thorn=blessings.find(boon=>boon.id==='thorn'), moon=blessings.find(boon=>boon.id==='moon');
+assert.deepEqual(convertBlessings([thorn,moon,moon],[0,1],'fire',thorn),[moon]);
+assert.equal(convertBlessings([thorn,moon],[0,0],'fire',thorn),null);
+assert.equal(convertBlessings([thorn,moon],[0,1],'ward',thorn),null);
+const capped=[moon,moon,...Array(6).fill(thorn)];
+assert.ok(!conversionCandidates(capped,[0,1],'fire').includes(thorn));
+assert.ok(conversionCandidates(capped,[0,2],'fire').includes(thorn));
+assert.equal(conversionChapter(50),1);
+assert.equal(conversionChapter(51),2);
+const checkpoint={floor:10,difficulty:'vigil',weapon:'qilin',routeSeed:1,arenaSeed:3,relics:[],hunted:[],skills:[],
+  hp:66,ms:1000,kills:1,redraws:0,flags:{},training:{},journal:[]};
+const book=new JourneyCheckpoints(storage);
+assert.ok(book.save(checkpoint));
+assert.ok(book.save({...checkpoint,convertedChapters:[1]}));
+assert.deepEqual(new JourneyCheckpoints(storage).data.latest.convertedChapters,[1]);
+assert.ok(!book.save({...checkpoint,convertedChapters:[1,1]}));
+
+const seals=new WeaponMastery(storage);
+const main={}, extra={};
+const link={until:5,window:1.4,contacts:[main]};
+const coach=new ComboDrill('qilin');
+coach.tap(null,false,1);
+assert.equal(coach.state,'early');
+coach.attack(3);
+coach.miss();
+assert.equal(coach.state,'miss');
+coach.attack(3);
+coach.cooling(main);
+coach.miss();
+coach.tap(null,false,2);
+assert.equal(coach.state,'cooling');
+coach.attack(3);
+coach.arm(link,main,'break');
+assert.equal(coach.progress(5),0);
+assert.equal(coach.state,'late');
+coach.attack(3);
+coach.arm(link,main,'heavy');
+coach.cast(link,4);
+assert.ok(!coach.hit(main));
+coach.attack(3);
+coach.arm(link,main,'break');
+coach.cast(link,4);
+assert.ok(coach.hit(main));
+assert.equal(coach.state,'success');
+assert.equal(seals.award('qilin'),true);
+assert.equal(seals.award('qilin'),false);
+assert.equal(seals.award('tiger'),false);
+assert.ok(new WeaponMastery(storage).earned.has('qilin'));
+for(const skill of ['flameblade','stormbow']){
+  const drill=new ComboDrill(skill);
+  drill.attack(3);
+  drill.arm(link,main,'heavy');
+  drill.cast(link,4);
+  assert.ok(!drill.hit(extra));
+  assert.ok(drill.hit(main));
+}
+console.log('Practice loadout persistence, bounded conversion, combo timing states and permanent mastery seals passed.');

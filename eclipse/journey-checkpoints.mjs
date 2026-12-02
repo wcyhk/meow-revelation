@@ -10,6 +10,10 @@ const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const pairs=(value,check)=>record(value)&&Object.values(value).every(check);
 const routeBranches=value=>value===undefined||record(value)&&Object.entries(value).every(([floor,path])=>
   String(Number(floor))===floor&&isCheckpoint(Number(floor))&&(path==='lantern'||path==='rift'));
+const convertedChapters=value=>value===undefined||Array.isArray(value)&&value.length<=2
+  &&new Set(value).size===value.length&&value.every(chapter=>chapter===1||chapter===2);
+const storyWitness=value=>value===undefined||(record(value)&&Array.isArray(value.lanterns)&&floorList(value.lanterns)
+  &&Array.isArray(value.rescued)&&value.rescued.length<=3&&value.rescued.every(id=>['rationer','waterwright','smith'].includes(id)));
 const bossMemory=value=>value===undefined||(record(value)
   &&Number.isInteger(value.floor)&&numeric(value.floor,1,100)&&Number.isInteger(value.phase)&&numeric(value.phase,0,2)
   &&['hunter','visitor'].every(key=>value[key]===undefined||typeof value[key]==='string')
@@ -27,18 +31,20 @@ const valid=entry=>record(entry)&&isCheckpoint(entry.floor)&&modes.has(entry.dif
   &&Array.isArray(entry.journal)&&entry.journal.length<=20&&entry.journal.every(row=>record(row)
     &&['title','record','chapter'].every(name=>typeof row[name]==='string'))
   &&textList(entry.skills)&&floorList(entry.relicDetours)&&floorList(entry.rewardedFloors)
-  &&routeBranches(entry.routeBranches)&&(entry.pursuitEchoes===undefined||textList(entry.pursuitEchoes));
+  &&routeBranches(entry.routeBranches)&&convertedChapters(entry.convertedChapters)&&storyWitness(entry.storyWitness)
+  &&(entry.pursuitEchoes===undefined||textList(entry.pursuitEchoes));
 
 export class JourneyCheckpoints {
-  constructor(storage){
+  constructor(storage,storageKey=key){
     this.storage=storage;
+    this.key=storageKey;
     this.data={latest:null,chapterTwo:null};
     this.refresh();
   }
 
   refresh(){
     try{
-      const raw=JSON.parse(this.storage.getItem(key)??'null');
+      const raw=JSON.parse(this.storage.getItem(this.key)??'null');
       if(raw?.version!==1)return;
       this.data={latest:valid(raw.latest)?raw.latest:null,
         chapterTwo:valid(raw.chapterTwo)&&raw.chapterTwo.floor===chapterBreak?raw.chapterTwo:null};
@@ -54,7 +60,7 @@ export class JourneyCheckpoints {
       chapterTwo:entry.floor===chapterBreak ? entry : chapterTwo,
     };
     this.data=data;
-    try{this.storage.setItem(key,JSON.stringify({version:1,...data}));return true;}
+    try{this.storage.setItem(this.key,JSON.stringify({version:1,...data}));return true;}
     catch{return false;}
   }
 }

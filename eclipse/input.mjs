@@ -1,5 +1,6 @@
 import {TouchCombat} from './touch-combat.mjs?v=mobile-combat-ui-1';
 import {TouchSettings} from './touch-settings.mjs?v=mobile-combat-ui-1';
+import {GamepadControls} from './gamepad-controls.mjs';
 
 const $ = id => document.getElementById(id);
 const gameplay = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyJ','KeyQ','Space','KeyE','KeyL','Escape']);
@@ -11,6 +12,7 @@ export class Input {
     this.hold = new Set();
     this.mouseHeld=false;
     this.actions = new Set();
+    this.controller=new GamepadControls(this,running,dispatch);
     this.dodgeDirection=null;
     const hud=$('hud');
     this.touchSettings=new TouchSettings(hud);
@@ -115,6 +117,7 @@ export class Input {
   }
 
   mobileSettings() {return this.touchSettings.panel();}
+  controllerSettings() {return this.controller.panel();}
 
   aimSpell(event) {
     const gesture=this.spellGesture;
@@ -137,14 +140,14 @@ export class Input {
 
   read() {
     const k = this.keys;
-    let x = Number(k.has('KeyD')||k.has('ArrowRight'))-Number(k.has('KeyA')||k.has('ArrowLeft'))+this.touch.x;
-    let z = Number(k.has('KeyS')||k.has('ArrowDown'))-Number(k.has('KeyW')||k.has('ArrowUp'))+this.touch.z;
+    let x = Number(k.has('KeyD')||k.has('ArrowRight'))-Number(k.has('KeyA')||k.has('ArrowLeft'))+this.touch.x+this.controller.x;
+    let z = Number(k.has('KeyS')||k.has('ArrowDown'))-Number(k.has('KeyW')||k.has('ArrowUp'))+this.touch.z+this.controller.z;
     const length = Math.max(1,Math.hypot(x,z));
     x /= length;
     z /= length;
     const input = {
       x,z, dodge:this.actions.has('dodge'), dodgeDirection:this.dodgeDirection, spell:this.actions.has('spell'), interact:this.actions.has('interact'),
-      strike:this.actions.has('strike')||k.has('KeyJ')||this.mouseHeld||this.hold.size>0,
+      strike:this.actions.has('strike')||k.has('KeyJ')||this.mouseHeld||this.hold.size>0||this.controller.strike,
       aim:this.mouseAim,
       spellAim:this.spellRelease,
     };

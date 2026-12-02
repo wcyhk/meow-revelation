@@ -14,7 +14,7 @@ function element(tag,style,content){
   return item;
 }
 
-export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,previewBoss,describe,chooseWeapon,chooseBoss,tryWeapon,daily,startDaily,dailyGold,practicePaid,medalBook={}}){
+export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,previewBoss,describe,chooseWeapon,chooseBoss,tryWeapon,daily,startDaily,dailyGold,practicePaid,medalBook={},loadouts,masteryPanel}){
   const root=element('div','practice-loadout');
   if(daily?.boss){
     const panel=element('section','practice-daily');
@@ -29,6 +29,7 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     start.addEventListener('click',startDaily);
     panel.append(info,start);root.append(panel);
   }
+  if(masteryPanel)root.append(masteryPanel);
   const featured=element('section','practice-featured');
   const title={ja:'すぐに技を試す',en:'Quick skill practice','zh-Hans':'快速试招','zh-Hant':'快速試招'}[language];
   featured.append(element('h3',null,title));
@@ -215,6 +216,17 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     if(!board.children.length)board.append(element('p','practice-empty','搵唔到符合嘅祝福。'));
   };
   query.addEventListener('input',draw);
+  if(loadouts)root.append(loadouts.panel(draft,{weapons,bosses:heads,describe,load:preset=>{
+    Object.assign(draft,{weapon:preset.weapon,boss:preset.boss,ranks:preset.ranks,phase:preset.phase,seed:null,medalGoal:''});
+    for(const find of setup.querySelectorAll('input[type=search]')){
+      find.value='';
+      find.dispatchEvent(new Event('input'));
+    }
+    head.value=draft.boss.id;
+    arm.value=draft.weapon.id;
+    drawStart();
+    draw();
+  }}));
   root.append(setup,medalPanel,boonHeading,summary,fusion,toolbar,board);
   drawStart();
   draw();

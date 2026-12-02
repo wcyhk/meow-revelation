@@ -10,7 +10,10 @@ const hitMargin=(unit,boss,other=0)=>unit.kind==='boss'?boss*(unit.bodyScale??1)
 const active = game => {
   const foes=game.enemies.filter(foe=>foe.hp>0&&!foe.possessed&&foe.age>=.23&&!(foe.turnedUntil>game.t));
   const anchors=game.bossArena?.targets;
-  return [...(anchors??[]),...foes,...game.breakables()];
+  const rope=game.roomReversal?.rope;
+  const targets=[...(anchors??[]),...foes,...game.breakables()];
+  if(rope?.hp>0)targets.push(rope);
+  return targets;
 };
 
 function point(unit,y) {return {x:unit.x,y,z:unit.z};}

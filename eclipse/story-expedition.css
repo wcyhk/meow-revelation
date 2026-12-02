@@ -1,0 +1,19 @@
+#cover .menu-group.story-links {grid-template-columns:44px repeat(3,minmax(0,1fr))}
+#cover .story-links button {padding-inline:5px;overflow-wrap:anywhere}
+.chapter-memories,.camp-people {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr));gap:8px}
+.camp-people {padding:12px;margin:12px 0;background:#241c28;border:1px solid #bb916653;border-radius:8px}
+.camp-people h3 {grid-column:1/-1;margin:0;color:#e9c4a4;font:700 15px/1.35 var(--serif)}
+.chapter-memories .chapter-memory {
+  display:grid;align-content:center;gap:4px;min-height:64px;text-align:left;overflow-wrap:anywhere
+}
+.chapter-memories .chapter-memory small {color:#c6a788;font-size:11px}
+.chapter-memories .chapter-memory strong {font-size:13px;line-height:1.35}
+#modal .camp-people button.camp-person {text-align:left;border-inline-start:3px solid var(--guest-color,#dfbc86);min-height:44px}
+.zone-rule-note {border-left:2px solid #a9c8b1;padding:6px 10px;margin:10px 0;background:#859c9012}
+.zone-rule-note strong {color:#cbe3c7}
+.zone-rule-note p {margin:3px 0 0;color:#d3c9b7;font-size:13px}
+#mission-pins .camp-rescue-pin {color:#faf0c4;background:#5a3b29e8;box-shadow:0 0 12px #ffd28270}
+@media(max-width:360px){
+  #cover .menu-group.story-links {grid-template-columns:34px repeat(3,minmax(0,1fr))}
+  #cover .story-links button {font-size:12px}
+}

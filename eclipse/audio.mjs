@@ -125,6 +125,11 @@ export class Audio {
       case 'warning':
         this.note(166,115,now,.24,.05,'triangle');
         break;
+      case 'well-echo':
+        this.note(326,207,now,.19,.10,'sine');
+        this.note(308,182,now+.12,.22,.057,'sine');
+        this.note(288,158,now+.25,.25,.027,'sine');
+        break;
       case 'thrust-tell':
         this.note(270,510,now,.17,.10,'triangle');
         break;

@@ -26,11 +26,7 @@ export class BossTargeting {
     this.status=hud.querySelector('#boss-target-status');
     this.bind(this.primaryButton,()=>this.request(this.primary));
     this.bind(this.secondaryButton,()=>this.request(this.secondary));
-    this.bind(this.switchButton,()=>{
-      const unit=this.unit();
-      if(!this.isAvailable(this.primary)||!this.isAvailable(this.secondary))return;
-      this.request(unit===this.primary?this.secondary:this.primary);
-    });
+    this.bind(this.switchButton,()=>this.cycle());
   }
 
   bind(button,select){
@@ -49,6 +45,11 @@ export class BossTargeting {
 
   unit(){
     return this.isAvailable(this.selected)?this.selected:null;
+  }
+
+  cycle(){
+    if(!this.isAvailable(this.primary)||!this.isAvailable(this.secondary))return;
+    this.request(this.unit()===this.primary?this.secondary:this.primary);
   }
 
   request(unit){

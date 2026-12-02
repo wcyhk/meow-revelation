@@ -28,11 +28,15 @@
   <link rel="stylesheet" href="./challenge-replay.css?v=1">
   <link rel="stylesheet" href="./campaign-features.css?v=1">
   <link rel="stylesheet" href="./hud-accessibility.css?v=1">
+  <link rel="stylesheet" href="./expedition-extras.css?v=1">
   <link rel="stylesheet" href="./boss-targeting.css?v=1">
+  <link rel="stylesheet" href="./story-expedition.css?v=1">
+  <link rel="stylesheet" href="./practice-workshop.css?v=1">
+  <link rel="stylesheet" href="./combat-expansion.css?v=1">
   <script type="module" src="./title-fire.mjs?v=trailer-fire-1"></script>
   <script type="module" src="./traffic.mjs"></script>
-  <script type="module" src="./game.mjs?v=mobile-combat-ui-1"></script>
-  <script type="module" src="./offline.mjs?v=locale-1"></script>
+  <script type="module" src="./game.mjs?v=expedition-complete-1"></script>
+  <script type="module" src="./offline.mjs?v=expedition-complete-1"></script>
 </head>
 <body>
   <main id="game" aria-label="貓貓啟示錄">
@@ -79,7 +83,7 @@
           <button class="primary" id="begin" disabled aria-busy="true"><span class="title-icon" aria-hidden="true">✦</span><span>開始冒險</span><span class="title-chevron" aria-hidden="true">→</span></button>
           <button id="journey-checkpoint" type="button" hidden disabled>旅程存檔</button>
           <div class="menu-group" role="group" aria-label="準備冒險"><span class="menu-group-label" aria-hidden="true">整裝</span><button id="bestiary" type="button" disabled>練習場</button><button id="training" type="button" disabled>訓練所</button></div>
-          <div class="menu-group" role="group" aria-label="旅程紀錄"><span class="menu-group-label" aria-hidden="true">旅程</span><button id="records" type="button" disabled>個人紀錄</button><button id="leaderboard" type="button" disabled>排行榜</button></div>
+          <div class="menu-group story-links" role="group" aria-label="旅程紀錄"><span class="menu-group-label" aria-hidden="true">旅程</span><button id="records" type="button" disabled>個人紀錄</button><button id="leaderboard" type="button" disabled>排行榜</button><button id="story-reminiscence" type="button" disabled>章節追憶</button></div>
         </nav>
         <p id="player-summary" aria-live="polite" hidden></p>
         <div id="load-note" role="status">正在點亮森林的燭火⋯⋯</div>
@@ -140,6 +144,7 @@
           <button id="spell" type="button" class="action" aria-label="月輪" aria-disabled="true" hidden>
             <span aria-hidden="true">☾</span>
             <b id="spell-cooldown" aria-hidden="true" hidden></b>
+            <b id="weekly-charge" aria-hidden="true" hidden></b>
             <small class="spell-caption" aria-hidden="true" data-release-label="放手施放"><em>月輪</em><kbd>Q</kbd></small>
             <i id="skill-link" aria-hidden="true" hidden></i>
           </button>

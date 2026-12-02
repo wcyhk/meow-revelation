@@ -5,6 +5,56 @@ import {reversalRadius} from './boss-reversal.mjs';
 const PI=Math.PI;
 const glowOptions={transparent:true,depthWrite:false,blending:T.AdditiveBlending};
 
+function bellFixture(root,site) {
+  const fixture=new T.Group();
+  fixture.position.set(site.x,0,site.z);
+  root.add(fixture);
+  const bronze=new T.MeshStandardMaterial({color:0x685039,metalness:.73,roughness:.35,emissive:0x301903,emissiveIntensity:.31});
+  const gold=new T.MeshStandardMaterial({color:0xaa7b50,metalness:.76,roughness:.44});
+  const timber=new T.MeshStandardMaterial({color:0x37313b,metalness:.20,roughness:.82});
+  const fiber=new T.MeshStandardMaterial({color:site.ink,emissive:0xbf6719,emissiveIntensity:.83,roughness:.69});
+  const bell=new T.Group();
+  fixture.add(bell);
+  bell.position.y=2.43;
+  const shell=new T.LatheGeometry(
+    [[0,.89],[.25,.88],[.47,.75],[.58,.46],[.61,.19],[.81,.02],[.84,0],[.72,0],[.59,.12],[.49,.46],[.29,.70],[0,.72]]
+      .map(([x,y])=>new T.Vector2(x,y)),24);
+  mesh(bell,shell,bronze);
+  for(const [height,radius,thickness] of [[.051,.804,.032],[.197,.615,.026],[.691,.525,.019]]){
+    const ring=mesh(bell,new T.TorusGeometry(radius,thickness,6,24),gold,0,height,0);
+    ring.rotateX(PI*.5);
+  }
+  mesh(bell,new T.SphereGeometry(.12,10,8),bronze,0,.09,0);
+  mesh(fixture,new T.BoxGeometry(2.45,.17,.31),timber,0,3.56,0);
+  for(const x of [-1.07,1.07]){
+    mesh(fixture,new T.BoxGeometry(.18,3.56,.23),timber,x,1.78,0);
+    mesh(fixture,new T.BoxGeometry(.31,.34,.31),gold,x,3.37,0);
+  }
+  const rope=mesh(fixture,new T.CylinderGeometry(.029,.043,1.60,7),fiber,.53,2.67,.11);
+  rope.rotation.z=.52;
+  const handle=mesh(fixture,new T.TorusGeometry(.105,.035,6,10),fiber,.925,1.98,.11);
+  handle.rotation.z=-.47;
+  const mark=mesh(fixture,floorRing(1.62,1.72,32),
+    new T.MeshBasicMaterial({color:site.ink,opacity:.76,...glowOptions}),0,.091,0);
+  mark.renderOrder=4;
+  return {bell,rope,handle,mark};
+}
+
+function collapsedPillar(root,site) {
+  const rubble=new T.Group();
+  rubble.position.set(site.x,0,site.z);
+  root.add(rubble);
+  const stone=new T.MeshStandardMaterial({color:0x484348,roughness:.95,metalness:.09});
+  const geometry=new T.DodecahedronGeometry(1,0);
+  for(const [index,[x,z,width,height]] of [[-.12,-.17,.53,.64],[.57,.29,.41,.29],[-.57,.42,.32,.33],[.11,.68,.33,.26],[-.42,-.55,.22,.21]].entries()){
+    const piece=mesh(rubble,geometry,stone,x,height*.62,z);
+    piece.scale.set(width,height,width*.81);
+    piece.rotation.set(index*.63,.83-index*.65,index*.27);
+  }
+  rubble.visible=false;
+  return rubble;
+}
+
 function fissure(parent,zone,ink,stone) {
   const group=new T.Group();
   group.position.set(zone.x,.032,zone.z);
@@ -127,18 +177,23 @@ export class ArenaArt {
     this.clear(root);
     this.reversal=reversal;
     this.reversalMarks=reversal?this.buildReversals(root,reversal.sites):[];
+    this.reversalBell=reversal?.bell?bellFixture(root,reversal.bell):null;
+    if(reversal)this.view.cutaway.cover(root);
   }
 
   buildReversals(root,sites) {
     const marks=sites.map(site=>{
-      if(site.kind==='pillar')root.add(monument(this.view,{...site,style:2},site.ink,{tall:true}));
-      else ritualFixture(this.view,root,site,'bait',site.ink,0x6d7b87);
+      let pillar,rubble;
+      if(site.kind==='pillar'){
+        pillar=monument(this.view,{...site,style:2},site.ink,{tall:true});
+        root.add(pillar);
+        if(this.reversal?.bell){rubble=collapsedPillar(root,site);}
+      }else ritualFixture(this.view,root,site,'bait',site.ink,0x6d7b87);
       const mark=mesh(root,floorRing(reversalRadius-.075,reversalRadius,32),
         new T.MeshBasicMaterial({color:site.ink,opacity:.69,...glowOptions}),site.x,.09,site.z);
       mark.renderOrder=4;
-      return mark;
+      return {mark,site,pillar,rubble};
     });
-    this.view.cutaway.cover(root);
     return marks;
   }
 
@@ -148,6 +203,10 @@ export class ArenaArt {
       {kind:'mirror',x:-3.7,z:3,radius:0,ink:0xbfcaff},
       {kind:'pillar',x:3.7,z:3,radius:.73,ink:0xf1c581},
     ]);
+    bellFixture(root,{x:0,z:5,ink:0xffce86});
+    const cracked=collapsedPillar(root,{x:3.7,z:3});
+    cracked.visible=true;
+    this.view.cutaway.cover(root);
     return root;
   }
 
@@ -260,8 +319,24 @@ export class ArenaArt {
   render(time) {
     if(this.reversal){
       const ready=this.reversal.game.t>=this.reversal.readyAt;
-      for(const [index,mark] of this.reversalMarks.entries()){
-        mark.material.opacity=ready?.68+.13*Math.sin(time*4.6+index):.27;
+      for(const [index,{mark,site,pillar,rubble}] of this.reversalMarks.entries()){
+        const cover=site.cracked&&this.reversal.game.t<site.coverUntil;
+        mark.material.opacity=cover?.86:ready?.68+.13*Math.sin(time*4.6+index):.27;
+        if(rubble){
+          pillar.visible=!site.cracked;
+          rubble.visible=!!site.cracked;
+          rubble.scale.y=cover?1:.45;
+        }
+      }
+      if(this.reversalBell){
+        const {bell,rope,handle,mark}=this.reversalBell;
+        const site=this.reversal.bell;
+        const elapsed=this.reversal.game.t-(site.droppedAt??Infinity);
+        const fall=T.MathUtils.clamp(elapsed/.22,0,1);
+        rope.visible=handle.visible=!site.armed;
+        mark.material.opacity=site.fallen?.22:site.armed?.86+.11*Math.sin(time*6):.33;
+        bell.position.y=2.43-2.35*fall*fall;
+        bell.rotation.z=site.fallen?.47*fall:.052*Math.sin(time*3.1);
       }
     }
     const arena=this.arena;

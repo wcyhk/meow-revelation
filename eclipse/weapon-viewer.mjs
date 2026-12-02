@@ -3,7 +3,7 @@ import * as T from '../three.min.mjs';
 import {armLighting,borrowForge,recycleForge,retainedForge} from './armory.mjs?v=emberlight-1';
 import {MotionArt} from './motion-art.mjs?v=forged-arsenal-1';
 import {mountBestiary,poseBestiary,removeBestiary} from './bestiary-models.mjs?v=twin-rig-1';
-import {ArenaArt} from './arena-art.mjs?v=forged-arsenal-1';
+import {ArenaArt} from './arena-art.mjs?v=expedition-complete-1';
 import {RoomCutaway} from './room-cutaway.mjs?v=world-3d-1';
 import {RoomLandscape} from './room-landscapes.mjs?v=clear-sight-1';
 import {CombatSpellFx} from './combat-spell-fx.mjs?v=skill-choreography-1';
@@ -85,8 +85,10 @@ export class WeaponViewer {
     this.title=node('h2','','');
     this.title.id='weapon-viewer-title';
     this.role=node('p','weapon-viewer-role');
+    this.masterySeal=node('p','weapon-viewer-mastery');
+    this.masterySeal.hidden=true;
     const heading=node('div');
-    heading.append(this.role,this.title);
+    heading.append(this.role,this.title,this.masterySeal);
     const close=button('返回',()=>this.dialog.close());
     close.autofocus=true;
     header.append(heading,close);
@@ -307,6 +309,7 @@ export class WeaponViewer {
     const compare=comparison&&relicSwapComparison(comparison.equipped,weapon,comparison,this.main.armIcons);
     const choice=compare?local('換上此神器','换上此神器','Equip this relic','この神器を装備'):'選擇'+weapon.name;
     this.openViewer({title:weapon.name,role:weaponTheme(weapon)+' · '+brief.attack,ink:weaponThemeInk(weapon),choice,
+      mastery:this.masteryCaption?.(weapon.id),
       image:this.main.armIcons.get(weapon.id),description:brief.effect,commit:commit&&(()=>commit(weapon)),compare});
   }
 
@@ -361,7 +364,7 @@ export class WeaponViewer {
     ...this.motions.querySelectorAll('button'),
     ...(this.boss?this.weakness.querySelectorAll('button'):[])];}
 
-  openViewer({title,role,choice,ink,image,description,commit,practice,compare}){
+  openViewer({title,role,choice,ink,image,description,commit,practice,compare,mastery}){
     this.clear();
     this.commit=commit;
     this.practiceAction=practice;
@@ -370,6 +373,8 @@ export class WeaponViewer {
     this.focusReturn=document.activeElement;
     this.title.textContent=textForLocale(title);
     this.role.textContent=textForLocale(role);
+    this.masterySeal.textContent=mastery??'';
+    this.masterySeal.hidden=!mastery;
     this.choose.textContent=textForLocale(choice);
     this.choose.hidden=!commit;
     this.dialog.dataset.subject=this.boss?'boss':'weapon';

@@ -5,17 +5,19 @@ import {shapeAura} from './boss-aura.mjs?v=emberlight-1';
 import * as T from '../three.min.mjs';
 import {CombatFeedback,addHitSurface} from './combat-feedback.mjs?v=forged-arsenal-1';
 import {armLighting, arms, borrowForge, disposeForge, forge, recycleForge, shapeBow} from './armory.mjs?v=emberlight-1';
-import {stages,enemySpec} from './expedition.mjs?v=execution-guards-1';
+import {stages,enemySpec} from './expedition.mjs?v=expedition-complete-1';
 import {isTwinFloor} from './lantern-route.mjs?v=twin-rig-2';
+import {zoneInlay} from './zone-rules.mjs';
+import {buildCampWitness,paintGuardSeal,putReliefSacks} from './merchant-seals.mjs';
 import {battleTextures, disposeForm, nightmareForm, particleShapes} from './battle-effects.mjs?v=practice-1';
-import {ArenaArt} from './arena-art.mjs?v=forged-arsenal-1';
+import {ArenaArt} from './arena-art.mjs?v=expedition-complete-1';
 import {AdditiveEffectBatch} from './effect-batch.mjs';
 import {arenaTerrain,bossArenas} from './arena-layouts.mjs?v=bestiary-1';
 import {bossWeaknesses} from './boss-weaknesses.mjs?v=counter-1';
 import {counterMirrorSurface,lantern,lightLantern,monument,mountStaticMonuments} from './map-art.mjs?v=tribunal-fixtures-1';
 import {MotionArt} from './motion-art.mjs?v=forged-arsenal-1';
 import {mountEffigy,poseEffigy} from './nightfall-art.mjs?v=practice-1';
-import {LanternArt} from './lantern-art.mjs?v=clear-sight-1';
+import {LanternArt} from './lantern-art.mjs?v=expedition-complete-1';
 import {RoomCutaway} from './room-cutaway.mjs?v=world-3d-1';
 import {RoomLandscape,landscapePictures} from './room-landscapes.mjs?v=clear-sight-1';
 import {loadRoomSurfaces} from './room-surfaces.mjs?v=penumbra-1';
@@ -720,6 +722,7 @@ export class Scenery {
     this.leaves.mesh.material.color.setHex(hue);
     this.leaves.mesh.visible=stage.zone.style==='leaves'||stage.zone.style==='cinders';
     this.disposeFixtures(this.fixtures);
+    this.campWitness=null;
     this.fixtures=fixtures??this.buildFixtures(stage);
     this.scene.add(this.fixtures);
     this.shroud=0;
@@ -791,6 +794,17 @@ export class Scenery {
       rune.rotation.y=angle;
     }
     fixtures.add(glyph);
+    putReliefSacks(fixtures,stage);
+    const inlay=!stage.boss&&zoneInlay(stage.chapter);
+    if(inlay){
+      const strip=new T.MeshBasicMaterial({color:inlay.color,transparent:true,opacity:.36,depthWrite:false});
+      for(const side of [-1,1]){
+        const bar=new T.Mesh(new T.PlaneGeometry(.038,13.4),strip);
+        bar.position.set(inlay.x+inlay.width*side,.022,0);
+        bar.rotation.x=-PI/2;
+        fixtures.add(bar);
+      }
+    }
     this.cutaway.cover(fixtures);
     if (stage.dread>.055) {
       const count=Math.floor(1+stage.dread*8);
@@ -814,6 +828,12 @@ export class Scenery {
       }
     }
     return fixtures;
+  }
+
+  placeCampWitness(person) {
+    if(this.campWitness)this.disposeFixtures(this.campWitness);
+    this.campWitness=person?buildCampWitness(person):null;
+    if(this.campWitness)this.fixtures.add(this.campWitness);
   }
 
   makeMist(index) {
@@ -987,6 +1007,7 @@ export class Scenery {
         }
       }
       if(frameBoss)visual.frameCorners=rig.frameCorners;
+      if(spec.merchantSeal)visual.merchantSeal=paintGuardSeal(rig);
       visual.art.visible=false;
     }else{
       visual.form=nightmareForm(spec);
@@ -1459,9 +1480,10 @@ export class Scenery {
       const sinceCast=this.time-(unit.forgeFlareAt??-1);
       const flare=sinceCast>=0&&sinceCast<.46?(1-sinceCast/.46)**2:0;
       const surge=flare*(this.feedback.subdued?.33:1);
-      core.emissiveIntensity=core.userData.restGlow+charge*.53+surge*.82+(grip?.contact ? .20 : 0);
-      edge.emissiveIntensity=edge.userData.restGlow+surge*.27;
-      glow.material.opacity=.072+charge*.30+surge*.15;
+      const recovery=spec.recovery?(this.feedback.subdued?.24:.76):0;
+      core.emissiveIntensity=core.userData.restGlow+charge*.53+surge*.82+recovery+(grip?.contact ? .20 : 0);
+      edge.emissiveIntensity=edge.userData.restGlow+surge*.27+recovery*.41;
+      glow.material.opacity=.072+charge*.30+surge*.15+recovery*.20;
       const halo=.88+charge*.53+surge*.22;
       glow.scale.set(halo,halo,1);
       model.scale.setScalar(profile.scale*(spec.modelScale??1)*(roll?.85:1)*(1-fall*.16));
@@ -1527,6 +1549,12 @@ export class Scenery {
       this.scene.remove(relicCrest,relicCrown);
       relicCrest.material.dispose();
       relicCrown.material.dispose();
+    }
+    if(visual.merchantSeal){
+      visual.merchantSeal.removeFromParent();
+      visual.merchantSeal.geometry.dispose();
+      visual.merchantSeal.material.dispose();
+      visual.merchantSeal=null;
     }
     if(bestiary){
       if(reuseRig&&(bestiaryReserve===this.modelReserve||bestiaryReserve===this.encounterReserve))bestiaryReserve.release(bestiary);

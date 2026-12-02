@@ -1,4 +1,5 @@
 import {t as textForLocale} from './locale.mjs';
+import {offlinePreflight} from './offline-preflight.mjs';
 const status=document.getElementById('offline-status');
 const retry=document.getElementById('offline-retry');
 const progress=document.getElementById('offline-progress');
@@ -64,7 +65,9 @@ if('serviceWorker' in navigator) {
     retry.dataset.retry='yes';
     register();
   });
+  status.parentElement.append(offlinePreflight(workerURL,register));
   register();
 }else{
   show('此瀏覽器未支援離線下載');
+  status.parentElement.append(offlinePreflight(workerURL,async()=>{}));
 }

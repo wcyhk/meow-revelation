@@ -1,5 +1,5 @@
 import * as T from '../three.min.mjs';
-import {lanternRadius} from './lantern-route.mjs?v=world-3d-1';
+import {lampRadius,lanternFlame} from './field-lantern.mjs';
 import {RoomExit} from './room-exit.mjs?v=chiaroscuro-1';
 
 const stone=new T.MeshStandardMaterial({color:0x51414b,roughness:.88,metalness:.16});
@@ -155,7 +155,9 @@ export class LanternArt {
       this.mask.style.setProperty('--lamp-wash',palette.wash);
     }
     const fall=hero.reaction?.kind==='fall';
-    const beam=lanternRadius(stage)*(fall?.83:1);
+    const flame=lanternFlame(hero);
+    const reach=lampRadius(stage,hero)*(fall?.83:1);
+    const beam=this.beam=T.MathUtils.damp(this.beam??reach,reach,12,dt);
     const {top,bottom,zoom}=this.view.camera;
     const sx=this.view.height*zoom/(top-bottom);
     const screen=this.view.project(hero.x,.32,hero.z);
@@ -176,11 +178,11 @@ export class LanternArt {
     this.lamp.visible=!extinguished;
     this.lamp.position.set(hero.x-(hero.face??1)*.40,.69+Math.sin(time*7)*.054,hero.z+.22);
     this.lamp.rotation.z=Math.sin(time*7)*.13;
-    this.gain=T.MathUtils.damp(this.gain,extinguished?0:1,extinguished?22:6.5,dt);
+    this.gain=T.MathUtils.damp(this.gain,extinguished?0:flame.intensity,extinguished?22:6.5,dt);
     this.light.position.set(this.lamp.position.x,this.lamp.position.y+.48,this.lamp.position.z);
     this.light.distance=beam*1.25;
     this.light.intensity=extinguished?0:(27+flicker*72)*this.gain;
-    this.glow.material.opacity=.72+flicker*5;
+    this.glow.material.opacity=(.72+flicker*5)*Math.min(1.19,this.gain);
     if(this.route){
       const open=this.route.ready;
       this.threshold.visible=open&&this.route.found;

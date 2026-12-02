@@ -1,0 +1,51 @@
+.weekly-relic-picker,
+.expedition-score-card,
+.gamepad-settings {
+  border:1px solid #ba94665c;
+  border-radius:8px;
+  background:#1b1823;
+  color:#f0dabd;
+  padding:10px 12px;
+  margin:12px 0;
+  font:13px/1.45 var(--sans);
+  text-align:left;
+}
+.weekly-relic-picker {display:grid;gap:6px}
+.weekly-relic-picker label {display:flex;min-height:44px;align-items:center;gap:10px;font-weight:700;cursor:pointer}
+.weekly-relic-picker input {width:19px;height:19px;accent-color:#e8b878}
+.weekly-relic-picker p,.gamepad-settings p {margin:0;color:#e6d0b7}
+.weekly-relic-picker small {color:#bcad9e}
+#weekly-charge {
+  position:absolute;inset:0 0 auto auto;min-width:22px;height:22px;display:grid;place-items:center;
+  background:#30202a;color:#ffe0a2;border:1px solid #cfaa6c;border-radius:50%;
+  font:700 11px/1 var(--sans);pointer-events:none;
+}
+#weekly-charge[hidden]{display:none}
+.expedition-score-card {grid-column:1/-1}
+.expedition-score-card h3,.offline-preflight-dialog h2 {font:800 18px/1.25 var(--serif);margin:0 0 10px}
+.expedition-score-card dl,.offline-preflight-dialog dl {display:grid;gap:6px;margin:0}
+.expedition-score-card dl div,.offline-preflight-dialog dl div {
+  display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px;
+  border-top:1px solid #b08d6747;padding:6px 0 0;
+}
+.expedition-score-card dd,.offline-preflight-dialog dd {margin:0;text-align:right;color:#ffe1a0}
+.gamepad-settings summary {min-height:44px;display:flex;gap:12px;align-items:center;cursor:pointer;font-weight:700}
+.gamepad-settings summary::after {content:'+';margin-left:auto;color:#ffcf8f}
+.gamepad-settings[open] summary::after {content:'−'}
+.gamepad-settings > div {display:grid;gap:4px;margin:8px 0}
+.gamepad-settings > div > div {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gamepad-settings button,#cover #offline-preflight,.offline-preflight-dialog button {
+  min-height:44px;padding:5px 10px;border:1px solid #caa67972;border-radius:6px;
+  background:#2b2230;color:#f5dbb4;font:inherit;cursor:pointer;
+}
+.gamepad-settings button:focus-visible,#cover #offline-preflight:focus-visible,.offline-preflight-dialog button:focus-visible {
+  outline:2px solid #f7d394;outline-offset:2px;
+}
+#cover #offline-preflight{margin-block:4px;font:600 12px/1.3 var(--sans)}
+.offline-preflight-dialog{
+  width:min(92vw,470px);max-height:85vh;box-sizing:border-box;padding:17px;
+  border:1px solid #ae8c6b;border-radius:10px;color:#f0dabd;background:#1c1824;
+  font:13px/1.5 var(--sans);overflow:auto;
+}
+.offline-preflight-dialog::backdrop{background:#0c0912c9}
+.offline-preflight-actions {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;margin-top:14px}

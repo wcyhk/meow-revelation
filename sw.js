@@ -63,6 +63,29 @@ function prepare() {
   return download;
 }
 
+function packGroup(path) {
+  if(/\/audio\/|\.(?:mp3|ogg|m4a)$/i.test(path))return 'audio';
+  if(/(?:boss|monster|warden|model|rig|creature|bestiary|actor|enemy)/i.test(path))return 'bosses';
+  if(/(?:landscape|scenery|ext-stage|routes|expedition|map|room|ground|environment|\/art\/)/i.test(path))return 'world';
+  return 'core';
+}
+
+async function auditPack() {
+  const cache=await caches.open(releaseCache);
+  const stored=new Set((await cache.keys()).map(request=>request.url));
+  const groups={core:{total:0,missing:0},world:{total:0,missing:0},bosses:{total:0,missing:0},audio:{total:0,missing:0}};
+  let remaining=0,bytes=0;
+  for(const [path,size] of offlineRelease.files){
+    const group=groups[packGroup(path)];
+    group.total++;
+    if(stored.has(new URL(path,scope).href))continue;
+    group.missing++;
+    remaining++;
+    bytes+=size;
+  }
+  return {groups,remaining,bytes,version:offlineRelease.version};
+}
+
 self.addEventListener('install',event=>event.waitUntil(prepare()));
 
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
@@ -73,6 +96,18 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
 })()));
 
 self.addEventListener('message',event=>{
+  if(event.data?.type==='offline-audit'&&event.ports[0]){
+    const reply=event.ports[0];
+    event.waitUntil((async()=>{
+      let repairFailed=false;
+      if(event.data.repair){
+        try{await prepare();await publish('ready',total);}
+        catch{repairFailed=true;}
+      }
+      reply.postMessage({...await auditPack(),repairFailed});
+    })().catch(()=>reply.postMessage({unavailable:true})));
+    return;
+  }
   if(event.data==='offline-repair'){
     event.waitUntil(prepare().then(()=>publish('ready',total),()=>{}));
   }

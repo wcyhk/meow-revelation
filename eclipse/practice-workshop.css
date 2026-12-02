@@ -1,0 +1,60 @@
+.practice-loadout-saves,.weapon-mastery details {
+  border:1px solid #b3856266;border-radius:8px;background:#201b27;padding:4px 10px;color:#eddabc;
+}
+.practice-loadout-saves summary,.weapon-mastery summary {
+  min-height:44px;align-content:center;font-weight:700;cursor:pointer;padding-inline:4px;
+}
+.loadout-save-form {display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-top:6px}
+.loadout-save-form label {display:grid;flex:1 1 145px;min-width:0;gap:5px}
+.loadout-save-form input,.blessing-conversion select {
+  box-sizing:border-box;width:100%;min-width:0;min-height:44px;border:1px solid #aa825581;
+  border-radius:5px;background:#17131e;color:#fff2d7;padding:6px 8px;font:inherit;
+}
+.loadout-save-form button,.loadout-save-list button,.weapon-mastery button,.blessing-conversion button {
+  min-height:44px;padding:6px 9px;font:inherit;
+}
+.loadout-save-feedback {margin:2px 0;color:#f7cf9f;font:700 12px/1.35 system-ui,sans-serif}
+.loadout-save-feedback:empty {display:none}
+.loadout-save-list {display:grid;gap:6px;padding:0 0 7px;margin:8px 0 0;list-style:none}
+.loadout-save-list li {
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:5px;padding:5px;
+  border-top:1px solid #8d6e515d;font:13px/1.35 system-ui,sans-serif;
+}
+.loadout-save-list :is(strong,small) {display:block;overflow-wrap:anywhere}
+.loadout-save-list small {color:#d0c1ae}
+.mastery-trials {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:8px;margin:7px 0 10px}
+.mastery-trials article {display:grid;align-content:start;gap:5px;border:1px solid #b3856255;border-radius:6px;padding:8px}
+.mastery-trials :is(h4,p),.weapon-viewer-mastery {margin:0}
+.mastery-trials p,.weapon-viewer-mastery {font:13px/1.42 system-ui,sans-serif}
+.mastery-trials small,.weapon-viewer-mastery {color:#f3d38b}
+.weapon-mastery .mastery-trials + button {margin-bottom:7px}
+.blessing-conversion {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;text-align:left}
+.blessing-conversion label {display:grid;gap:4px;align-content:start;min-width:0}
+.blessing-conversion p {grid-column:1 / -1;margin:0;font-size:13px;color:#dfc6b1}
+.blessing-conversion .primary {grid-column:1 / -1;justify-self:start}
+.blessing-conversion .primary:disabled {opacity:.44}
+.combo-drill {
+  position:absolute;top:max(97px,calc(env(safe-area-inset-top) + 76px));left:50%;translate:-50% 0;
+  box-sizing:border-box;width:min(410px,calc(100% - 22px));background:#171622e8;
+  border:1px solid #927265;border-radius:7px;padding:5px 8px;color:#f6ddbb;font:13px/1.32 system-ui,sans-serif;
+}
+.combo-drill>div:first-child {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.combo-drill button {pointer-events:auto;min-height:44px;padding:4px 8px;touch-action:manipulation;font:inherit}
+.combo-drill ol {list-style:none;margin:4px 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.combo-drill li {border:1px solid #92726578;border-radius:5px;padding:3px;text-align:center;font-size:11px;overflow-wrap:anywhere}
+.combo-drill li.complete {color:#c3eddd;border-color:#9ce2c6;background:#345349}
+.combo-drill li[aria-current] {outline:1px solid #ffd78b;color:#ffedbd}
+.combo-drill p {margin:5px 0 3px;min-height:1.32em;overflow-wrap:anywhere}
+.combo-drill-gauge {height:4px;background:#4e3b45;border-radius:99px;overflow:hidden;margin:4px 0 2px}
+.combo-drill-gauge i {display:block;height:100%;transform:scaleX(0);transform-origin:left;background:#ffdb81}
+.combo-drill[data-step=ready] {border-color:#ffce78}
+.combo-drill[data-step=success] {border-color:#9ce2c6}
+.combo-drill[data-step=success] p {color:#c3eddd}
+.combo-drill:is([data-step=miss],[data-step=late],[data-step=early],[data-step=wrong],[data-step=manual]) p {color:#ffc8a4}
+@media (max-width:680px) and (orientation:portrait) {
+  .combo-drill {top:max(127px,calc(env(safe-area-inset-top) + 112px))}
+}
+@media (max-height:430px) and (orientation:landscape) {
+  .combo-drill {top:max(78px,calc(env(safe-area-inset-top) + 65px));width:min(420px,56vw)}
+  .combo-drill li {padding:2px}
+}

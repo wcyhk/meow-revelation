@@ -1,4 +1,4 @@
-import {language,t as textForLocale} from './locale.mjs';
+import {language,matchesSearch,searchTerms,t as textForLocale} from './locale.mjs';
 import {skillSigilMarkup} from './skill-sigils.mjs?v=weapon-audit-1';
 import {schools,buildStats} from './blessings.mjs?v=heirlooms-1';
 import {relicPower} from './relic-arsenal.mjs?v=weapon-audit-1';
@@ -17,6 +17,7 @@ const motifs={
   lantern:'M37 29 L50 19 L63 29 M32 32 H68 L62 72 H38 Z M32 74 H68 M49 65 Q38 60 49 43 Q47 54 55 51 Q61 60 49 65',
   kindling:'M38 75 Q20 62 37 46 Q45 38 46 22 Q53 36 49 49 Q62 43 64 34 Q82 57 67 72 M27 79 H73',
   conductor:'M54 19 L29 55 H48 L43 82 L72 45 H51 Z M25 30 H35 M69 66 H79',
+  farpoint:'M22 74 C44 64 57 51 69 31 M57 28 L78 21 L72 42 M22 74 L32 78 M22 74 L20 63 M39 75 H54 M37 39 L42 35 M31 46 L36 42',
   ashbrand:'M47 75 L27 59 L29 33 L51 21 L72 34 L73 59 L56 74 M39 43 H44 M56 43 H61 M42 59 L50 53 L58 59',
   gravefire:'M23 73 L51 22 Q69 28 74 48 L28 77 M43 59 Q52 37 64 38 Q63 52 43 59 M24 55 L32 44',
   bloodoil:'M50 19 Q28 45 28 60 Q28 79 50 81 Q72 79 72 60 Q72 45 50 19 Z M38 60 Q42 69 49 70',
@@ -194,18 +195,46 @@ export function weaponPicker(weapons,icons,select){
   return root;
 }
 
+export function relicAbilities(weapon){
+  const source=[weapon.skill,weapon.detail,weapon.role].join(' ');
+  const result=[];
+  if(/召喚|分身|召來|操控|喚醒|憑依|援兵/u.test(source))result.push('summon');
+  if(/突襲|移動|速度|翻滾|後退|跳過|跳關|突進/u.test(source))result.push('move');
+  if(/護|治療|恢復|回血|無敵|免疫/u.test(source))result.push('support');
+  if(/範圍|附近|四周|連鎖|群敵|環形|圓形|漩渦/u.test(source))result.push('area');
+  return result.length?result:['direct'];
+}
+
+export function abilityFilter(){
+  const label=local('技能類型','技能类型','Ability type','スキル分類');
+  const filter=el('select');
+  filter.dataset.abilityFilter='';
+  filter.setAttribute('aria-label',label);
+  const groups=[
+    ['',label],['summon',local('召喚與控敵','召唤与控敌','Summon and control','召喚・支配')],
+    ['move',local('位移與提速','位移与提速','Movement and speed','移動・加速')],
+    ['support',local('防禦與支援','防御与支援','Defense and support','防御・支援')],
+    ['area',local('範圍與連鎖','范围与连锁','Area and chain','範囲・連鎖')],
+    ['direct',local('直接攻擊','直接攻击','Direct attack','直接攻撃')],
+  ];
+  for(const [key,copy] of groups){const option=el('option',copy);option.value=key;filter.append(option);}
+  return filter;
+}
+
 export function weaponCatalogue(weapons,icons,select){
   const root=el('div','','weapon-catalogue');
   const input=el('input');
   input.type='search';input.placeholder=textForLocale('搜尋武器、技能或頭目');
   input.setAttribute('aria-label',textForLocale(input.placeholder));
+  const filter=abilityFilter();
   const list=el('div','','heirloom-list');
   for(const weapon of weapons){
     const item=el('button','','heirloom-choice');
     item.type='button';
     item.dataset.armChoice=weapon.id;
     const labels=[weapon.name,weapon.skill,weapon.guardian?.name,weapon.blessing?.name,weaponTheme(weapon)];
-    item.dataset.search=[...labels,...labels.map(textForLocale)].join(' ').toLowerCase();
+    item.dataset.search=searchTerms([...labels,weapon.id]);
+    item.dataset.abilities=relicAbilities(weapon).join(' ');
     item.style.setProperty('--weapon-tone',weaponThemeInk(weapon));
     const icon=el('img');
     icon.alt='';icon.loading='lazy';icon.decoding='async';
@@ -220,10 +249,12 @@ export function weaponCatalogue(weapons,icons,select){
     item.addEventListener('click',()=>select(weapon));
     list.append(item);
   }
-  input.addEventListener('input',()=>{
-    const query=input.value.trim().toLowerCase();
-    for(const item of list.children)item.hidden=!item.dataset.search.includes(query);
-  });
-  root.append(el('p',colorExplanation(),'weapon-theme-legend'),input,list);
+  const update=()=>{
+    for(const item of list.children)item.hidden=!matchesSearch(item.dataset.search,input.value)||
+      (!!filter.value&&!item.dataset.abilities.split(' ').includes(filter.value));
+  };
+  input.addEventListener('input',update);
+  filter.addEventListener('change',update);
+  root.append(el('p',colorExplanation(),'weapon-theme-legend'),input,filter,list);
   return root;
 }

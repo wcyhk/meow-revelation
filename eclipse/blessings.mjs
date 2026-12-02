@@ -1,5 +1,6 @@
 import {linkLoadout} from './link-blessings.mjs?v=resonance-1';
 import {nightBlessings,seals} from './relic-gifts.mjs?v=ledger-1';
+import {local} from './journey-copy.mjs';
 
 const curve = (count,limit) => limit*count/(count+5);
 
@@ -16,10 +17,13 @@ export const blessings = [
   {id:'lantern',school:'fire',mark:'☼',name:'續燈',detail:'提高最大生命與神器傷害。'},
   {id:'kindling',school:'fire',mark:'♨',name:'添薪',detail:'提高神器傷害，強化焰印追擊。'},
   {id:'conductor',school:'thunder',mark:'ϟ',name:'引雷紋',detail:'減少神器冷卻，強化自動雷擊。'},
+  {id:'farpoint',school:'wind',mark:'➶',cap:1,name:local('遠牙印','远牙印','Far Fang Sigil','遠牙の印'),
+    detail:local('普攻距離 +0.85，1.8 步內嘅普攻傷害 −24%。','普攻距离 +0.85，1.8 步内的普攻伤害 −24%。',
+      'Basic attacks gain 0.85 reach but deal 24% less damage within 1.8 steps.','通常攻撃の射程 +0.85。1.8歩以内の通常攻撃ダメージ −24%。')},
   ...nightBlessings,
 ];
 
-export const blessingRankCap=blessing=>blessing.weaponId?3:6;
+export const blessingRankCap=blessing=>blessing.cap??(blessing.weaponId?3:6);
 
 export const schools={
   wind:{name:'疾風',mark:'≋',ink:'#dcf1d4',skill:'雙刃追風',detail:'第三次普通攻擊命中時，自動追加兩道貫穿風刃。',cooldown:2.8},
@@ -53,7 +57,8 @@ export function buildStats(hero,weapon,floor,relics,training={}) {
   hero.naturalMaxHp=100+Math.floor(depth*.96)+rank('flower')*6+rank('lantern')*3+(training.vitality??0)*10;
   hero.maxHp=Math.floor(hero.naturalMaxHp*(hero.oathCap??1));
   hero.damage=weapon.damage*(1+depth*.018+curve(rank('thorn'),1.33))*(1+(training.edge??0)*.05);
-  hero.reach=weapon.reach+curve(rank('reach'),1.55);
+  hero.farpoint=rank('farpoint')>0;
+  hero.reach=weapon.reach+curve(rank('reach'),1.55)+(hero.farpoint?.85:0);
   hero.finisher=1.46+curve(rank('reach')+rank('swiftcut')*.75,.76);
   hero.spellTime=weapon.cooldown*(1-curve(rank('moon')+rank('conductor')*.52,.44))*(1-(training.focus??0)*.05);
   hero.spellRadius=weapon.range+curve(rank('moon'),1.84);

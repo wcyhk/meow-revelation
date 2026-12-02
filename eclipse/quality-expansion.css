@@ -1,0 +1,51 @@
+.comfort-settings > div {display:grid;gap:.65rem;padding:.5rem 0}
+.comfort-settings label {display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.comfort-settings label > span {flex:1 1 9rem}
+.comfort-settings input[type=range] {width:min(42%,12rem)}
+.comfort-settings output {min-width:3ch;text-align:right}
+.desktop-bindings {margin:.7rem 0}
+.desktop-bindings :is(select,input) {min-height:2.65rem}
+.comfort-screen-reader {position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.vn-line {font-size:calc(1.1rem * var(--dialogue-scale,1))}
+.combat-corner-shot {position:fixed;inset-block-start:max(15vh,110px);inset-inline-end:1rem;width:clamp(95px,20vmin,178px);aspect-ratio:1;pointer-events:none;z-index:5;overflow:hidden;border:1px solid var(--shot-ink);border-radius:.5rem;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--shot-ink) 28%,#10151e),#080b11ed);box-shadow:0 0 1rem color-mix(in srgb,var(--shot-ink) 45%,transparent)}
+.combat-corner-shot[hidden] {display:none}
+.combat-corner-shot img {width:100%;height:100%;object-fit:contain}
+[data-outdoor-display] :is(#inspect,#objective,#mission-pins i,.touch-spell) {color:#fff5ce;text-shadow:0 1px .3rem #000;outline-color:#fffac4}
+[data-outdoor-display] :is(#mission-pins i,#inspect,.touch-spell) {outline:2px solid #fffac499;outline-offset:2px}
+[data-outdoor-display] #boss-shroud {opacity:.6}
+.blessing-review {display:flex;align-items:center;gap:1rem;max-width:38rem;margin:auto}
+.blessing-review > :first-child {flex:0 0 3rem}
+.loadout-share {display:flex;gap:.55rem;align-items:end;flex-wrap:wrap}
+.loadout-share label {display:grid;flex:1 1 13em;gap:.4rem}
+.loadout-share input {width:100%;min-width:0}
+.replay-photo {text-align:left;flex:1 1 16rem}
+.replay-photo canvas {display:block;width:auto;max-height:32vh;max-width:100%;margin:.55rem auto}
+.replay-photo div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin:.55rem 0}
+.replay-photo label input[type=range] {display:block;width:100%}
+.replay-photo label:has(input[type=checkbox]) {margin-inline-end:1em}
+.health-hud .portrait {box-shadow:0 0 .8rem var(--relic-mastery-ink,transparent),inset 0 0 .65rem var(--relic-mastery-ink,transparent)}
+.relic-milestones > div,.community-panel > div {display:grid;gap:.65rem;padding:.6rem 0}
+.relic-milestones > div > div {display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap}
+.community-panel label {display:flex;align-items:center;gap:.7rem}
+.community-panel progress {width:100%;accent-color:#ffc26a}
+.community-panel.festival-lit {border-color:#e6aa6c;background:#61351f44}
+.split-board :is(select,ol) {margin:.5rem .6rem .5rem 0}
+[data-lantern-festival] #cover::before {content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 76% 85%,#ffb35c4d,transparent 23%),radial-gradient(ellipse at 92% 63%,#ffdb6f38,transparent 19%);mix-blend-mode:screen}
+.friend-arena {box-sizing:border-box;width:min(94vw,61rem);max-height:92dvh;margin:auto;padding:clamp(.8rem,3vw,1.6rem);overflow:auto;color:#f4ddb5;background:#131822;border:1px solid #917456;border-radius:.55rem;box-shadow:0 1rem 8rem #000b}
+.friend-arena::backdrop {background:#05070bd9}
+.friend-arena header {display:flex;justify-content:space-between;align-items:center;gap:.8rem;margin-bottom:.75rem}
+.friend-arena header h2 {margin:0;font-size:clamp(1.12rem,4vw,1.8rem)}
+.friend-arena section {display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
+.friend-arena output {display:block;margin:.65rem 0;color:#dfc794}
+.friend-arena input {flex:1 1 14rem;min-width:0}
+.friend-arena :is(input,select,button) {min-height:2.7rem}
+.friend-arena .friend-stage {display:grid;gap:.5rem}
+.friend-arena .friend-stage[hidden],.friend-arena [hidden] {display:none}
+.friend-stage > div:first-child {display:flex;gap:.5rem;flex-wrap:wrap}
+.friend-stage label {display:flex;flex:1 1 6rem;gap:.3rem;align-items:center}
+.friend-stage progress {width:100%;min-width:0;accent-color:#f49483}
+.friend-stage label:nth-child(n+2) progress {accent-color:#e2bc7f}
+.friend-stage label:nth-child(3) progress {accent-color:#80d3f6}
+.friend-stage canvas {display:block;width:100%;height:min(48dvh,31rem);outline-offset:-1px;background:#0b1022;touch-action:none}
+.friend-controls {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;touch-action:none}
+@media(max-width:580px){.vn-line{font-size:calc(.98rem * var(--dialogue-scale,1))}}

@@ -4,6 +4,14 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const point=(unit,y)=>({x:unit.x,y,z:unit.z});
 
 export function invokeSchool(game,school,attacker) {
+  return game.schoolOrder?.order.length?game.schoolOrder.queue(game,school,attacker):performSchool(game,school,attacker);
+}
+
+export function flushSchools(game){
+  game.schoolOrder?.flush(game,performSchool);
+}
+
+function performSchool(game,school,attacker) {
   if (!game.learned.has(school) || game.t<(game.autoReady.get(school)??0) || game.state!=='play') return false;
   const {hero,view}=game;
   const targets=game.enemies.filter(enemy=>enemy.hp>0&&enemy.age>=.23);

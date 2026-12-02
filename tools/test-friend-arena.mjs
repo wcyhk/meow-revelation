@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {initialFriendMatch,stepFriendMatch} from '../eclipse/friend-arena.mjs';
+const quiet={x:0,z:0,attack:false,roll:false,lamp:false};
+let state=initialFriendMatch();
+const step=(p1,p2,time,coop=true)=>{
+  for(let i=0;i<Math.round(time*50);i++)stepFriendMatch(state,[p1,p2],.02,coop);
+};
+step({...quiet,z:-1,attack:true},{...quiet,z:-1,attack:true},1);
+assert.ok(state.heroes[0].z<3.5&&state.heroes[1].z<3.5);
+assert.ok(state.boss.hp<840);
+state.heroes[0].hp=28;
+state.heroes[1].x=state.heroes[0].x+.7;
+step(quiet,{...quiet,lamp:true},.6);
+assert.ok(state.heroes[0].hp>28);
+state.boss.hp=198;
+step(quiet,quiet,.04);
+assert.equal(state.boss.phase,2);
+state.mark={x:0,z:0,until:state.time+.2};
+step(quiet,quiet,.3);
+assert.equal(state.mark,null);
+state=initialFriendMatch();
+step(quiet,{...quiet,z:-1,attack:true},2,false);
+assert.deepEqual(state.heroes[1],{x:2.2,z:3.5,hp:100,attack:0,roll:0,lamp:0});
+console.log('Two-player movement, attacks, healing, phase shift, and read-only spectator simulation passed.');

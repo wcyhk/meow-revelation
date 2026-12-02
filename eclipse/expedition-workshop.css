@@ -1,0 +1,35 @@
+.workshop-rewards{display:grid;gap:.65rem;margin-block:1rem .25rem}
+.workshop-block{
+  border:1px solid #92785270;border-radius:.45rem;padding:.7rem;
+  background:linear-gradient(123deg,#261e27,#191722);color:#f6dbad;overflow-wrap:anywhere;
+}
+.workshop-block h3,.workshop-block p{margin:.05rem 0 .5rem}
+.workshop-block h3,.training-respec summary{font-weight:720;color:#f8dfae}
+.workshop-block p{color:#c6b5a9;font-size:.85rem;line-height:1.5}
+.workshop-action{min-height:44px;padding:.4rem .65rem;margin:.15rem;color:#f7dcb1}
+.workshop-action:focus-visible,.training-respec summary:focus-visible{outline:2px solid #ffdc89;outline-offset:2px}
+.workshop-action:disabled{opacity:.5}
+.workshop-notice{color:#b3e7d8;padding:.65rem;margin:0;border-inline-start:2px solid #81d7ca;background:#193b3b50}
+.training-respec{margin-block:.7rem .15rem}
+.training-respec summary{cursor:pointer;min-height:44px;align-content:center}
+.school-order-list{display:grid;gap:.2rem}
+.school-order-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:.15rem}
+.school-order-row button{min-width:44px}
+.summon-focus{
+  position:absolute;z-index:8;inset:auto max(14px,env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) auto;
+  color:#ffdc8f;border-color:#d49054;background:#1f1526ee;pointer-events:auto;
+}
+.summon-focus[aria-pressed=true]{background:#62432e;color:#fff2d0;box-shadow:0 0 12px #e89849a0}
+.summon-focus-hint{
+  position:absolute;z-index:8;inset:auto max(12px,env(safe-area-inset-right)) calc(164px + env(safe-area-inset-bottom)) auto;
+  padding:.35rem .6rem;border-radius:.3rem;color:#fff0c1;background:#221725f0;pointer-events:none;
+}
+.summon-focus-pin{
+  position:absolute;z-index:7;inset:0 auto auto 0;pointer-events:none;
+  width:1.85rem;height:1.85rem;display:grid;place-items:center;border:2px solid #ffc96c;
+  border-radius:50%;color:#fff5cb;text-shadow:0 0 6px #d86215;
+  box-shadow:0 0 12px #ff992b90,inset 0 0 9px #fbb46060;background:#4e2c1b55;
+  contain:layout style paint;
+}
+.summon-focus[hidden],.summon-focus-hint[hidden],.summon-focus-pin[hidden]{display:none}
+@media(max-width:560px){.workshop-block{padding:.55rem}.workshop-rewards .workshop-action{font-size:.84rem}}

@@ -1,9 +1,10 @@
 import {TouchCombat} from './touch-combat.mjs?v=mobile-combat-ui-1';
 import {TouchSettings} from './touch-settings.mjs?v=mobile-combat-ui-1';
 import {GamepadControls} from './gamepad-controls.mjs';
+import {DesktopBindings} from './desktop-bindings.mjs';
 
 const $ = id => document.getElementById(id);
-const gameplay = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyJ','KeyQ','Space','KeyE','KeyL','Escape']);
+const actionButtons=new Set(['strike','spell','dodge','interact']);
 
 export class Input {
   constructor(world, dispatch, running) {
@@ -12,6 +13,7 @@ export class Input {
     this.hold = new Set();
     this.mouseHeld=false;
     this.actions = new Set();
+    this.bindings=new DesktopBindings();
     this.controller=new GamepadControls(this,running,dispatch);
     this.dodgeDirection=null;
     const hud=$('hud');
@@ -57,15 +59,17 @@ export class Input {
         this.actions.add('spell');
       }
     });
-    const bindings = new Map([['KeyJ','strike'],['KeyQ','spell'],['Space','dodge'],['KeyE','interact']]);
     addEventListener('keydown', event => {
       const {code,repeat} = event;
-      if (event.target.closest?.('dialog[open]')||!gameplay.has(code)||(!running()&&code!=='Escape')) return;
+      const action=this.bindings.action(code);
+      if(event.target.closest?.('dialog[open],input,textarea,select,[contenteditable]')||!action&&code!=='Escape'&&code!=='KeyL'
+        ||!running()&&code!=='Escape')return;
       event.preventDefault();
       this.keys.add(code);
-      if (!repeat && bindings.has(code)) this.actions.add(bindings.get(code));
+      if(!repeat&&actionButtons.has(action))this.actions.add(action);
       if (!repeat && code === 'Escape') dispatch('pause');
-      if (!repeat && code === 'KeyL') dispatch('journal');
+      if (!repeat && code === 'KeyL'&&!action) dispatch('journal');
+      if (!repeat && action==='lantern')dispatch('lantern');
     });
     addEventListener('keyup', event => this.keys.delete(event.code));
     addEventListener('blur', () => this.reset());
@@ -79,7 +83,12 @@ export class Input {
         if (action === 'strike') this.hold.add(event.pointerId);
       });
       for (const name of ['pointerup','pointercancel','lostpointercapture']) {
-        button.addEventListener(name,event => this.hold.delete(event.pointerId));
+        button.addEventListener(name,event => {
+          if(this.hold.delete(event.pointerId)&&name!=='pointerup'){
+            this.strikeCancelled=true;
+            this.actions.delete('strike');
+          }
+        });
       }
       button.addEventListener('click',event => {
         if (event.detail === 0 && running()) this.actions.add(action);
@@ -87,30 +96,42 @@ export class Input {
     }
     // Mouse events report each hardware button, including overlaps; pointer
     // down/up report only the first and last button of a mouse chord.
-    const releaseMouse=()=>{
+    const releaseMouse=(cancelled=false)=>{
+      if(this.mouseHeld){
+        this.strikeReleaseAim=cancelled?null:this.mouseAim;
+        if(cancelled){
+          this.strikeCancelled=true;
+          this.actions.delete('strike');
+        }
+      }
       this.mouseHeld=false;
       if (!this.actions.has('strike')) this.mouseAim=null;
     };
     world.addEventListener('mousedown',event => {
       if (!running() || event.sourceCapabilities?.firesTouchEvents) return;
-      if (event.button===0) {
+      const action=this.bindings.action('Mouse'+event.button);
+      if (action==='strike') {
         event.preventDefault();
         this.mouseHeld=true;
+        this.mouseStrikeButton=event.button;
         this.mouseAim={x:event.clientX,y:event.clientY};
         this.actions.add('strike');
-      } else if (event.button===2) {
+      } else if (actionButtons.has(action)) {
         event.preventDefault();
-        this.spellRelease=null; // Same automatic aim and cooldown as Q.
-        this.actions.add('spell');
+        this.spellRelease=null;
+        this.actions.add(action);
+      }else if(action==='lantern'){
+        event.preventDefault();
+        dispatch(action);
       }
     });
     world.addEventListener('mousemove',event => {
       if (!this.mouseHeld) return;
-      if (!(event.buttons&1)) releaseMouse();
+      if (!(event.buttons&[1,4,2][this.mouseStrikeButton])) releaseMouse();
       else this.mouseAim={x:event.clientX,y:event.clientY};
     });
-    addEventListener('mouseup',event=>{if(event.button===0)releaseMouse();},true);
-    world.addEventListener('pointercancel',event=>{if(event.pointerType==='mouse')releaseMouse();});
+    addEventListener('mouseup',event=>{if(event.button===this.mouseStrikeButton)releaseMouse();},true);
+    world.addEventListener('pointercancel',event=>{if(event.pointerType==='mouse')releaseMouse(true);});
     world.addEventListener('contextmenu',event => {
       if (running()) event.preventDefault();
     });
@@ -118,6 +139,7 @@ export class Input {
 
   mobileSettings() {return this.touchSettings.panel();}
   controllerSettings() {return this.controller.panel();}
+  desktopSettings() {return this.bindings.panel();}
 
   aimSpell(event) {
     const gesture=this.spellGesture;
@@ -140,25 +162,33 @@ export class Input {
 
   read() {
     const k = this.keys;
-    let x = Number(k.has('KeyD')||k.has('ArrowRight'))-Number(k.has('KeyA')||k.has('ArrowLeft'))+this.touch.x+this.controller.x;
-    let z = Number(k.has('KeyS')||k.has('ArrowDown'))-Number(k.has('KeyW')||k.has('ArrowUp'))+this.touch.z+this.controller.z;
+    const keys=this.bindings.current.keys;
+    const down=(action,alias)=>k.has(keys[action])||k.has(alias)&&this.bindings.action(alias)===action;
+    let x = Number(down('right','ArrowRight'))-Number(down('left','ArrowLeft'))+this.touch.x+this.controller.x;
+    let z = Number(down('down','ArrowDown'))-Number(down('up','ArrowUp'))+this.touch.z+this.controller.z;
     const length = Math.max(1,Math.hypot(x,z));
     x /= length;
     z /= length;
     const input = {
       x,z, dodge:this.actions.has('dodge'), dodgeDirection:this.dodgeDirection, spell:this.actions.has('spell'), interact:this.actions.has('interact'),
-      strike:this.actions.has('strike')||k.has('KeyJ')||this.mouseHeld||this.hold.size>0||this.controller.strike,
-      aim:this.mouseAim,
+      strike:this.actions.has('strike')||k.has(keys.strike)||this.mouseHeld||this.hold.size>0||this.controller.strike,
+      strikeHeld:k.has(keys.strike)||this.mouseHeld||this.hold.size>0||this.controller.strike,
+      strikeCancelled:!!this.strikeCancelled,
+      aim:this.mouseAim??this.strikeReleaseAim,
       spellAim:this.spellRelease,
     };
     this.actions.clear();
     this.dodgeDirection=null;
     this.spellRelease=null;
+    this.strikeReleaseAim=null;
+    this.strikeCancelled=false;
     if (!this.mouseHeld) this.mouseAim = null;
     return input;
   }
 
   reset() {
+    this.strikeCancelled=true;
+    this.strikeReleaseAim=null;
     this.keys.clear();
     this.hold.clear();
     this.actions.clear();

@@ -167,7 +167,7 @@ export class RoomObjective {
 
   hurtLantern(amount) {
     if (this.game.testRun||!this.started||this.light<=0||this.game.state!=='play') return false;
-    this.light=Math.max(0,this.light-amount*.69);
+    this.light=Math.max(0,this.light-(this.game.workshop?.repairLantern(amount)??amount)*.69);
     const {x,z}=this.plan.altar;
     this.game.view.spark(x,.64,z,0xff8b60,12,.73);
     this.game.audio.play('warning');

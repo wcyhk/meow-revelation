@@ -75,8 +75,9 @@ export class BattleReadability {
       const owner=hazard.owner;
       if(!owner||owner.hp<=0||hazard.friendly||hazard.kind==='projectile'||hazard.windup?.interrupted
         ||!Number.isFinite(hazard.damage)||hazard.damage<=0||!(hazard.delay>0&&hazard.delay<alarmTime&&hazard.delay<.95)
-        ||distance(owner,hero)>28)continue;
+        ||!(distance(owner,hero)<=28))continue;
       const screen=view.project(owner.x,owner.spec?.height*.45||1,owner.z);
+      if(!Number.isFinite(screen.x)||!Number.isFinite(screen.y))continue;
       if(screen.x>=-10&&screen.x<=view.width+10&&screen.y>=-10&&screen.y<=view.height+10)continue;
       alarmTime=hazard.delay;
       border={screen,owner,key:hazard.windup??hazard};

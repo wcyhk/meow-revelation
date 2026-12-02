@@ -40,10 +40,6 @@ export class FieldLantern {
       if(event.code==='Space')event.stopPropagation();
     });
     button.addEventListener('click',()=>this.toggle());
-    addEventListener('keydown',event=>{
-      if(event.code!=='KeyF'||event.repeat||event.target.closest?.('dialog[open],input,textarea,select'))return;
-      if(this.toggle())event.preventDefault();
-    });
     root.append(button);
     this.button=button;
     this.paint();

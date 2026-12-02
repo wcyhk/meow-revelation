@@ -1,4 +1,5 @@
 import {t as textForLocale} from './locale.mjs';
+import {trainingRespec} from './expedition-workshop.mjs';
 import {branches,formatTime,hasBranch,lanterns,lanternUnlocked,loadoutSkills,milestones,moonlessLantern,moonlessTitle,techniques,training} from './progression.mjs?v=story-repair-1';
 
 function element(tag,className,content) {
@@ -43,12 +44,13 @@ export function trainingPanel(profile,updateBalance) {
   for (const item of training) {
     row(stats,item,()=>profile.train(item.id),(data,name,button)=>{
       const level=data.training[item.id];
-      const cost=item.costs[level];
+      const cost=level>=item.costs.length?undefined:item.costs[data.trainingUnlocks[item.id]];
       name.textContent=textForLocale(item.mark+' '+item.name+' · '+level+'/'+item.costs.length);
       button.textContent=textForLocale(cost===undefined?'已滿級':'升級 · '+cost+' 金幣');
       button.disabled=cost===undefined||data.gold<cost;
     });
   }
+  stats.append(trainingRespec(profile,training,refresh));
   const moves=section('戰技 · 可裝備一種');
   for (const item of techniques) {
     row(moves,item,()=>profile.equipTechnique(item.id),(data,name,button)=>{

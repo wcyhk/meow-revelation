@@ -140,6 +140,7 @@ export class PlayerUI {
     };
     for(const [mode,name] of Object.entries(names)){const el=button(name,()=>load(mode));el.dataset.mode=mode;tabs.append(el);}
     root.append(tabs,info,body,node('p','player-note','每個難度、每個帳號只顯示最佳一局。層數優先，同層比較完成該層用時。無敵模式同練習場不入榜。'));
+    root.append(this.game.community.splitPanel());
     this.game.openModal({kind:'leaderboard',mark:'♛',kicker:'守燈者遠征',title:'遠征排行',content:root,
       buttons:[button('重新整理',()=>load([...tabs.children].find(el=>el.getAttribute('aria-pressed')==='true')?.dataset.mode??'vigil')),
         button('返回入口',()=>this.game.showCover(),'primary')]});

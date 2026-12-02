@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {validJourney} from '../eclipse/journey-checkpoints.mjs';
 import {MirrorMemory,decodeRelay,encodeRelay,isRelayBreak,sampleGhost} from '../eclipse/journey-modes.mjs';
-import {urgentThreat} from '../eclipse/battle-readability.mjs';
+import {BattleReadability,urgentThreat} from '../eclipse/battle-readability.mjs';
 
 const snapshot={floor:25,difficulty:'vigil',weapon:'qilin',relics:['moon'],hunted:[],
   routeSeed:123,arenaSeed:55,hp:100,ms:156000,kills:128,redraws:0,flags:{story:'試'},
@@ -30,4 +30,22 @@ const friendly={...near,delay:.05,friendly:{credit:'skill'}};
 const far={kind:'circle',x:10,z:8,radius:1,delay:.02,damage:12};
 assert.equal(urgentThreat([friendly,far,near],{x:1,z:.25}),near);
 assert.equal(urgentThreat([friendly,far,{...near,windup:{interrupted:true}}],{x:1,z:.25}),null);
+
+const warnings=[];
+const overlay=Object.create(BattleReadability.prototype);
+const canvas={hidden:false};
+const ctx=new Proxy(Object.create(null),{get:()=>()=>{}});
+const owner={x:2,z:0,hp:50};
+const hazard={x:10,z:10,kind:'circle',radius:1,delay:.65,damage:20,owner};
+const view={width:400,height:700,project:()=>({x:NaN,y:310})};
+Object.assign(overlay,{canvas,ctx,next:0,pinged:new WeakSet(),game:{
+  state:'play',view,hero:{x:0,z:0},hazards:[hazard],audio:{edgeWarning:pan=>warnings.push(pan)},
+}});
+overlay.render(50);
+assert.equal(canvas.hidden,true);
+assert.deepEqual(warnings,[]);
+view.project=()=>({x:485,y:340});
+overlay.render(88);
+assert.equal(canvas.hidden,false);
+assert.deepEqual(warnings,[.86]);
 console.log('Journey checkpoint variants, Unicode relay, personal route interpolation, combat echo and warning priority passed.');

@@ -1,6 +1,6 @@
-import {format,language,t as textForLocale} from './locale.mjs';
+import {format,language,matchesSearch,searchTerms,t as textForLocale} from './locale.mjs';
 import {blessingRankCap,blessings,schools} from './blessings.mjs?v=ascendant-1';
-import {blessingIcon} from './relic-interface.mjs?v=codex-1';
+import {blessingIcon,abilityFilter,relicAbilities} from './relic-interface.mjs?v=forest-foundry-1';
 import {seals} from './relic-gifts.mjs?v=ledger-1';
 import {practiceHighlights} from './relic-vfx.mjs';
 import {dailyBest,dailyLabels,dailyTime} from './daily-trial.mjs';
@@ -72,28 +72,31 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     drawStart();
   });
   head.dataset.practice='boss';
-  const quickFind=(card,select,items,placeholder)=>{
+  const quickFind=(card,select,items,placeholder,filter)=>{
     const find=element('input');
     find.type='search';
     find.placeholder=textForLocale(placeholder);
     find.setAttribute('aria-label',textForLocale(placeholder));
     const original=[...select.options];
-    const options=(search)=>original.filter((option,index)=>option.value===select.value||
-      (option.textContent+' '+textForLocale(items[index])+' '+items[index]).toLowerCase().includes(search));
-    find.addEventListener('input',()=>{
+    const update=()=>{
       const value=select.value;
-      select.replaceChildren(...options(find.value.trim().toLowerCase()));
+      select.replaceChildren(...original.filter((option,index)=>option.value===value||
+        (matchesSearch(items[index],find.value)&&(!filter||!filter.value||relicAbilities(weapons[index]).includes(filter.value)))));
       select.value=value;
-    });
+    };
+    find.addEventListener('input',update);
+    filter?.addEventListener('change',update);
     card.prepend(find);
   };
-  quickFind(enemyCard,head,heads.map(entry=>entry.floor?'主線 第 '+entry.floor+' 關':entry.source),'搜尋敵人');
+  quickFind(enemyCard,head,heads.map(entry=>searchTerms([entry.name,entry.id,entry.source,String(entry.floor??'')])),'搜尋敵人');
   const arm=formSelect(weaponCard,'神器',weapons.map(weapon=>[weapon.id,weapon.name]),draft.weapon.id,id=>{
     chooseWeapon(weapons.find(weapon=>weapon.id===id));
     draw();
   });
   arm.dataset.practice='weapon';
-  quickFind(weaponCard,arm,weapons.map(weapon=>weapon.skill+' '+weapon.role),'搜尋神器或技能');
+  const skillFilter=abilityFilter();
+  weaponCard.prepend(skillFilter);
+  quickFind(weaponCard,arm,weapons.map(weapon=>searchTerms([weapon.name,weapon.skill,weapon.role,weapon.id])),'搜尋神器或技能',skillFilter);
   const enemyDetails=element('div','practice-pick-detail');
   const weakness=element('p');
   const bossInspect=element('button','secondary','預覽頭目');

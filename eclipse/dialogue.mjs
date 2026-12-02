@@ -1,4 +1,5 @@
 import {t as textForLocale} from './locale.mjs';
+import {readComfort,readingDelay} from './comfort-settings.mjs';
 const characters={
   narrator:'旁白',
   hero:'守燈貓',
@@ -63,7 +64,9 @@ export function dialoguePanel({title,location,scene,finishLabel,onFinish,summary
   speech.setAttribute('aria-live','polite');
   speech.setAttribute('aria-atomic','true');
   const text=element('p','vn-line');
-  speech.append(speaker,text);
+  const spoken=element('span','comfort-screen-reader');
+  text.setAttribute('aria-hidden','true');
+  speech.append(speaker,text,spoken);
   const controls=element('div','vn-controls');
   const skip=button('vn-tool vn-skip','快進');
   const next=button('vn-next','繼續');
@@ -89,10 +92,51 @@ export function dialoguePanel({title,location,scene,finishLabel,onFinish,summary
   let selected=null;
   let visible=scene.cast[0];
   let finished=false;
+  const comfort=readComfort();
+  let revealTimer,autoTimer,revealing=false,completeText='';
   const transcript=[];
 
   function atChoice() {
     return !selected&&scene.options?.length&&index===lines.length-1;
+  }
+
+  function clearTimers(){
+    clearTimeout(revealTimer);
+    clearTimeout(autoTimer);
+  }
+
+  function finishText(){
+    clearTimeout(revealTimer);
+    text.textContent=completeText;
+    revealing=false;
+  }
+
+  function startText(copy){
+    clearTimers();
+    completeText=copy;
+    spoken.textContent=copy;
+    const delay=readingDelay(comfort.reading),chars=[...copy];
+    let shown=0;
+    const advance=()=>{
+      if(comfort.auto&&!atChoice()&&index<lines.length-1){
+        autoTimer=setTimeout(()=>{
+          if(root.isConnected&&history.hidden&&!document.hidden&&!atChoice())next.click();
+        },Math.max(1600,Math.min(5800,chars.length*48)));
+      }
+    };
+    if(!delay||matchMedia('(prefers-reduced-motion: reduce)').matches){
+      finishText();advance();return;
+    }
+    text.textContent='';
+    revealing=true;
+    const type=()=>{
+      if(!root.isConnected)return;
+      shown+=2;
+      text.textContent=chars.slice(0,shown).join('');
+      if(shown>=chars.length){revealing=false;advance();}
+      else revealTimer=setTimeout(type,delay*2);
+    };
+    revealTimer=setTimeout(type,delay);
   }
 
   function render() {
@@ -119,7 +163,7 @@ export function dialoguePanel({title,location,scene,finishLabel,onFinish,summary
     }
     if(artwork||scene.art)root.dataset.view=entry.speaker==='narrator'?'illustration':'portrait';
     speaker.textContent=textForLocale(names[entry.speaker]);
-    text.textContent=textForLocale(entry.text);
+    startText(textForLocale(entry.text));
     transcript.push({name:names[entry.speaker],text:entry.text});
     const choices=atChoice();
     options.hidden=!choices;
@@ -157,8 +201,10 @@ export function dialoguePanel({title,location,scene,finishLabel,onFinish,summary
   }
   next.addEventListener('click',()=>{
     if(finished||atChoice()) return;
+    if(revealing){finishText();return;}
     if(index===lines.length-1) {
       finished=true;
+      clearTimers();
       onFinish(selected);
       return;
     }
@@ -174,6 +220,8 @@ export function dialoguePanel({title,location,scene,finishLabel,onFinish,summary
 
   function showHistory(open) {
     if(open) {
+      clearTimers();
+      finishText();
       log.replaceChildren(...transcript.map(entry=>{
         const row=element('li','vn-log-entry');
         row.append(element('strong','vn-log-name',entry.name),element('span','vn-log-line',entry.text));

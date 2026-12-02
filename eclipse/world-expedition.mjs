@@ -1,5 +1,6 @@
 import {ExpeditionRoomArt,roomWallBlocks} from './expedition-room-art.mjs';
 import {local} from './journey-copy.mjs';
+import {ExplorationFeatures} from './exploration-features.mjs';
 import {t} from './locale.mjs';
 import {fieldNotes} from './objectives.mjs?v=bestiary-1';
 
@@ -134,6 +135,7 @@ export class WorldExpedition {
     this.art=new ExpeditionRoomArt(game.view.scene);
     this.memory=new FallenLanternMemory(storage);
     this.choices={};
+    this.exploration=new ExplorationFeatures(this,storage);
   }
 
   active(){
@@ -146,6 +148,7 @@ export class WorldExpedition {
     this.choices=normalizeWorldChoices(saved?.worldChoices);
     this.recovered=new Set();
     this.memory.refresh();
+    this.exploration.start(saved);
   }
 
   clearRoom(){
@@ -153,6 +156,7 @@ export class WorldExpedition {
     this.candle=this.remnant=this.chamber=null;
     this.followupApplied=false;
     this.art.clear();
+    this.exploration.clear();
   }
 
   enter(bossLayout){
@@ -172,6 +176,7 @@ export class WorldExpedition {
       }
     }
     if(stage.boss&&chamberFloors.has(stage.floor))this.installChamber(bossLayout?.());
+    this.exploration.enter();
   }
 
   openSpot(points){
@@ -199,8 +204,9 @@ export class WorldExpedition {
     }
   }
 
-  blocked(point,margin){
-    return !!this.chamber&&roomWallBlocks(this.chamber,this.chamber.opened,point,margin);
+  blocked(point,margin,previous){
+    return (!!this.chamber&&roomWallBlocks(this.chamber,this.chamber.opened,point,margin))||
+      this.exploration.blocked(point,margin,previous);
   }
 
   chamberHint(){return this.chamber?[copy.chamber,copy.fracture]:null;}
@@ -291,7 +297,7 @@ export class WorldExpedition {
       return {label:copy.fracture,act:()=>this.game.announce(copy.chamber,copy.fracture,'',1.5)};
     if(chamber?.opened&&!chamber.read&&Math.abs(hero.x-chamber.x)<1.20&&Math.abs(hero.z-(chamber.z-1.86))<.75)
       return {label:copy.read,act:()=>this.readChamber()};
-    return null;
+    return this.exploration.interaction();
   }
 
   prompt(input){

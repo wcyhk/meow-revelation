@@ -6,6 +6,8 @@ export function summonEnemy(game,unit){
 }
 
 export function strongestSummonTarget(game,origin,range,canReach){
+  const commanded=game.workshop?.focus();
+  if(commanded&&summonGap(origin,commanded)<=range&&(!canReach||canReach(commanded)))return commanded;
   let chosen,chosenTier=-1,chosenHp=0,chosenHurt=0,chosenGap=range;
   for(const foe of game.enemies){
     if(!summonEnemy(game,foe))continue;
@@ -22,6 +24,8 @@ export function strongestSummonTarget(game,origin,range,canReach){
 }
 
 export function focusSummon(game,tracker,origin,range=Infinity){
+  const commanded=game.workshop?.focus();
+  if(commanded&&summonGap(origin,commanded)<=range)return commanded;
   if(game.t>=(tracker.searchAt??0)||tracker.target&&
     (!summonEnemy(game,tracker.target)||summonGap(origin,tracker.target)>range)){
     tracker.target=strongestSummonTarget(game,origin,range);

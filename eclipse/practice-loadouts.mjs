@@ -12,6 +12,22 @@ function allowedBlessings(weapon){
   return new Map((weapon.blessing?[...blessings,weapon.blessing]:blessings).map(boon=>[boon.id,boon]));
 }
 
+export function sharePractice(draft){
+  const data={weapon:draft.weapon.id,boss:draft.boss.id,phase:draft.phase,ranks:[...draft.ranks]};
+  const bytes=new TextEncoder().encode(JSON.stringify(data));
+  return 'MEOWP1-'+btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/u,'');
+}
+
+export function readSharedPractice(input,weapons,bosses,describe){
+  const code=String(input??'').trim();
+  if(code.length>12000||!/^MEOWP1-[\w-]+$/u.test(code))return null;
+  try{
+    const raw=atob(code.slice(7).replaceAll('-','+').replaceAll('_','/'));
+    const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(raw,char=>char.charCodeAt(0))));
+    return resolvePracticeLoadout({...data,name:'MEOWP1'},weapons,bosses,describe);
+  }catch{return null;}
+}
+
 export function resolvePracticeLoadout(saved,weapons,bosses,describe){
   if(!saved||!cleanName(saved.name))return null;
   const name=cleanName(saved.name);
@@ -116,7 +132,27 @@ export class PracticeLoadouts {
       if(ok){name.value='';paint();}
     });
     form.append(label,save);
-    panel.append(summary,form,feedback,list);
+    const shares=node('section');shares.className='loadout-share';
+    const shareLabel=node('label',local('練習配搭分享碼','练习搭配分享码','Practice loadout code','練習セットコード'));
+    const code=node('input');code.maxLength=12000;code.autocomplete='off';code.spellcheck=false;
+    shareLabel.append(code);
+    const make=node('button',local('產生同複製','生成并复制','Create and copy','発行してコピー'));
+    make.className='secondary';
+    make.addEventListener('click',async()=>{
+      code.value=sharePractice(draft);code.select();
+      try{await navigator.clipboard.writeText(code.value);}
+      catch{/* The visible field can still be copied. */}
+    });
+    const apply=node('button',local('套用分享碼','应用分享码','Use share code','コードを適用'));
+    apply.className='secondary';
+    apply.addEventListener('click',()=>{
+      const preset=readSharedPractice(code.value,weapons,bosses,describe);
+      if(preset)load(preset);
+      feedback.textContent=preset?local('已套用分享配搭。','已应用分享搭配。','Shared loadout applied.','共有セットを適用しました。'):
+        local('分享碼無效。','分享码无效。','Invalid share code.','無効なコードです。');
+    });
+    shares.append(shareLabel,make,apply);
+    panel.append(summary,form,shares,feedback,list);
     paint();
     return panel;
   }

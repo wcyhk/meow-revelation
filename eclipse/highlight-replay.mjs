@@ -1,5 +1,6 @@
 import {local} from './journey-copy.mjs';
 import {t as textForLocale} from './locale.mjs';
+import {photoControls} from './replay-photo.mjs';
 
 const seconds=7;
 const sampleInterval=1/15;
@@ -271,7 +272,7 @@ export function highlightButton(replay,view,visuals=[]){
   return button;
 }
 
-function paintFrame(ctx,backdrop,replay,atlas,index,absolute){
+function paintFrame(ctx,backdrop,replay,atlas,index,absolute,labels=true){
   const current=replay.frames[index],next=replay.frames[index+1];
   const mix=next?(absolute-current.time)/(next.time-current.time):0;
   ctx.drawImage(backdrop.image,0,0);
@@ -289,7 +290,7 @@ function paintFrame(ctx,backdrop,replay,atlas,index,absolute){
     ctx.lineWidth=3;
     ctx.beginPath();ctx.ellipse(x,y,16+age*47,8+age*24,0,0,Math.PI*2);ctx.stroke();
     ctx.font='bold 17px sans-serif';ctx.textAlign='center';
-    ctx.fillText(event.label?textForLocale(event.label):eventCopy(event.kind),x,y-48-age*18);
+    if(labels)ctx.fillText(event.label?textForLocale(event.label):eventCopy(event.kind),x,y-48-age*18);
     ctx.restore();
   }
 }
@@ -412,6 +413,11 @@ function openReplay(replay,view,visuals){
   const seek=next=>{elapsedTime=Math.max(0,Math.min(next,duration));index=0;};
   const refresh=()=>{if(!animation)animation=requestAnimationFrame(draw);};
   setPlaying(playing);
+  output.append(photoControls(canvas,()=>{
+    setPlaying(false);
+    const frame=index,time=begin+elapsedTime;
+    return (context,labels)=>{if(backdrop)paintFrame(context,backdrop,replay,view?.atlas,frame,time,labels);};
+  },textForLocale(replay.stage.name)));
   timeline.addEventListener('input',()=>{seek(Number(timeline.value));setPlaying(false);refresh();});
   toggle.addEventListener('click',()=>{if(elapsedTime>=duration)seek(0);stamp=undefined;setPlaying(!playing);refresh();});
   exportButton.addEventListener('click',async()=>{

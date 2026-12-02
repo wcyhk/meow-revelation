@@ -12,6 +12,7 @@ const active = (game,parts=false) => {
   const anchors=game.bossArena?.targets;
   const rope=game.roomReversal?.rope;
   const targets=[...(anchors??[]),...foes,...game.breakables()];
+  if(game.advancedCombat?.target)targets.push(game.advancedCombat.target);
   if(rope?.hp>0)targets.push(rope);
   if(parts&&game.battleTechniques)targets.unshift(...game.battleTechniques.parts(game));
   return targets;
@@ -116,7 +117,7 @@ function bowShot(game,origin,dx,dz,reach,move,tint,heavy,land,confirm) {
 
 export const basicReach=game=>game.hero.reach*(game.hero.relicGiantUntil>game.t?1.38:1);
 
-export function strikeWith(game,dx,dz,move=comboMove(game.weapon,game.hero.combo),powerScale=1,confirm,onContact) {
+export function strikeWith(game,dx,dz,move=comboMove(game.weapon,game.hero.combo),powerScale=1,confirm,onContact,strike) {
   const {hero:h,view,weapon:arm}=game;
   const finish=h.combo===3;
   const targets=active(game,true);
@@ -126,9 +127,15 @@ export function strikeWith(game,dx,dz,move=comboMove(game.weapon,game.hero.combo
   game.battleTechniques?.deflect(game,dx,dz,move,h.combo,reach);
   const power=h.damage*(finish?h.finisher:h.combo===2?1.12:1)*(h.surge>0?1.3:1)*(h.relicGiantUntil>game.t?1.35:1)
     *powerScale*(counter?1.63:1);
-  const weight=finish?'heavy':'light';
-  const land=(unit,scale=1,origin=source,force=move.force)=>game.hit(unit,power*scale,origin,force,
-    counter?0xaceaff:arm.tone,weight,unit.kind==='bossPart'?undefined:onContact,'basic');
+  const charge=move.stanceCharge??0;
+  const weight=finish||charge===1?'heavy':'light';
+  const land=(unit,scale=1,origin=source,force=move.force)=>{
+    const spot=scale===1?game.advancedCombat?.sweetSpot(arm,move,source,unit,reach):null;
+    const hit=game.hit(unit,power*scale*(1+charge*.39)*(spot?.power??1),origin,force*(spot?.force??1),
+      counter?0xaceaff:arm.tone,weight,unit.kind==='bossPart'?undefined:onContact,'basic',undefined,strike);
+    if(hit&&spot)game.advancedCombat.sweetImpact(unit,origin,spot);
+    return hit;
+  };
   let hits=0;
   if (move.shape==='arrow') {
     bowShot(game,source,dx,dz,reach,move,arm.tone,finish,land,confirm);

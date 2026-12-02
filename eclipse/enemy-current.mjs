@@ -381,7 +381,7 @@ export function enemyCurrent(root,bounds,{tint,effect,shape,field,pao,mobile,wea
       if(newRelease)lastRelease=motion;
       uniforms.weaponPower.value=(wind>.01?T.MathUtils.smoothstep(wind,.12,1):strike*.62)*(subdued?.55:1);
       const elapsed=T.MathUtils.clamp(time-(lastPose??time),0,.055);
-      const speed=(2.4+uniforms.weaponPower.value*6.5)*(subdued?.52:1);
+      const speed=(2.4+uniforms.weaponPower.value*6.5+strike*2.25)*(subdued?.52:1);
       uniforms.ringSpin.value=(uniforms.ringSpin.value+elapsed*speed)%(Math.PI*2);
       idleClock=(idleClock+elapsed)%idlePeriod;
       for(let i=0;i<links.length;i++){

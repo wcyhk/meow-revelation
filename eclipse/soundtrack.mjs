@@ -191,7 +191,7 @@ export class Soundtrack {
       this.gain=context.createGain();
       this.gain.gain.value=0;
       this.level=0;
-      this.source.connect(this.gain).connect(this.audio.master);
+      this.source.connect(this.gain).connect(this.audio.musicBus??this.audio.master);
     }
     const level=active?(this.audio.counterDuck?.34:.78):0;
     if(this.level!==level){

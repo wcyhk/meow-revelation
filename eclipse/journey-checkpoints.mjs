@@ -16,6 +16,12 @@ const storyWitness=value=>value===undefined||(record(value)&&Array.isArray(value
   &&Array.isArray(value.rescued)&&value.rescued.length<=3&&value.rescued.every(id=>['rationer','waterwright','smith'].includes(id)));
 const worldChoices=value=>value===undefined||record(value)&&Object.entries(value).every(([floor,choice])=>
   (floor==='10'||floor==='40')&&(choice==='free'||choice==='bind'));
+const exploration=value=>value===undefined||record(value)&&floorList(value.claimed)
+  &&Array.isArray(value.supports)&&value.supports.length<=10
+  &&value.supports.every(chapter=>Number.isInteger(chapter)&&chapter>=0&&chapter<=9)
+  &&record(value.dispatch)&&Object.entries(value.dispatch).every(([chapter,helper])=>
+    /^[0-9]$/.test(chapter)&&['rationer','waterwright','smith'].includes(helper))
+  &&typeof value.armour==='boolean';
 const bossMemory=value=>value===undefined||(record(value)
   &&Number.isInteger(value.floor)&&numeric(value.floor,1,100)&&Number.isInteger(value.phase)&&numeric(value.phase,0,2)
   &&['hunter','visitor'].every(key=>value[key]===undefined||typeof value[key]==='string')
@@ -32,10 +38,11 @@ export const validJourney=(entry,anyFloor=false)=>record(entry)
   &&['routeSeed','arenaSeed'].every(name=>numeric(entry[name],0,0xffffffff))
   &&['hp','ms','kills','redraws'].every(name=>numeric(entry[name]))
   &&entry.hp>0&&pairs(entry.flags,value=>typeof value==='string')&&pairs(entry.training,value=>numeric(value,0,25))
-  &&Array.isArray(entry.journal)&&entry.journal.length<=20&&entry.journal.every(row=>record(row)
+  &&Array.isArray(entry.journal)&&entry.journal.length<=21&&entry.journal.every(row=>record(row)
     &&['title','record','chapter'].every(name=>typeof row[name]==='string'))
   &&textList(entry.skills)&&floorList(entry.relicDetours)&&floorList(entry.rewardedFloors)
   &&routeBranches(entry.routeBranches)&&convertedChapters(entry.convertedChapters)&&storyWitness(entry.storyWitness)&&worldChoices(entry.worldChoices)
+  &&exploration(entry.exploration)
   &&(entry.pursuitEchoes===undefined||textList(entry.pursuitEchoes));
 
 export class JourneyCheckpoints {

@@ -1400,7 +1400,8 @@ export class Scenery {
     }
     visual.footPhase=foot;
     const fall=spec.fall??0;
-    art.position.set(x,.02+fall*.055,z);
+    const terrain=unit.terrainLift??0;
+    art.position.set(x,.02+fall*.055+terrain,z);
     const roll = spec.roll || 0;
     const displayedHeight = figureHeight * (spec.squash || 1);
     art.position.addScaledVector(this.cameraUp,(displayedHeight*.45+breath)*(1-fall));
@@ -1434,9 +1435,9 @@ export class Scenery {
       relicCrown.rotation.set(-PI/2,0,this.time*.38);
       relicCrown.scale.setScalar(spec.phase?2.83:2.22);
     }
-    shade.position.set(x,.022,z+.03);
+    shade.position.set(x,.022+terrain,z+.03);
     shade.material.opacity=(.73+fall*.14)*Math.max(.52,1-breath*.35)*(spec.fade??1);
-    rim.position.set(x,.027,z);
+    rim.position.set(x,.027+terrain,z);
     rim.material.color.setHex(spec.rim || 0xc48747);
     rim.material.opacity = (spec.aura ?? .12) * (spec.fade ?? 1);
     if (visual.weapon) {
@@ -1447,6 +1448,7 @@ export class Scenery {
       model.rotation.set(profile.pitch, direction*(.32+Math.sin(this.time*3.2)*.08),
         direction*(profile.turn+(spec.frame===1?-.32:0)+(spec.sway??0)*1.3-(spec.lag??0)*2.2)+roll*.75);
       const grip=spec.grip;
+      const stance=spec.stance??0;
       const shot=spec.shot??(grip?.projectile?grip:null);
       if(mount&&shot&&!fall){
         aimMount(model,mount,shot.dx,shot.dz);
@@ -1464,6 +1466,10 @@ export class Scenery {
           model.rotation.set(-.21-grip.pitch*.31,yaw,
             direction*(grip.roll+profile.turn*.22));
         }
+      }else if(stance){
+        weaponPoint.set(unit.dx*.62,.76,unit.dz*.62).normalize();
+        if(mount)aimMount(model,mount,unit.dx,unit.dz);
+        else model.quaternion.setFromUnitVectors(weaponUp,weaponPoint);
       }
       if (fall>0) {
         handPoint.y=Math.max(.10,handPoint.y);
@@ -1475,7 +1481,7 @@ export class Scenery {
       }
       visual.weapon.posed=true;
       if (mount?.axis===bowForward) shapeBow(model,grip?.draw??0,grip?.nocked??false);
-      const charge=grip?.charge??0;
+      const charge=grip?.charge??stance*.70;
       const {core,edge}=model.userData.finishes;
       const sinceCast=this.time-(unit.forgeFlareAt??-1);
       const flare=sinceCast>=0&&sinceCast<.46?(1-sinceCast/.46)**2:0;
@@ -1666,7 +1672,7 @@ export class Scenery {
   setWard(hero) {
     this.ward.visible=hero.ward>0||!!hero.linkGuard;
     if (!this.ward.visible) return;
-    this.ward.position.set(hero.x,0,hero.z);
+    this.ward.position.set(hero.x,hero.terrainLift??0,hero.z);
     const shell=this.ward.userData.shell;
     shell.rotation.y=this.time*.48;
     shell.material.uniforms.time.value=this.time;
@@ -2603,13 +2609,14 @@ export class Scenery {
       this.frameBosses(hero,enemies,dt);
       const frame=this.bossFrame;
       this.shake *= Math.exp(-dt * 12);
-      const subdued=this.feedback.subdued;
+      const steady=this.comfort?.steady;
+      const subdued=this.feedback.subdued||steady;
       const boss=arena?.boss,fallMix=subdued?0:battleCloseupMix(closeup);
       const shot=closeup?fallMix:wardenShotMix(boss,subdued);
-      const wideZoom=frame.zoom*(subdued?1:1+this.shake*.055*(1-shot));
+      const wideZoom=steady?1:frame.zoom*(subdued?1:1+this.shake*.055*(1-shot));
       this.camera.position.copy(sceneAngle).multiplyScalar(28).add(this.focus);
-      this.camera.position.x+=frame.x;
-      this.camera.position.addScaledVector(this.cameraUp,frame.y);
+      this.camera.position.x+=steady?0:frame.x;
+      this.camera.position.addScaledVector(this.cameraUp,steady?0:frame.y);
       const zoom=!shot?wideZoom:closeup?frameBattleCloseup(this.camera,closeup,wideZoom,shot):
         frameWardenShot(this.camera,boss,wideZoom,shot);
       if(Math.abs(zoom-this.camera.zoom)>.0004||zoom===1&&this.camera.zoom!==1){
@@ -2617,8 +2624,10 @@ export class Scenery {
         this.camera.updateProjectionMatrix();
       }
       const {x,y}=this.feedback.offset;
-      this.camera.position.x+=x*(1-shot);
-      this.camera.position.addScaledVector(this.cameraUp,y*(1-shot));
+      if(!steady){
+        this.camera.position.x+=x*(1-shot);
+        this.camera.position.addScaledVector(this.cameraUp,y*(1-shot));
+      }
       this.camera.updateMatrixWorld();
       const focus=closeup?.subject??boss;
       this.cutaway.place(shot?T.MathUtils.lerp(hero.x,focus.x,shot):hero.x,
@@ -2653,6 +2662,12 @@ export class Scenery {
   }
 
   render(dt, hero, paused=false, freezeWarnings=false, enemies=[],closeup=null) {
+    if(this.comfort?.battery&&!paused){
+      this.deferredFrame=(this.deferredFrame??0)+dt;
+      if(this.deferredFrame<.033)return;
+      dt=this.deferredFrame;
+    }
+    this.deferredFrame=0;
     this.updateFrame(dt,hero,paused,freezeWarnings,enemies,closeup);
     this.combatSpellFx.render(this.renderer,this.scene,this.camera);
     this.backdropDirty=false;
@@ -2725,8 +2740,11 @@ export class Scenery {
     const {items,geometry,buffer}=motes;
     const data=buffer.array;
     const pixelRatio=this.renderer.getPixelRatio();
+    const lowPower=this.comfort?.battery;
+    const horizontal=(this.camera.right+1.3)/this.camera.zoom;
+    const vertical=(this.camera.top+2)/this.camera.zoom;
     if(!dt&&motes.uploaded===motes.cursor&&motes.pixelRatio===pixelRatio)return;
-    if (ambient&&Math.random() < dt * 15) {
+    if (ambient&&Math.random() < dt * (lowPower?6:15)) {
       const x = (Math.random() - .5) * 28;
       const z = (Math.random() - .5) * 24;
       const point = items[this.motes.cursor++ % items.length];
@@ -2746,6 +2764,8 @@ export class Scenery {
       p.y += p.dy*dt;
       p.dy -= p.gravity*dt;
       if(p.life<=0)continue;
+      if(lowPower&&(Math.abs(p.x-this.focus.x)>horizontal||
+        Math.abs((p.y-followHeight)*sceneAngle.z-(p.z-this.focus.z)*sceneAngle.y)>vertical))continue;
       const j=active++*buffer.stride;
       data[j]=p.x;data[j+1]=p.y;data[j+2]=p.z;
       data[j+3]=p.r;data[j+4]=p.g;data[j+5]=p.b;

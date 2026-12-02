@@ -84,11 +84,15 @@ function normalize(raw) {
     const old=raw?.records?.[mode];
     return [mode,{cleared:integer(old?.cleared,100),reached:integer(old?.reached,100),fastest:integer(old?.fastest)||null}];
   }));
+  const allocation=Object.fromEntries(training.map(item=>[item.id,integer(raw?.training?.[item.id],item.costs.length)]));
+  const purchased=Object.fromEntries(training.map(item=>[item.id,integer((raw?.trainingUnlocks??raw?.training)?.[item.id],item.costs.length)]));
+  const total=levels=>Object.values(levels).reduce((sum,level)=>sum+level,0);
   const data={
     gold:integer(raw?.gold),
     dailyGoldDate:isDailyDate(raw?.dailyGoldDate)?raw.dailyGoldDate:null,
     practiceMedals:normalizeMedals(raw?.practiceMedals),
-    training:Object.fromEntries(training.map(item=>[item.id,integer(raw?.training?.[item.id],item.costs.length)])),
+    training:total(allocation)===total(purchased)?allocation:{...purchased},
+    trainingUnlocks:purchased,
     techniques:owned,
     technique:owned.includes(raw?.technique)?raw.technique:null,
     branchSkills:branches.flatMap(branch=>branch.skills.filter(skill=>learned.includes(skill.id)
@@ -179,11 +183,23 @@ export class Progression {
     const item=training.find(entry=>entry.id===id);
     if (!item) return false;
     return this.change(data=>{
-      const level=data.training[id];
-      const cost=item.costs[level];
-      if (cost===undefined||data.gold<cost) return false;
+      const priceLevel=data.trainingUnlocks[id];
+      const cost=item.costs[priceLevel];
+      if (cost===undefined||data.training[id]>=item.costs.length||data.gold<cost) return false;
       data.gold-=cost;
+      data.trainingUnlocks[id]++;
       data.training[id]++;
+      return true;
+    });
+  }
+
+  respecTraining(allocation){
+    if(!allocation||training.some(item=>!Number.isInteger(allocation[item.id])||allocation[item.id]<0||
+      allocation[item.id]>item.costs.length))return false;
+    return this.change(data=>{
+      const total=key=>training.reduce((sum,item)=>sum+key[item.id],0);
+      if(total(allocation)!==total(data.trainingUnlocks))return false;
+      data.training=Object.fromEntries(training.map(item=>[item.id,allocation[item.id]]));
       return true;
     });
   }

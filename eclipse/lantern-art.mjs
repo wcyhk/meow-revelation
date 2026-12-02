@@ -144,14 +144,15 @@ export class LanternArt {
 
   tick(hero,time,stage,dt) {
     if(!hero)return;
-    if(this.skin!==hero.lanternStyle){
+    if(this.skin!==hero.lanternStyle||this.masteryInk!==hero.masteryInk){
       this.skin=hero.lanternStyle;
+      this.masteryInk=hero.masteryInk;
       const palette=lanternPalette[this.skin]??lanternPalette.original;
       this.standardLamp.visible=this.skin!=='moonless';
       this.moonless.lantern.visible=this.skin==='moonless';
-      this.flame.material.color.setHex(palette.flame);
-      this.light.color.setHex(palette.light);
-      this.glow.material.color.setHex(palette.glow);
+      this.flame.material.color.setHex(this.masteryInk??palette.flame);
+      this.light.color.setHex(this.masteryInk??palette.light);
+      this.glow.material.color.setHex(this.masteryInk??palette.glow);
       this.mask.style.setProperty('--lamp-wash',palette.wash);
     }
     const fall=hero.reaction?.kind==='fall';
@@ -187,7 +188,10 @@ export class LanternArt {
       const open=this.route.ready;
       this.threshold.visible=open&&this.route.found;
       this.exit.tick(open,time,dt);
-      if(this.threshold.visible)this.threshold.material.opacity=.29+Math.sin(time*2.3)*.045;
+      if(this.threshold.visible){
+        const outdoors=this.view.comfort?.outdoor;
+        this.threshold.material.opacity=(outdoors?.77:.29)+Math.sin(time*2.3)*.045;
+      }
       for(const [object,model] of this.broken){
         model.rotation.z=(1-object.hp/object.maxHp)*.16*Math.sin(time*15+object.x);
       }

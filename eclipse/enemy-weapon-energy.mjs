@@ -23,31 +23,45 @@ function glowingFinish(original,uniforms){
   const material=original.clone();
   const compile=original.onBeforeCompile;
   const shaderKey=original.customProgramCacheKey();
-  material.customProgramCacheKey=()=>shaderKey+'|weapon-emission';
+  material.customProgramCacheKey=()=>shaderKey+'|weapon-forged-current';
   material.onBeforeCompile=function(shader,renderer){
     compile.call(this,shader,renderer);
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
       attribute float weaponDistance;
-      varying float vWeaponDistance;`).replace('#include <begin_vertex>',`#include <begin_vertex>
-      vWeaponDistance=weaponDistance;`);
+      varying float vWeaponDistance;
+      varying vec2 vWeaponGrain;`).replace('#include <begin_vertex>',`#include <begin_vertex>
+      vWeaponDistance=weaponDistance;
+      vWeaponGrain=vec2(dot(position,vec3(.71,.21,.61)),dot(position,vec3(-.58,.73,.35)));`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       varying float vWeaponDistance;
+      varying vec2 vWeaponGrain;
       uniform vec3 weaponTint,weaponHeart;
       uniform float weaponClock,weaponCharge,weaponRelease,weaponStage,weaponIdlePulse,weaponLive;`)
+      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        float turned = vWeaponGrain.x*39.+vWeaponGrain.y*11.;
+        float brush=(.5+.5*sin(turned))*(1.-smoothstep(.55,2.5,fwidth(turned)));
+        float polished=smoothstep(.18,.92,vWeaponDistance);
+        float steel=smoothstep(.19,.48,metalness);
+        roughnessFactor=clamp(roughnessFactor+steel*(.098*brush-.135*polished),.14,1.);`)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-        float energized=smoothstep(.24,.70,vWeaponDistance);
+        float energized=smoothstep(.22,.69,vWeaponDistance);
         float edge=clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.);
         float rimGlow=edge*edge;
         float seam=pow(edge,5.);
         float tipHeat=smoothstep(.59,.96,vWeaponDistance);
-        float flow=pow(.5+.5*cos(vWeaponDistance*15.-weaponClock*2.),5.);
-        float shard=pow(.5+.5*cos(vWeaponDistance*49.+sin(vWeaponDistance*29.)*.7-weaponClock*2.3),13.);
-        float mantle=(.051+.21*weaponCharge+rimGlow*(.25+.34*weaponCharge)+tipHeat*.075)*energized;
-        float vein=energized*flow*(.14+.40*weaponCharge);
+        float surge=vWeaponDistance*18.-weaponClock*(2.1+2.6*weaponCharge);
+        float flow=pow(.5+.5*cos(surge),4.);
+        float etch=vWeaponDistance*46.+abs(fract(vWeaponGrain.y*4.8)*2.-1.)*6.2;
+        float incised=(1.-smoothstep(.055,.20,abs(fract(etch*.15915)-.5)))
+          *(1.-smoothstep(.7,3.,fwidth(etch)));
+        float shard=pow(.5+.5*cos(surge*2.2+vWeaponGrain.x*9.),8.);
+        float mantle=(.053+.18*weaponCharge+rimGlow*(.26+.37*weaponCharge)+tipHeat*.072)*energized;
+        float vein=energized*flow*(.084+.26*weaponCharge+incised*(.17+.32*weaponCharge));
         totalEmissiveRadiance+=weaponTint*(mantle+vein*.73+energized*seam*.36)*(1.+weaponStage*.19)*weaponLive;
-        float hotEdge=energized*(tipHeat*.052+seam*(.21+shard*.34)+weaponIdlePulse*(.052+tipHeat*.10));
-        totalEmissiveRadiance+=weaponHeart*(hotEdge+vein*.30+weaponRelease*energized*(.25+.74*rimGlow))*weaponLive;`);
+        float hotEdge=energized*(tipHeat*.045+seam*(.21+shard*.28)+weaponIdlePulse*(.062+tipHeat*.10));
+        float discharge=weaponRelease*energized*(.20+.50*rimGlow+.28*tipHeat*shard);
+        totalEmissiveRadiance+=weaponHeart*(hotEdge+vein*.32+discharge)*weaponLive;`);
   };
   return material;
 }

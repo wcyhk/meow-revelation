@@ -2,6 +2,7 @@ import {huntById} from './relic-arsenal.mjs?v=weapon-audit-1';
 import {PulseScore} from './score.mjs?v=opening-pace-1';
 import {playWardenVoice} from './warden-voices.mjs';
 import {playRelicVoice} from './relic-voices.mjs?v=forged-arsenal-1';
+import {readComfort} from './comfort-settings.mjs';
 
 const attackVoices={
   tiger:{noise:2160,pitch:219,shape:'triangle'},
@@ -26,6 +27,7 @@ export class Audio {
     this.danger = false;
     this.dread = 0;
     this.lastImpact = Object.create(null);
+    this.mixSettings=readComfort();
   }
 
   get active() {return this.playing;}
@@ -40,7 +42,7 @@ export class Audio {
     if (this.context) {
       this.soundtrack?.sync(true);
       if (this.context.state === 'suspended') await this.context.resume();
-      await this.score.connect(this.context,this.master);
+      await this.score.connect(this.context,this.musicBus??this.master);
       this.update();
       return;
     }
@@ -50,13 +52,23 @@ export class Audio {
     const master = this.master = context.createGain();
     const limiter = context.createDynamicsCompressor();
     master.gain.value = this.muted ? 0 : .43;
-    master.connect(limiter).connect(context.destination);
+    master.connect(limiter);
+    const mono=this.monoBus=context.createGain();
+    mono.channelCount=1;
+    mono.channelCountMode='explicit';
+    this.limiter=limiter;
+    for(const [name,key] of [['musicBus','music'],['impactBus','impact'],['warningBus','warning']]){
+      const bus=this[name]=context.createGain();
+      bus.gain.value=this.mixSettings[key]/100;
+      bus.connect(master);
+    }
+    this.configureMix(this.mixSettings);
     this.noise = context.createBuffer(1, Math.ceil(context.sampleRate * .32), context.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let index=0; index<data.length; index++) data[index] = Math.random() * 2 - 1;
     this.soundtrack?.sync(true);
     await context.resume();
-    await this.score.connect(context,master);
+    await this.score.connect(context,this.musicBus);
     this.update();
   }
 
@@ -65,6 +77,20 @@ export class Audio {
     if (this.context) this.master.gain.setTargetAtTime(this.muted ? 0 : .43,this.context.currentTime,.04);
     this.update();
     return this.muted;
+  }
+
+  configureMix(settings){
+    this.mixSettings=settings;
+    if(!this.context||!this.limiter)return;
+    const {currentTime,destination}=this.context;
+    for(const [bus,key] of [[this.musicBus,'music'],[this.impactBus,'impact'],[this.warningBus,'warning']])
+      bus.gain.setTargetAtTime(settings[key]/100,currentTime,.04);
+    if(this.monoActive===settings.mono)return;
+    this.monoActive=settings.mono;
+    this.limiter.disconnect();
+    this.monoBus.disconnect();
+    if(settings.mono)this.limiter.connect(this.monoBus).connect(destination);
+    else this.limiter.connect(destination);
   }
 
   note(freq, endFreq, when, duration, volume, shape = 'sine', attack = .012) {
@@ -77,7 +103,7 @@ export class Audio {
     envelope.gain.setValueAtTime(.0001,when);
     envelope.gain.exponentialRampToValueAtTime(volume,when+attack);
     envelope.gain.exponentialRampToValueAtTime(.0001,when+duration);
-    osc.connect(envelope).connect(this.master);
+    osc.connect(envelope).connect(this.cueBus??this.impactBus??this.master);
     osc.start(when);
     osc.stop(when+duration);
   }
@@ -94,14 +120,14 @@ export class Audio {
     env.gain.setValueAtTime(volume,when);
     env.gain.exponentialRampToValueAtTime(.0001,when+duration);
     source.buffer = this.noise;
-    source.connect(filter).connect(env).connect(this.master);
+    source.connect(filter).connect(env).connect(this.cueBus??this.impactBus??this.master);
     source.start(when);
     source.stop(when+duration);
   }
 
   edgeWarning(pan){
     const ctx=this.context;
-    if(!ctx||this.muted||!ctx.createStereoPanner)return;
+    if(!ctx||this.muted||!ctx.createStereoPanner||!Number.isFinite(pan))return;
     const now=ctx.currentTime;
     if(now-(this.edgeWarningAt??-Infinity)<.55)return;
     this.edgeWarningAt=now;
@@ -113,7 +139,7 @@ export class Audio {
     volume.gain.setValueAtTime(.0001,now);
     volume.gain.exponentialRampToValueAtTime(.105,now+.025);
     volume.gain.exponentialRampToValueAtTime(.0001,now+.16);
-    voice.connect(volume).connect(direction).connect(this.master);
+    voice.connect(volume).connect(direction).connect(this.warningBus??this.master);
     voice.start(now);
     voice.stop(now+.16);
   }
@@ -121,6 +147,7 @@ export class Audio {
   play(kind) {
     if (!this.context) return;
     const now = this.context.currentTime;
+    this.cueBus=['warning','thrust-tell','sweep-tell'].includes(kind)?this.warningBus:undefined;
     switch(kind) {
       case 'swing':
         this.rasp(now,.12,.19,2000);
@@ -219,6 +246,7 @@ export class Audio {
         [392,493.9,587.3,784].forEach((f,index) => this.note(f,f,now+.09*index,.66,.07,'triangle',.018));
         break;
     }
+    this.cueBus=undefined;
   }
 
   impact(kind,material='hide') {

@@ -472,6 +472,7 @@ export function castAwakening(game,context){
       game.releaseEnemyForAwakening(unit);
       Object.assign(unit,{turnedUntil:game.t+5,turnedPower:damage*.88,turnedWeapon:weapon,turnedCredit:credit,
         turnedAttack:game.t+.08,turnedFocus:{}});
+      game.turnedSummonUntil=unit.turnedUntil;
       for(let i=0;i<5;i++)schedule(i,()=>{if(unit.hp>0)fx('crown',unit,{size:.72,y:1.82,life:.80,spin:3});});
       break;
     }

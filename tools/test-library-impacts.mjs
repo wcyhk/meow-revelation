@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {arms} from '../eclipse/armory.mjs';
+import {BattleImpactFrame} from '../eclipse/combat-library-effects.mjs';
+import {CombatSpellFx} from '../eclipse/combat-spell-fx.mjs';
 import {spellAsset,spellLoaders} from '../eclipse/spell-library.mjs';
 
 globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
@@ -31,4 +33,36 @@ for(const [weaponId,id] of expected){
 }
 
 assert.equal(spellAsset('soul-siphon','line','blood'),'soul-siphon','The blood axe keeps its directional claw visual');
-console.log('Four native 00GameDevs effects run once at real weapon contact with matching position and aim.');
+const view=Object.create(Scenery.prototype);
+view.feedback={subdued:false};
+const drawn=[];
+view.combatSpellFx={cue(...args){drawn.push(args);return true;}};
+const boss={x:4,z:-2,spec:{height:5,tint:0xace7ff,effect:'frost'}};
+view.bossFinishImpact(boss,{x:1,z:2});
+assert.deepEqual(drawn[0].slice(0,2),['impact-frame',{x:4,y:2.2,z:-2}]);
+assert.equal(drawn[0][7].angle,Math.atan2(-4,3));
+assert.equal(drawn[0][7].bossFinish,true);
+
+const impact=new BattleImpactFrame();
+const effect={active:false,reset(){this.active=false;}};
+impact.prepare(()=>effect);
+const cannonPoint={x:0,y:.7,z:0},bossPoint={x:2,y:2,z:-3};
+assert.equal(impact.cue(cannonPoint,0,false),true);
+assert.equal(impact.cue(bossPoint,0,false,true),true,'A lethal boss hit replaces a pending cannon frame');
+assert.equal(impact.cue(cannonPoint,0,false,true),false,'Simultaneous boss kills use one frame');
+assert.deepEqual(impact.contact.toArray(),[2,2,-3]);
+impact.reset();
+effect.active=true;
+assert.equal(impact.cue(bossPoint,0,false,true),true,'A lethal boss hit replaces an active cannon frame');
+assert.equal(effect.active,false);
+
+const spellFx=new CombatSpellFx(null,false,null,null);
+const clock=[];
+spellFx.impact.update=dt=>clock.push(dt);
+spellFx.update(0,.04);
+spellFx.impact.bossFinish=true;
+spellFx.update(0,.04);
+assert.deepEqual(clock,[.04],'The lethal frame runs in real time while combat is held');
+assert.equal(spellFx.elapsed,0,'Other weapon effects still use the combat clock');
+
+console.log('Native contact effects and the priority boss finisher keep their asset, position and timing.');

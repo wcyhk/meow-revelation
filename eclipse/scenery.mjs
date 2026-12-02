@@ -427,7 +427,7 @@ export class Scenery {
   async prepareCombatEffects() {
     // Keep a small set of representative materials alive. Disposing the last
     // material that uses a program makes the next attack compile it again.
-    this.combatSpellFx?.prepareShared();
+    const impactReady=this.combatSpellFx.prepareShared();
     const point={x:0,y:.1,z:0},tint=0xffc786;
     this.warning('circle',0,0,1,1);
     this.warning('line',0,0,4,1,0,.55);
@@ -463,6 +463,7 @@ export class Scenery {
       group.clear();
       this.motion.budget=0;
     }
+    await impactReady;
   }
 
   resize() {
@@ -1924,6 +1925,13 @@ export class Scenery {
     this.shake=Math.max(this.shake,phase==='entrance'?.21:.32);
   }
 
+  bossFinishImpact(unit,origin){
+    const {x,z,spec}=unit;
+    const dx=x-origin.x,dz=z-origin.z;
+    const angle=Math.hypot(dx,dz)>.02?Math.atan2(dz,dx):undefined;
+    return this.libraryCast('impact-frame','area',{x,y:spec.height*.44,z},1,spec.tint,spec.effect,{angle,bossFinish:true});
+  }
+
   setHudAccessibility(settings) {
     const appearance=warningAppearance(settings);
     const previous=this.hudWarningAppearance??defaultWarningAppearance;
@@ -2253,7 +2261,7 @@ export class Scenery {
     if(draw&&valid())this.renderer.render(this.scene,this.camera);
   }
 
-  updateFrame(dt, hero, paused, freezeWarnings, enemies, closeup=null) {
+  updateFrame(dt, hero, paused, freezeWarnings, enemies, closeup=null, screenDt=dt) {
     if (!paused) this.time += dt;
     this.feedback.update(dt);
     const time = this.time;
@@ -2314,7 +2322,7 @@ export class Scenery {
     }
     this.updateEffects(dt,paused,freezeWarnings||!!closeup);
     this.attackWarnings.update(dt,paused,freezeWarnings||!!closeup);
-    this.combatSpellFx.update(paused||freezeWarnings?0:dt);
+    this.combatSpellFx.update(paused||freezeWarnings?0:dt,paused?0:screenDt);
     this.renderEffectBatches();
     this.spellLighting.tick(paused?0:dt);
     if(hero)this.updateHeroOutline(hero,dt);
@@ -2324,14 +2332,16 @@ export class Scenery {
     this.arenaArt.render(time);
   }
 
-  render(dt, hero, paused=false, freezeWarnings=false, enemies=[],closeup=null) {
+  render(dt, hero, paused=false, freezeWarnings=false, enemies=[],closeup=null,screenDt=dt) {
     if(this.comfort?.battery&&!paused){
       this.deferredFrame=(this.deferredFrame??0)+dt;
-      if(this.deferredFrame<.033)return;
+      this.deferredScreen=(this.deferredScreen??0)+screenDt;
+      if(this.deferredScreen<.033)return;
       dt=this.deferredFrame;
+      screenDt=this.deferredScreen;
     }
-    this.deferredFrame=0;
-    this.updateFrame(dt,hero,paused,freezeWarnings,enemies,closeup);
+    this.deferredFrame=this.deferredScreen=0;
+    this.updateFrame(dt,hero,paused,freezeWarnings,enemies,closeup,screenDt);
     this.combatSpellFx.render(this.renderer,this.scene,this.camera);
     this.backdropDirty=false;
     this.motion.budget=0;

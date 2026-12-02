@@ -88,11 +88,6 @@ export class CombatSpellFx {
     this.selection=slot;
     for(const {fx} of this.reserve.values())fx.dispose();
     this.reserve.clear();
-    if(effects.includes('impact-frame'))whileIdle(()=>{
-      void Promise.resolve(this.load('impact-frame')).then(create=>{
-        if(create&&this.selection===slot)this.impact.prepare(create,this.renderer);
-      }).catch(()=>{});
-    });
     for(const id of effects.filter(value=>primeEffects.has(value))){
       whileIdle(()=>void this.prime(id,weapon,subdued,slot));
     }
@@ -100,6 +95,9 @@ export class CombatSpellFx {
 
   prepareShared(){
     for(const id of commonSkillEffects)this.load(id);
+    return Promise.resolve(this.load('impact-frame')).then(create=>{
+      if(create&&!this.disposed)this.impact.prepare(create,this.renderer);
+    }).catch(()=>{});
   }
 
   async prime(id,weapon,subdued,slot){
@@ -188,8 +186,8 @@ export class CombatSpellFx {
   cue(id,point,radius,duration,tint,follow,subdued,options={}) {
     if(!spellLoaders[id]||options.track?.ended)return false;
     if(id==='impact-frame'){
-      if(this.impact.cue(point,options.angle,subdued))return true;
-      if(!this.impact.effect)return this.cue('energy-burst',point,radius,duration,tint,follow,subdued,options);
+      if(this.impact.cue(point,options.angle,subdued,options.bossFinish))return true;
+      if(!options.bossFinish&&!this.impact.effect)return this.cue('energy-burst',point,radius,duration,tint,follow,subdued,options);
       return false;
     }
     if(id==='interactive-ground-fog'&&!this.renderer?.extensions.has('EXT_color_buffer_float')){
@@ -328,10 +326,11 @@ export class CombatSpellFx {
     }else effect.dispose();
   }
 
-  update(dt) {
+  update(dt,screenDt=dt) {
+    const impactDt=this.impact.bossFinish?screenDt:dt;
+    if(impactDt>0)this.impact.update(impactDt);
     if(dt<=0)return;
     this.elapsed+=dt;
-    this.impact.update(dt);
     for(let index=this.active.length-1;index>=0;index--){
       const entry=this.active[index];
       const {effect,follow,track}=entry;
@@ -407,6 +406,7 @@ export class CombatSpellFx {
   }
 
   dispose() {
+    this.disposed=true;
     this.selection=null;
     this.equipped=null;
     this.clear();

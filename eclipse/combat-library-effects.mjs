@@ -32,6 +32,11 @@ const impactStages=[
   {pose:'burst',mode:'monochrome',durationMs:52,intensity:.44},
   {pose:'shock',mode:'monochrome',durationMs:49,intensity:.18},
 ];
+const bossFinishStages=[
+  {pose:'silhouette',mode:'monochrome',durationMs:56,intensity:.43},
+  {pose:'burst',mode:'monochrome',durationMs:52,intensity:.57},
+  {pose:'shock',mode:'monochrome',durationMs:51,intensity:.23},
+];
 const subduedImpact=[{pose:'burst',mode:'monochrome',durationMs:82,intensity:.16}];
 
 export class BattleImpactFrame {
@@ -39,7 +44,12 @@ export class BattleImpactFrame {
     this.size=new T.Vector2();
     this.contact=new T.Vector3();
     this.heading=new T.Vector3();
+    this.projectedContact=new T.Vector3();
+    this.projectedHeading=new T.Vector3();
+    this.center=new T.Vector2();
+    this.direction=new T.Vector2();
     this.pending=null;
+    this.bossFinish=false;
   }
 
   prepare(create,renderer) {
@@ -76,8 +86,10 @@ export class BattleImpactFrame {
     this.buffer={width,height,texture};
   }
 
-  cue(point,angle,subdued) {
-    if(!this.effect||this.effect.active||this.pending)return false;
+  cue(point,angle,subdued,bossFinish=false) {
+    if(!this.effect||((this.effect.active||this.pending)&&(!bossFinish||this.bossFinish)))return false;
+    if(this.effect.active)this.effect.reset();
+    this.bossFinish=bossFinish;
     this.contact.set(point.x,Math.max(.42,point.y??.7),point.z);
     this.heading.copy(this.contact);
     if(Number.isFinite(angle)){
@@ -92,16 +104,29 @@ export class BattleImpactFrame {
     this.effect?.update(dt);
   }
 
+  project(camera) {
+    const point=this.projectedContact.copy(this.contact).project(camera);
+    if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||!(Math.abs(point.z)<=1))return false;
+    if(!this.bossFinish&&(Math.abs(point.x)>1||Math.abs(point.y)>1))return false;
+    const heading=this.projectedHeading.copy(this.heading).project(camera);
+    // At the start of the close-up the boss can still be at the edge of the follow camera.
+    const margin=this.bossFinish?.08:0;
+    this.center.set(T.MathUtils.clamp((point.x+1)/2,margin,1-margin),T.MathUtils.clamp((point.y+1)/2,margin,1-margin));
+    this.direction.set((heading.x-point.x)/2,(heading.y-point.y)/2);
+    return true;
+  }
+
   render(renderer,camera) {
     if(this.pending){
       const {subdued}=this.pending;
       this.pending=null;
-      this.contact.project(camera);this.heading.project(camera);
-      if(Math.abs(this.contact.x)<=1&&Math.abs(this.contact.y)<=1&&Math.abs(this.contact.z)<=1){
-        this.effect.setOptions({sequence:subdued?subduedImpact:impactStages});
-        this.effect.trigger({x:(this.contact.x+1)/2,y:(this.contact.y+1)/2},
-          {x:(this.heading.x-this.contact.x)/2,y:(this.heading.y-this.contact.y)/2});
+      if(this.project(camera)){
+        this.effect.setOptions({sequence:subdued?subduedImpact:this.bossFinish?bossFinishStages:impactStages});
+        this.effect.trigger(this.center,this.direction);
       }
+    }else if(this.bossFinish&&this.effect?.active&&this.project(camera)){
+      this.effect.setCenter(this.center);
+      this.effect.setDirection(this.direction);
     }
     if(!this.effect?.active)return;
     this.resize(renderer);
@@ -113,6 +138,7 @@ export class BattleImpactFrame {
 
   reset() {
     this.pending=null;
+    this.bossFinish=false;
     this.effect?.reset();
   }
 

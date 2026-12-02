@@ -2516,7 +2516,7 @@ export class Game {
       if (boss) {
         this.rememberBoss(unit);
         this.view.bossCue(unit,'defeat');
-        if(!unit.summoner)this.startCombatCloseup(unit);
+        if(!unit.summoner&&this.startCombatCloseup(unit))this.view.bossFinishImpact(unit,origin);
       }
       unit.hunt?.defeat();
       if (unit.kind!=='boss' && (this.kills%4===0 || Math.random()<.10)) this.drop(unit);
@@ -3640,7 +3640,7 @@ export class Game {
       this.cornerShot.style.setProperty('--shot-ink','#'+(corner.spec?.tint??0xffd68b).toString(16).padStart(6,'0'));
     }
     this.advancedCombat?.paint();
-    this.view.render(shot?frameTime*slowMotionRate:dt,this.hero,paused,!shot&&freezeWarnings&&this.state==='play',this.enemies,shot);
+    this.view.render(shot?frameTime*slowMotionRate:dt,this.hero,paused,!shot&&freezeWarnings&&this.state==='play',this.enemies,shot,frameTime);
     if(this.damageReadout.hits.size)this.damageReadout.update(this.view,this.t,this.state==='play'&&this.comfort.current.damageReadout);
     this.battleReadability.render(now);
     this.branchCombat.render(this);
@@ -3652,6 +3652,7 @@ export class Game {
   startCombatCloseup(subject,downed=false){
     if(!this.runClock||this.view.feedback.subdued||(!downed&&(this.state!=='play'||this.combatCloseup)))return;
     this.combatCloseup={subject,downed,height:downed?2.68:subject.spec.height,duration:downed?.94:.82,age:0};
+    return true;
   }
 
   openModal({mark,kicker,title,copy,content,buttons,kind='',focus}) {

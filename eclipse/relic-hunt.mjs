@@ -33,6 +33,7 @@ export class RelicHunt {
     if(validPendingHunt(pendingHunt,weapon.id)){
       this.floor=pendingHunt.floor;
       this.remaining=pendingHunt.remaining;
+      this.pursuitOffered=pendingHunt.pursuitOffered===true;
     }else{
       const roll=game.encounterPlan?.huntRoll(game.level,weapon.id);
       this.floor=game.level+1+(roll?.offset??Math.floor(Math.random()*3));
@@ -42,7 +43,8 @@ export class RelicHunt {
   }
 
   checkpoint(){
-    return this.state==='waiting'?{weapon:this.weapon.id,floor:this.floor,remaining:this.remaining}:null;
+    return this.state==='waiting'?{weapon:this.weapon.id,floor:this.floor,remaining:this.remaining,
+      ...(this.pursuitOffered?{pursuitOffered:true}:{})}:null;
   }
 
   activeRoom(){
@@ -70,6 +72,8 @@ export class RelicHunt {
 
   spawn(){
     const {game,weapon}=this;
+    if(this.state!=='waiting')return;
+    game.pursuitLamp?.clear(this);
     const {hero}=game;
     const roll=weapon.sigil;
     const side=hero.x>0?-1:1;
@@ -111,9 +115,12 @@ export class RelicHunt {
     const {game,weapon}=this;
     this.state='defeated';
     game.defeatedHunters?.add(weapon.id);
-    if((game.ranks.get(weapon.blessing.id)??0)<3)game.applyBlessing(weapon.blessing);
+    if(this.invokedAtLamp&&game.pursuitLamp)game.pursuitLamp.victory(this);
+    else{
+      if((game.ranks.get(weapon.blessing.id)??0)<3)game.applyBlessing(weapon.blessing);
+      game.announce('守護者已擊退',weapon.blessing.name,'施放呢件神器嘅技能時，有 50% 機率變成守護者。',3.4);
+    }
     game.audio.danger=game.stage.boss;
-    game.announce('守護者已擊退',weapon.blessing.name,'施放呢件神器嘅技能時，有 50% 機率變成守護者。',3.4);
     if(game.enemies.some(unit=>unit.hp>0))game.objective('清除剩餘敵人');
   }
 

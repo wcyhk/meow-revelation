@@ -1,0 +1,30 @@
+.campaign-routes,.evidence-books{display:grid;gap:.85rem}
+.campaign-routes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.campaign-routes article,.evidence-card{padding:1rem;border:1px solid #dcb78645;background:#171422b8;border-radius:.45rem;text-align:start}
+.campaign-routes article[data-campaign-path=rift]{border-color:#dd908866;background:#24151eb8}
+.campaign-routes b,.campaign-routes strong{color:#f6d293}
+.campaign-routes strong{display:block;font-size:.91em;font-weight:600}
+.campaign-routes p{margin:.55rem 0;color:#e4dddb}
+.evidence-shell{display:grid;gap:.8rem}
+.evidence-tabs{display:flex;gap:.45rem;flex-wrap:wrap}
+.evidence-tabs button{min-height:2.75rem}
+.evidence-tabs button[aria-pressed=true]{color:#191111;background:#ebbd83;border-color:#f5d7a4}
+.evidence-card h3{margin:.35rem 0 0;color:#f7d29e}
+.evidence-card .evidence-status{color:#ecb981}
+.evidence-card.resolved .evidence-status{color:#a8e8bd}
+.evidence-card .evidence-question{color:#d4ccd8;margin:.48rem 0 .65rem}
+.evidence-section{border-top:1px solid #c0a3ca42;padding-top:.43rem;margin-top:.45rem}
+.evidence-section b{color:#d8b9ef}
+.evidence-section[data-evidence-kind=proof] b{color:#fbd49e}
+.evidence-section[data-evidence-kind=truth] b{color:#a5e3bd}
+.evidence-section p{margin:.37rem 0;color:#e9dced}
+.evidence-shell [hidden]{display:none}
+.pursuit-lamp-pin{position:absolute;inset:0 auto auto 0;pointer-events:none;white-space:nowrap;
+  padding:.25em .60em;font-size:.78rem;font-weight:700;color:#ffdec9;background:#201124ef;
+  border:1px solid #cd9df3;box-shadow:0 0 15px #bd7aeb65;border-radius:.45em;z-index:2}
+.pursuit-lamp-pin[hidden]{display:none}
+@media(max-width:620px){
+  .campaign-routes{grid-template-columns:1fr;gap:.4rem}
+  .campaign-routes article,.evidence-card{padding:.68rem .78rem}
+  .pursuit-lamp-pin{font-size:.68rem}
+}

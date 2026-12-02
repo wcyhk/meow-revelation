@@ -1,4 +1,5 @@
 import {relicVfx} from './relic-vfx.mjs';
+import {feintAttacks} from './boss-feint.mjs';
 
 const aim=(id,duration=1.15)=>({id,placement:'aim',duration});
 const line=(id,duration=1.05)=>({id,placement:'line',duration});
@@ -87,7 +88,7 @@ export function bossEffect(pattern,phase=0,spec=null){
 }
 
 export function bossEffectsFor(spec){
-  const patterns=new Set([...(spec.attacks??[]),spec.finishing,spec.lastFinishing,spec.reinforcementMove,
+  const patterns=new Set([...(spec.attacks??[]),...feintAttacks(spec),spec.finishing,spec.lastFinishing,spec.reinforcementMove,
     'arenaBait','counterCharge','flush','seal']);
   if(spec.relicWeapon)patterns.add('relic-signature');
   if(spec.finalWarden){

@@ -174,3 +174,48 @@
     text-align:left;
   }
 }
+
+#hud.touch-controls[data-touch-preferences] {
+  --spell-size:calc(66px * var(--touch-preference-scale,1));
+  --spell-bottom:calc(max(76px,env(safe-area-inset-bottom) + 67px) + var(--touch-preference-rise,0px));
+}
+#hud.touch-controls[data-touch-preferences] #spell {
+  left:clamp(calc(max(12px,env(safe-area-inset-left)) + var(--spell-size) / 2),
+    var(--touch-preference-x,50%),calc(100% - max(12px,env(safe-area-inset-right)) - var(--spell-size) / 2));
+}
+@media (max-height:470px) and (orientation:landscape) {
+  #hud.touch-controls[data-touch-preferences] {
+    --spell-size:calc(56px * var(--touch-preference-scale,1));
+    --spell-bottom:calc(max(28px,env(safe-area-inset-bottom) + 24px) + var(--touch-preference-rise,0px));
+  }
+}
+.touch-preferences {
+  margin:12px 0 0;padding:0 12px 12px;border:1px solid #806b56;border-radius:6px;
+  color:#f1dfc7;background:#18141eea;text-align:start;
+}
+.touch-preferences summary {display:list-item;cursor:pointer;min-height:44px;padding:12px 0;color:#efd5af;font-weight:700}
+.touch-preferences:not([open]) {padding-bottom:0}
+.touch-preference-controls {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:8px 12px}
+.touch-preference-controls label {display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;font:13px/1.35 var(--sans)}
+.touch-preference-controls :is(select,input) {grid-column:1/-1;width:100%;min-height:32px;color:#fff0d2;accent-color:#bde8d0}
+.touch-preference-controls select {min-height:44px;background:#252029;border:1px solid #8b745c;border-radius:4px;padding:4px 8px}
+.touch-preference-controls output {color:#c5eee0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.touch-preference-status {margin:10px 0 6px;color:#e9d3b2;font-size:13px}
+.touch-preference-board {
+  position:relative;isolation:isolate;min-height:174px;touch-action:none;border-radius:5px;overflow:hidden;
+  border:1px solid #98794f70;background:radial-gradient(ellipse at 50% 38%,#263b3f,#171621 69%);
+}
+.touch-preference-board .touch-preference-target,.touch-preference-board .touch-preference-skill {
+  position:absolute;display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;
+  translate:-50% 0;border-radius:50%;border:1px solid #d9b072;
+}
+.touch-preference-board .touch-preference-target {left:50%;top:8px;width:50px;height:50px;color:#f7d4a1;background:#29202a;font-size:28px}
+.touch-preference-board .touch-preference-skill {
+  --touch-preview-size:calc(54px * var(--touch-preference-scale,1));
+  left:clamp(calc(8px + var(--touch-preview-size) / 2),var(--touch-preference-x,50%),calc(100% - 8px - var(--touch-preview-size) / 2));
+  bottom:calc(9px + var(--touch-preference-rise,0px) * .58);width:var(--touch-preview-size);height:var(--touch-preview-size);
+  color:#fff4d1;background:#39243b;box-shadow:0 0 11px #dcae6570;font-size:20px;
+}
+.touch-preference-board[data-result=dodge] {border-color:#a8efd3}
+.touch-preference-board:is([data-result=skill],[data-result=strike]) .touch-preference-target {border-color:#fff0c0;color:#fff4b8}
+.touch-preference-reset {min-height:44px;margin-top:8px;padding:5px 10px;border:1px solid #9b7962;border-radius:5px;color:#edd8b3;background:#262029;font-size:12px}

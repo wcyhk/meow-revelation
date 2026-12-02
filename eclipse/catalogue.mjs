@@ -5,6 +5,7 @@ import {seals} from './relic-gifts.mjs?v=ledger-1';
 import {practiceHighlights} from './relic-vfx.mjs';
 import {dailyBest,dailyLabels,dailyTime} from './daily-trial.mjs';
 import {dailyTrialGold,practiceGold} from './progression.mjs?v=story-repair-1';
+import {medalCopy,medalLimit,practiceMedals} from './practice-medals.mjs';
 
 function element(tag,style,content){
   const item=document.createElement(tag);
@@ -13,7 +14,7 @@ function element(tag,style,content){
   return item;
 }
 
-export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,previewBoss,describe,chooseWeapon,chooseBoss,tryWeapon,daily,startDaily,dailyGold,practicePaid}){
+export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,previewBoss,describe,chooseWeapon,chooseBoss,tryWeapon,daily,startDaily,dailyGold,practicePaid,medalBook={}}){
   const root=element('div','practice-loadout');
   if(daily?.boss){
     const panel=element('section','practice-daily');
@@ -100,9 +101,23 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
   bossInspect.addEventListener('click',()=>previewBoss(draft.boss));
   enemyDetails.append(weakness,bossInspect);
   enemyCard.append(enemyDetails);
-  const phase=formSelect(root,'起始階段',[],String(draft.phase),value=>{draft.phase=Number(value);});
+  const phase=formSelect(root,'起始階段',[],String(draft.phase),value=>{draft.phase=Number(value);drawMedals();});
   phase.parentElement.className='practice-phase';
   phase.dataset.practice='phase';
+  const medalPanel=element('section','practice-medal-panel');
+  const drawMedals=()=>{
+    const copy=medalCopy(medalLimit(draft.boss));
+    const bits=medalBook[draft.boss.id]??0;
+    const status=element('ul','practice-medal-status');
+    for(const [goal,flag] of Object.entries(practiceMedals)){
+      const item=element('li',bits&flag?'earned':'',`${bits&flag?'✓':'◇'} ${copy[goal]}`);
+      status.append(item);
+    }
+    medalPanel.replaceChildren(element('h3',null,copy.heading),status,element('p',null,copy.rule));
+    const choice=formSelect(medalPanel,copy.choose,[['',copy.free],...Object.keys(practiceMedals).map(goal=>[goal,copy[goal]])],draft.medalGoal??'',goal=>{draft.medalGoal=goal;});
+    choice.disabled=!!draft.phase;
+    choice.dataset.practice='medal';
+  };
   const drawStart=()=>{
     const dossier=describe(draft.boss);
     const {spec}=dossier;
@@ -114,6 +129,7 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     }));
     draft.phase=Math.min(draft.phase,spec.phases.length);
     phase.value=String(draft.phase);
+    drawMedals();
   };
   const shown=element('div','practice-pick-detail');
   const icon=element('img');
@@ -199,7 +215,7 @@ export function practiceLoadout(draft,{weapons,heads,icons,previewWeapon,preview
     if(!board.children.length)board.append(element('p','practice-empty','搵唔到符合嘅祝福。'));
   };
   query.addEventListener('input',draw);
-  root.append(setup,boonHeading,summary,fusion,toolbar,board);
+  root.append(setup,medalPanel,boonHeading,summary,fusion,toolbar,board);
   drawStart();
   draw();
   return root;

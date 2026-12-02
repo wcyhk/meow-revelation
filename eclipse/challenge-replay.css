@@ -1,0 +1,65 @@
+.challenge-entry {
+  border: 1px solid #b691634a;
+  border-radius: 10px;
+  margin: 0 0 14px;
+  padding: 11px 13px;
+  background: #1b1721;
+  color: #e6c9a4;
+  font: 13px/1.6 var(--sans);
+}
+.challenge-entry summary {
+  cursor: pointer;
+  min-height: 30px;
+  align-content: center;
+  color: #ffe1ba;
+  font-weight: 700;
+}
+.challenge-entry p {margin: 8px 0;}
+.challenge-entry-form {display: grid;align-items: end;grid-template-columns: 1fr auto;gap: 8px;margin-top: 10px;}
+.challenge-entry-form label {display: grid;gap: 4px;min-width: 0;}
+.challenge-entry input:not([hidden]) {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+  background: #13111b;
+  border: 1px solid #cbb18c65;
+  border-radius: 7px;
+  color: #fff0d7;
+  padding: 8px 10px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.challenge-entry > input:not([hidden]) {margin-top: 7px;}
+.challenge-entry input[aria-invalid=true] {border-color: #ffa08f;}
+.challenge-entry-form small {grid-column: 1 / -1;line-height: 1.6;}
+.challenge-status:empty {display:none;}
+.highlight-entry {margin-block: 0 12px;}
+.highlight-replay {
+  width: min(760px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  padding: clamp(12px, 2vw, 22px);
+  margin: auto;
+  border: 1px solid #b89062a0;
+  border-radius: 16px;
+  background: #211b28;
+  color: #fbe7ce;
+  box-shadow: 0 16px 60px #000a;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.highlight-replay::backdrop {background: #0a0812dc;}
+.highlight-replay > header {display: flex;align-items: center;justify-content: space-between;gap: 8px;margin-bottom: 10px;}
+.highlight-replay h2 {font-size: clamp(19px, 3vw, 28px);margin: 0;}
+.highlight-replay canvas {display: block;width: 100%;height: auto;background: #14141c;border-radius: 8px;border: 1px solid #ac80594d;}
+.highlight-controls {display: grid;grid-template-columns: auto 1fr auto;align-items: center;gap: 8px;margin-top: 10px;}
+.highlight-controls input {width: 100%;min-width: 0;accent-color: #e8bd86;}
+.highlight-controls output {font: .8rem var(--sans);font-variant-numeric: tabular-nums;white-space: nowrap;}
+.highlight-replay button {min-height: 42px;border-radius: 7px;padding: 6px 10px;}
+.highlight-markers {display: flex;flex-wrap: wrap;gap: 6px;margin-top: 7px;}
+.highlight-markers:empty {display: none;}
+.highlight-markers button {color: #b5f2db;font-size: 13px;}
+@media (max-width: 510px) {
+  .challenge-entry-form {grid-template-columns: 1fr;}
+  .highlight-replay button {min-height: 44px;}
+}

@@ -125,6 +125,13 @@ export class Audio {
       case 'warning':
         this.note(166,115,now,.24,.05,'triangle');
         break;
+      case 'thrust-tell':
+        this.note(270,510,now,.17,.10,'triangle');
+        break;
+      case 'sweep-tell':
+        this.note(205,115,now,.23,.10,'triangle');
+        this.rasp(now+.04,.13,.09,940);
+        break;
       case 'robot-rocket':
         this.rasp(now,.18,.14,980);
         this.note(212,73,now,.27,.11,'sawtooth',.006);

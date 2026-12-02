@@ -3,13 +3,17 @@ import {format, language, t as textForLocale} from './locale.mjs';
 import {bossMoveNames,monsterBattle,monsterCatalogue} from './monster-bestiary.mjs?v=boss-foundry-1';
 import {EncounterPlan} from './encounter-plan.mjs';
 import {bossDossier,bossDossiers,drillEncounter} from './boss-dossiers.mjs?v=twin-rig-2';
-import {practiceLoadout} from './catalogue.mjs?v=practice-gold-1';
+import {practiceLoadout} from './catalogue.mjs?v=journey-expansion-1';
 import {WeaponViewer} from './weapon-viewer.mjs?v=skill-choreography-1';
 import {damageHud,damageReport,PracticeDamage} from './practice-damage.mjs?v=dojo-1';
+import {completedMedals,medalCopy,medalLimit,medalReport} from './practice-medals.mjs';
 import {Scenery} from './scenery.mjs?v=encounter-plan-1';
 import {OnlinePlayer} from './online-player.mjs';
 import {PlayerUI} from './player-ui.mjs';
 import {ActiveRunClock} from './challenge-records.mjs';
+import {challengeArenaSeed,challengeEntry,decodeChallenge,newChallengeSeed} from './challenge-code.mjs';
+import {HighlightRecorder,highlightButton} from './highlight-replay.mjs';
+import {FusionTracker} from './fusion-tracker.mjs';
 import {slowMotionRate} from './battle-closeup.mjs';
 import {traffic} from './traffic.mjs';
 import {InterfaceMotion} from './interface-motion.mjs?v=lantern-ui-1';
@@ -17,7 +21,7 @@ import {StoryDepth} from './story-depth.mjs?v=afterglow-1';
 import {titleFlare} from './title-flare.mjs?v=golden-veil-1';
 import {heroFrames} from './actor-art.mjs?v=ascendant-1';
 import {Audio} from './audio.mjs?v=skill-choreography-1';
-import {Input} from './input.mjs?v=multi-touch-1';
+import {Input} from './input.mjs?v=journey-expansion-1';
 import {Soundtrack} from './soundtrack.mjs?v=opening-pace-1';
 import {arms} from './armory.mjs?v=emberlight-1';
 import {ending,storyPrimer} from './campaign.mjs?v=story-repair-1';
@@ -28,11 +32,12 @@ import {basicReach, dischargeFusion, finishLinkedRush, invokeArm, invokeLinkedAr
 import {RoomObjective,fieldNotes} from './objectives.mjs?v=expedition-beats-1';
 import {invokeSchool} from './schools.mjs?v=nightforge-1';
 import {BossArena} from './boss-arena.mjs?v=execution-guards-1';
+import {canUseFeint,feintAttacks,feintFinish,feintLead} from './boss-feint.mjs';
 import {BossReversal,bossDamageScale} from './boss-reversal.mjs?v=boss-skill-cues-1';
 import {drawBossEncounter} from './arena-draw.mjs?v=shifting-2';
 import {bossArenas} from './arena-layouts.mjs?v=bestiary-1';
 import {bossWeaknesses} from './boss-weaknesses.mjs?v=counter-1';
-import {advanceReaction, blendPose, enemyPose, heroAction, heroPose, reactionPose, reactionTime, recoil} from './combat-motion.mjs?v=skill-choreography-1';
+import {advanceReaction, blendPose, enemyPose, heroAction, heroPose, reactionPose, reactionTime, recoil} from './combat-motion.mjs?v=journey-expansion-1';
 import {relicPerformances} from './relic-performances.mjs?v=forged-arsenal-1';
 import {relicVfx} from './relic-vfx.mjs';
 import {dailyTrial,dailyLabels,dailyBest,dailyTime,recordDailyBest,makeDailyShare} from './daily-trial.mjs';
@@ -45,13 +50,13 @@ import {difficulties,eliteOmen,modeStage,waveBeats} from './nightfall.mjs?v=expe
 import {giftCast,giftFinisher,giftHurt,giftKill,giftRoll,seals} from './relic-gifts.mjs?v=ledger-1';
 import {inExitThreshold,isTwinFloor,lanternRadius,roomBounds,routeLayout,twinSpec} from './lantern-route.mjs?v=twin-rig-2';
 import {actorMotion} from './actor-kinetics.mjs?v=forgelight-4';
-import {Progression,floorGold,formatTime,milestones,moonlessLantern,moonlessTitle,practiceReward,training} from './progression.mjs?v=story-repair-1';
+import {Progression,floorGold,formatTime,milestones,moonlessLantern,moonlessTitle,practiceReward,training} from './progression.mjs?v=journey-expansion-1';
 import {branchPicker,recordsPanel,setFracture,trainingPanel} from './progression-ui.mjs?v=story-repair-1';
 import {BranchCombat} from './branch-combat.mjs?v=story-repair-1';
 import {chapterInterlude,openingPayoff,storyDialogue} from './dialogue-scenes.mjs?v=journey-1';
 import {dialoguePanel} from './dialogue.mjs?v=story-repair-1';
 import {endingFor} from './endings.mjs?v=story-repair-1';
-import {RelicHunt,relicHunterSpec} from './relic-hunt.mjs?v=encounter-plan-1';
+import {RelicHunt,relicHunterSpec} from './relic-hunt.mjs?v=journey-expansion-1';
 import {relicCounter,updateRelicCompanions} from './relic-cast.mjs?v=skill-choreography-1';
 import {blessingComparison,blessingIcon,blessingLedger,paintBlessingHud,weaponCatalogue,weaponPicker} from './relic-interface.mjs?v=boss-borrow-1';
 import {activeAwakening,awakeningMoveFootprint,castAwakeningMove,clearAwakenings,hunterFormReady,startBossForm,syncAwakening,updateAwakenings,updateTurnedEnemy} from './relic-awakenings.mjs?v=forged-arsenal-1';
@@ -61,7 +66,10 @@ import {dodgeCopy,rehearsalEscape} from './dodge-rehearsal.mjs';
 import {moonSlashDuration,moonSlashPattern,queueMoonSlash} from './warden-moon-slash.mjs';
 import {moonPincerPreview} from './warden-moon-assist.mjs';
 import {RewardedRevive} from './rewarded-revive.mjs';
-import {chapterBreak,chapterStage,isCheckpoint,JourneyCheckpoints} from './journey-checkpoints.mjs?v=encounter-plan-1';
+import {chapterBreak,chapterStage,isCheckpoint,JourneyCheckpoints} from './journey-checkpoints.mjs?v=journey-expansion-1';
+import {offerRouteBlessing,offerRouteFork,restoreRouteBranches,routePathLabel,routeReward,stageForRoute} from './campaign-routes.mjs';
+import {PursuitLamp} from './pursuit-lamp.mjs';
+import {evidenceJournal} from './story-evidence.mjs';
 import {blessingDetails,blessingSummary,briefingLines,colorExplanation,effectDetails,local,mechanismHint,mechanismProgress,
   weaponDetailRows,weaponSummary,weaponTheme,weaponThemeInk} from './journey-copy.mjs';
 import {dismissWardenReinforcements,isWardenSummoner,resolveWardenSummon,rewardWardenReinforcement,
@@ -80,7 +88,7 @@ const weaponById=new Map(arms.map(weapon=>[weapon.id,weapon]));
 const blessingById=new Map([...blessings,...arms.flatMap(weapon=>weapon.blessing?[weapon.blessing]:[])]
   .map(blessing=>[blessing.id,blessing]));
 const afterPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-const rewardMusicStates=new Set(['blessing','twin-reward','twin-inventory','twin-swap','transition']);
+const rewardMusicStates=new Set(['blessing','twin-reward','twin-inventory','twin-swap','pursuit-reward','route-choice','transition']);
 const testTraining=Object.fromEntries(training.map(({id,costs})=>[id,costs.length]));
 
 function phaseBanner(spec,phase,terrain,aftershock){
@@ -179,7 +187,14 @@ export class Game {
       'modal-kicker','modal-title','modal-copy','modal-mark','modal-content','modal-actions','journal','inspect','equipped','field-support','spell-cooldown','practice-edit',...actionIds].map(id=>[id,$(id)]));
     this.meter = this.ui['hp-fill'].parentElement;
     this.input = new Input(view.canvas,action=>{if(!this.weaponViewer.open)(action==='journal'?this.showJournal():this.togglePause());},()=>this.state==='play');
-    this.ui.begin.addEventListener('click',()=>this.prepare());
+    this.fusionTracker=new FusionTracker();
+    this.highlights=new HighlightRecorder();
+    const shared=new URL(location.href).searchParams.has('challenge')?decodeChallenge(location.href,arms):null;
+    this.ui.begin.addEventListener('click',()=>{
+      if(!shared||this.testMode){this.prepare();return;}
+      this.difficulty=difficulties[shared.difficulty];
+      this.prepare(false,shared);
+    });
     $('journey-checkpoint').addEventListener('click',()=>this.openCheckpoints());
     this.flashTitle=titleFlare($('title-flare'));
     this.ui['cover-title'].addEventListener('click',event=>this.tapTitle(event.timeStamp));
@@ -273,11 +288,12 @@ export class Game {
   }
 
   saveJourney(){
-    if(this.testRun||this.practiceRun||this.duelMonster||this.storyRun==='chapter'||!isCheckpoint(this.stage.floor))return;
+    if(this.testRun||this.practiceRun||this.duelMonster||this.sharedChallenge||this.storyRun==='chapter'||!isCheckpoint(this.stage.floor))return;
     this.checkpoints.save({floor:this.stage.floor,difficulty:this.difficulty.id,weapon:this.weapon.id,
       hp:this.hero.hp,ms:this.runClock.milliseconds,kills:this.kills,redraws:this.redraws,
       routeSeed:this.routeSeed,arenaSeed:this.arenaSeed,relics:this.relics.map(relic=>relic.id),hunted:[...this.huntedWeapons],
       pendingHunt:this.relicHunt?.checkpoint()??null,
+      routeBranches:{...this.routeBranches},pursuitEchoes:this.pursuitLamp?.checkpoint()??[],
       defeatedHunters:[...this.defeatedHunters],bossMemory:this.latestBoss?.reference,
       flags:{...this.storyChoices},journal:this.journal.map(entry=>({...entry})),
       training:{...this.training},technique:this.hero.technique,lantern:this.hero.lanternStyle,
@@ -290,9 +306,11 @@ export class Game {
     if (this.state!=='cover') return;
     this.progress.refresh();
     this.state='training';
+    const content=document.createElement('div');
+    content.append(trainingPanel(this.progress,()=>this.updateEntryBalance()),this.input.mobileSettings());
     this.openModal({kind:'training',mark:'♨',kicker:'林門外',title:'守燈訓練所',
       copy:'用帶返入口嘅金幣練成能力，下次入林就會生效。',
-      content:trainingPanel(this.progress,()=>this.updateEntryBalance()),
+      content,
       buttons:[makeButton('返回入口',()=>this.showCover(),'primary')]});
   }
 
@@ -340,7 +358,7 @@ export class Game {
       previewBoss:entry=>this.previewPracticeBoss(entry),
       chooseWeapon:weapon=>this.setPracticeWeapon(weapon),chooseBoss:entry=>this.setPracticeBoss(entry),tryWeapon,
       daily,startDaily:()=>this.startPractice(dailyTrial(bossDossiers,arms)),
-      dailyGold:practiceReward(this.progress.data,daily.date),practicePaid:!this.testMode});
+      dailyGold:practiceReward(this.progress.data,daily.date),practicePaid:!this.testMode,medalBook:this.progress.data.practiceMedals});
     this.openModal({kind:'practice-loadout',mark:'◇',kicker:'',title:'練習場',copy:'',content,
       buttons:[makeButton('返回入口',()=>this.showCover()),
         makeButton({ja:'エフェクト試演',en:'Effect Lab','zh-Hans':'特效演练','zh-Hant':'特效演練'}[language],
@@ -370,7 +388,10 @@ export class Game {
     const pool=weapon.blessing?[...blessings,weapon.blessing]:blessings;
     const relics=pool.flatMap(item=>Array.from({length:ranks.get(item.id)??0},()=>item));
     this.duelMonster=boss;
-    this.practiceRun={phase,seed:draft.seed,relics,damage:new PracticeDamage()};
+    const limit=medalLimit(boss);
+    const goal=phase?'':(draft.medalGoal??'');
+    const medals={goal,label:goal?medalCopy(limit)[goal]:'',limit,counter:false,hit:false};
+    this.practiceRun={phase,seed:draft.seed,relics,damage:new PracticeDamage(),medals};
     this.audio.start().catch(()=>{});
     this.start(weapon);
   }
@@ -561,9 +582,10 @@ export class Game {
     this.clearThreats();
     this.rituals.length=0;
     this.ui.announce.classList.remove('visible');
-    const {daily,damage}=run;
-    const gold=won&&!this.testRun?this.progress.rewardPractice(daily?.date):0;
+    const {daily,damage,medals}=run;
     const ms=Math.round(this.elapsed*1000);
+    const earned=won&&!this.testRun?this.progress.rewardPractice(daily?.date,{id:this.duelMonster.id,bits:completedMedals(run,ms)}):null;
+    const gold=(earned?.gold??0)+(earned?.bonus??0);
     let copy='用時 '+formatTime(this.elapsed);
     if(daily){
       const score=won?recordDailyBest(daily.date,ms):{best:dailyBest(daily.date),improved:false};
@@ -572,6 +594,7 @@ export class Game {
     }
     if(gold)copy+=' · '+format('本次金幣 +《0》',gold);
     const report=damageReport(damage);
+    if(earned?.earned)report.prepend(medalReport(earned.earned,medals.limit,earned.bonus));
     const blow=!won&&this.hero.downingBlow;
     const recap=blow&&downingBlowText(blow);
     if(recap){
@@ -589,11 +612,11 @@ export class Game {
         makeButton('返回入口',()=>this.showCover())]});
   }
 
-  prepare(milestone=false) {
+  prepare(milestone=false,shared=null) {
     this.audio.start().catch(() => {});
     this.state='armory';
     this.audio.active=milestone;
-    if(this.testRun||(!milestone&&this.testMode)){
+    if(this.testRun||(!milestone&&this.testMode&&!shared)){
       const content=document.createElement('div');
       content.className='ascendant-arsenal';
       if(!milestone)content.append(this.difficultyPicker());
@@ -610,9 +633,12 @@ export class Game {
     const grid=document.createElement('div');
     grid.className='armory-grid';
     const pool=shuffle(milestone?arms.filter(arm=>arm.id!==this.weapon.id):arms);
-    const choices=pool.slice(0,3);
-    const select=weapon=>this.weaponViewer.show(weapon,milestone?item=>this.swapWeapon(item):item=>this.start(item));
-    if(!milestone&&!choices.some(arm=>arm.spell))choices[2]=pool.find(arm=>arm.spell);
+    const choices=shared?shared.weapons.map(id=>weaponById.get(id)):pool.slice(0,3);
+    if(!milestone&&!shared&&!choices.some(arm=>arm.spell))choices[2]=pool.find(arm=>arm.spell);
+    const seed=shared?.seed??newChallengeSeed();
+    const getChallenge=()=>({seed,difficulty:this.difficulty.id,weapons:choices.map(weapon=>weapon.id)});
+    const select=weapon=>this.weaponViewer.show(weapon,milestone?item=>this.swapWeapon(item)
+      :item=>this.start(item,null,false,getChallenge(),!!shared));
     for (const weapon of choices) {
       const choice=makeButton('',()=>select(weapon),'arm-card');
       choice.dataset.arm=weapon.id;
@@ -669,13 +695,17 @@ export class Game {
     const content=document.createElement('div');
     if(!milestone) {
       this.progress.refresh();
-      content.append(this.difficultyPicker(),branchPicker(this.progress));
+      if(!shared)content.append(this.difficultyPicker(),branchPicker(this.progress));
+      if(!this.duelMonster)content.append(challengeEntry({getChallenge,arms,shared:!!shared,onStart:code=>{
+        this.difficulty=difficulties[code.difficulty];
+        this.prepare(false,code);
+      }}));
     }
     const legend=document.createElement('p');
     legend.className='weapon-theme-legend';
     legend.textContent=colorExplanation();
     content.append(legend);
-    if(!milestone)content.append(weaponPicker(arms,this.view.armIcons,select));
+    if(!milestone&&!shared)content.append(weaponPicker(arms,this.view.armIcons,select));
     content.append(grid);
     this.openModal({kind:'armory',mark:'◇',
       kicker:milestone?'第 '+this.stage.floor+' 關 · '+this.stage.zone.name:'神獸遺物',
@@ -710,20 +740,24 @@ export class Game {
     root.append(heading,controls,detail,goals);refresh();return root;
   }
 
-  start(weapon,saved=null,reprise=false) {
+  start(weapon,saved=null,reprise=false,challenge=null,shared=false) {
     this.recordChallenge('abandoned');
+    this.activeChallenge=challenge;
+    this.sharedChallenge=shared;
+    this.floorHighlight=null;
+    this.bossHighlight=null;
     if (this.heroVisual) this.view.removeEquippedActor(this.heroVisual);
     this.hero = makeHero();
     this.storyRun=saved?(reprise?'chapter':'resume'):null;
-    this.testRun=!saved&&this.testMode&&!this.practiceRun?.daily&&!this.practiceRun?.rehearsal;
+    this.testRun=!saved&&!shared&&this.testMode&&!this.practiceRun?.daily&&!this.practiceRun?.rehearsal;
     this.hero.ascendant=this.testRun;
     this.ui.hud.toggleAttribute('data-ascendant',this.testRun);
     this.progress.refresh();
     const kit=saved?{branch:saved.branch,branchSkills:saved.skills,disabledBranchSkills:[]}:this.progress.data;
-    this.branchCombat.start(this.practiceRun?{...kit,branch:null}:kit,this.testRun);
+    this.branchCombat.start(this.practiceRun||shared?{...kit,branch:null}:kit,this.testRun);
     if(saved)this.branchCombat.reviveReady&&=!!saved.medic;
-    this.training=saved?{...saved.training}:this.testRun?testTraining:this.practiceRun?{}:{...this.progress.data.training};
-    this.hero.technique=saved?saved.technique:this.testRun?'stride':this.practiceRun?null:this.progress.data.technique;
+    this.training=saved?{...saved.training}:this.testRun?testTraining:this.practiceRun||shared?{}:{...this.progress.data.training};
+    this.hero.technique=saved?saved.technique:this.testRun?'stride':this.practiceRun||shared?null:this.progress.data.technique;
     this.hero.lanternStyle=saved?.lantern??(this.testRun?'moonless':this.progress.data.lantern);
     this.runGold=0;
     this.redraws=saved?.redraws??0;
@@ -735,16 +769,19 @@ export class Game {
     this.relicDetours=new Set(saved?.relicDetours);
     this.rewardedFloors=new Set(saved?.rewardedFloors??Array.from({length:saved?.floor??0},(_,i)=>i+1));
     this.pendingDetour=null;
-    if(!this.testRun&&!this.practiceRun&&!this.duelMonster&&!this.storyRun)this.rewardedRevive.prepare();
+    if(!this.testRun&&!this.practiceRun&&!this.duelMonster&&!this.storyRun&&!shared)this.rewardedRevive.prepare();
     this.heroVisual = this.view.createActor(0,2.68,true);
     this.relics=saved?saved.relics.map(id=>blessingById.get(id)):this.testRun?testBlessings():this.practiceRun?[...this.practiceRun.relics]:[];
     this.huntedWeapons=new Set(saved?.defeatedHunters===undefined?[]:saved.hunted);
     this.defeatedHunters=new Set(saved?.defeatedHunters);
     this.latestBoss=this.restoreBossMemory(saved?.bossMemory,saved?.floor);
     this.fusionPin=saved?.fusionPin??null;
-    this.routeSeed=saved?.routeSeed??Math.floor(Math.random()*0x100000000);
+    this.routeSeed=saved?.routeSeed??challenge?.seed??Math.floor(Math.random()*0x100000000);
     this.encounterPlan=new EncounterPlan(this.routeSeed);
-    if(saved)this.arenaSeed=saved.arenaSeed;
+    if(saved||challenge)this.arenaSeed=saved?.arenaSeed??challengeArenaSeed(challenge.seed);
+    this.routeBranches=restoreRouteBranches(saved?.routeBranches);
+    this.pursuitLamp?.clear();
+    this.pursuitLamp=new PursuitLamp(this,saved?.pursuitEchoes);
     this.journal=saved?.journal.map(entry=>({...entry}))??[];
     this.storyChoices=Object.assign(Object.create(null),saved?.flags);
     this.learned=new Set();
@@ -756,7 +793,7 @@ export class Game {
     this.kills=saved?.kills??0;
     this.runClock.reset();
     this.runClock.milliseconds=saved?.ms??0;
-    this.challengeRunId=this.testRun||this.practiceRun||this.storyRun?null:crypto.randomUUID();
+    this.challengeRunId=this.testRun||this.practiceRun||this.storyRun||shared?null:crypto.randomUUID();
     if(this.challengeRunId){
       traffic?.beginRun(()=>this.runClock.milliseconds);
       this.players.begin(this.challengeRunId,{difficulty:this.difficulty.id,test_mode:false,practice:false,
@@ -870,9 +907,12 @@ export class Game {
     this.counterCueAt=-Infinity;
     if(!prepared)this.cancelRoomPreparation();
     const stage=this.stage=prepared?.stage??this.journeyStage(level);
+    this.floorHighlight=null;
+    this.bossHighlight=null;
+    if(!this.practiceRun&&!this.testRun)this.highlights.reset(stage);
     this.clearStageEncounter();
     this.stageEncounter=prepared?.encounter;
-    if(!this.testRun&&!this.storyRun)this.progress.reach(this.difficulty.id,stage.floor);
+    if(!this.testRun&&!this.storyRun&&!this.sharedChallenge)this.progress.reach(this.difficulty.id,stage.floor);
     this.bossBriefed=false;
     this.floorBossesDefeated=0;
     this.wardenSummonDeck=null;
@@ -925,9 +965,10 @@ export class Game {
     this.ui['boss-hud'].hidden = true;
     this.ui['boss-echo'].hidden=true;
     this.ui['route-name'].textContent = textForLocale(stage.name);
-    this.ui['route-floor'].textContent=this.difficulty.id==='vigil'
+    const floorLabel=this.difficulty.id==='vigil'
       ? format('第 《0》 / 100 關',stage.floor)
       : format('第 《0》 / 100 關 · 《1》',stage.floor,this.difficulty.name);
+    this.ui['route-floor'].textContent=[floorLabel,routePathLabel(stage.routeBranch)].filter(Boolean).join(' · ');
     this.ui['route-dots'].replaceChildren(...Array.from({length:10},(_,index) => {
       const gem = document.createElement('i');
       gem.className = 'route-gem '+(index===stage.chapter?'current':index<stage.chapter?'done':'');
@@ -942,14 +983,17 @@ export class Game {
     if(clue&&!this.journal.some(entry=>!entry.hiddenClue&&entry.chapter===stage.zone.name)){
       this.discover(clue);
     }
+    this.pursuitLamp?.place(stage);
     this.renderUI();
   }
 
   journeyStage(level){
-    return chapterStage(modeStage(stages[level],this.difficulty),this.storyRun==='chapter');
+    const stage=chapterStage(modeStage(stages[level],this.difficulty),this.storyRun==='chapter');
+    return stageForRoute(stage,this.routeBranches,this.routeSeed);
   }
 
   plannedVisitor(stage){
+    if(stage.routeVisitor)return stage.routeVisitor;
     if(this.encounterPlan?.seed!==(this.routeSeed>>>0))this.encounterPlan=new EncounterPlan(this.routeSeed);
     return this.encounterPlan.visitor(stage);
   }
@@ -993,6 +1037,7 @@ export class Game {
       return;
     }
     if(this.escape?.ready)return;
+    if(this.pursuitLamp?.interact())return;
     const arenaPoint=this.bossArena?.nearby(this.hero);
     if(arenaPoint)this.bossArena.interact(arenaPoint);
   }
@@ -1107,7 +1152,7 @@ export class Game {
       journal.append(entry);
     }
     this.openModal({kind:'story',mark:'◇',kicker:'尋名記',title:'探索手記',
-      copy:this.journal.length?'':'沿着祭燈調查，線索會記在這裏。',content:journal,
+      copy:'',content:evidenceJournal(journal,this.journal),
       buttons:[makeButton('收起手記',()=>this.togglePause(),'primary')]});
   }
 
@@ -1244,7 +1289,15 @@ export class Game {
     const stage=this.stage;
     const content=document.createElement('div');
     content.className='boss-briefing';
-    for(const [title,copy] of briefingLines(bossArenas.get(stage.floor))){
+    const lines=briefingLines(bossArenas.get(stage.floor));
+    if(feintAttacks(enemySpec(stage,'boss')).length)lines.push([
+      local('留意變招','留意变招','Read the follow-up','派生技を見極める'),
+      local('抬手後見金光同升調，向側面避直突。見紅光同沉音，就離開橫掃範圍。',
+        '抬手后出现闪金和升调，向侧面躲开直刺。出现红光和低音，离开横扫范围。',
+        'A gold glint and rising note signal a thrust. Dodge sideways. A red glint and low note signal a sweep. Leave its marked area.',
+        '金色の光と上がる音は突き。横へ回避。赤い光と低い音は薙ぎ払い。予告範囲から離れよう。'),
+    ]);
+    for(const [title,copy] of lines){
       const section=document.createElement('section');
       const label=document.createElement('b'), instruction=document.createElement('p');
       label.textContent=title;
@@ -1367,6 +1420,7 @@ export class Game {
         if(Math.abs(h.dx)>.14) h.face=Math.sign(h.dx);
       }
       h.rollOrigin={x:h.x,z:h.z};
+      if(!this.testRun&&!this.practiceRun&&!this.duelMonster)this.highlights?.mark('roll',this.t,h);
       if (h.slash) h.atk=Math.min(h.atk,.20);
       this.interruptLink();
       h.slash = null;
@@ -1434,6 +1488,12 @@ export class Game {
     }
     if(this.escape?.ready){
       this.ui.inspect.hidden=true;
+      return;
+    }
+    if(this.pursuitLamp?.near(h)){
+      this.ui.inspect.hidden=false;
+      this.ui.inspect.querySelector('span').textContent=this.pursuitLamp.label();
+      if(input.interact)this.interact();
       return;
     }
     const arenaPoint=this.bossArena?.nearby(h);
@@ -1583,7 +1643,8 @@ export class Game {
     const aim=input.spellAim&&!link?this.skillAim(input.spellAim.drag):null;
     this.view.releaseSigil(h);
     if(castAwakeningMove(this,input,aim))return;
-    const hunter=this.defeatedHunters?.has(this.weapon.id)&&hunterFormReady(this.defeatedHunters,this.weapon,Math.random());
+    const hunter=this.pursuitLamp?.consumeEcho(weapon)
+      ||this.defeatedHunters?.has(weapon.id)&&hunterFormReady(this.defeatedHunters,weapon,Math.random());
     if(h.relicAugments?.burn||h.relicAugments?.drain){
       const landing=aim?.center??link?.contacts.at(-1)?.unit??this.skillAim().center;
       relicBlessingCast(this,{x:landing.x,z:landing.z},this.weapon);
@@ -1774,10 +1835,12 @@ export class Game {
   }
 
   counterFeedback(unit,source,exposed,weakness){
+    if(this.practiceRun?.medals&&unit.kind==='boss')this.practiceRun.medals.counter=true;
     if(!this.expeditionPace()||unit.kind!=='boss')return false;
     if(exposed)unit.counterStagger=this.t;
     if(this.t-(this.counterCueAt??-Infinity)<.24)return true;
     this.counterCueAt=this.t;
+    if(!this.testRun)this.highlights?.mark('counter',this.t,Number.isFinite(source?.x)?source:unit);
     this.hitstop=Math.max(this.hitstop,.09);
     this.audio.counterBeat?.(source.kind==='mirror'||weakness==='mirror');
     if(!unit.phaseChange){
@@ -1791,6 +1854,7 @@ export class Game {
     const cue=this.hero.skillContact;
     if(!cue||cue.source!==source||cue.until<=this.t)return;
     this.hero.skillContact=null;
+    if(!this.testRun&&!this.practiceRun&&!this.duelMonster)this.highlights?.mark('skill',this.t,unit,cue.weapon.skill);
     this.view.skillContact?.(unit,cue.weapon,source==='link',origin);
     this.view.relicImpactVfx(cue,unit);
     if(!this.view.feedback.subdued&&this.state==='play')this.hitstop=Math.max(this.hitstop,source==='link'?.047:.030);
@@ -1845,7 +1909,14 @@ export class Game {
     }
     if (unit.hp<=0) {
       this.kills++;
-      if(boss&&!unit.summoner)this.floorBossesDefeated++;
+      if(boss&&!unit.summoner){
+        this.floorBossesDefeated++;
+        if(!this.testRun&&!this.practiceRun&&!this.duelMonster&&this.highlights){
+          this.highlights.mark('finish',this.t,unit);
+          this.highlights.record(this.t,this.hero,this.enemies,this.hazards,this.bossArena,true);
+          this.bossHighlight=this.highlights.finish()??this.bossHighlight;
+        }
+      }
       const h = this.hero;
       h.hp = Math.min(h.maxHp,h.hp+h.leech);
       if(unit.summoner)rewardWardenReinforcement(this);
@@ -1958,7 +2029,9 @@ export class Game {
     h.linkGuard=null;
     const trained=h.technique==='ward'&&!h.trainingWardSpent&&amount>0;
     if (trained) h.trainingWardSpent=true;
+    const beforeHp=h.hp;
     h.hp = Math.max(0,h.hp-amount*(1-h.armor)*(guarded?.24:1)*(barrier?.scale??1)*(trained?.55:1));
+    if(this.practiceRun?.medals&&h.hp<beforeHp)this.practiceRun.medals.hit=true;
     if (h.hp===0&&this.branchCombat.revive(this)) return true;
     const downedAt=h.hp===0?{x:h.x,z:h.z}:null;
     h.invulnerable = .64;
@@ -2012,10 +2085,7 @@ export class Game {
   }
 
   beginEnemyAttack(unit,forcedPattern) {
-    const h=this.enemyTarget(unit), spec=unit.spec;
-    const d=Math.max(.05,distance(unit,h));
-    const dx=(h.x-unit.x)/d, dz=(h.z-unit.z)/d;
-    if (Math.abs(dx)>.1) unit.face=Math.sign(dx);
+    const spec=unit.spec;
     const boss=unit.kind==='boss';
     const phase=unit.bossPhase;
     let index=unit.step++;
@@ -2032,18 +2102,40 @@ export class Game {
       pattern=this.stage.enemyPattern==='summon'?'marked':this.stage.enemyPattern;
     }
     if (pattern==='summon'&&unit.summons>=2) pattern='prison';
-    const time=pattern===wardenSummonPattern?1.18:spec.time*(1-phase*.12);
-    unit.attack={pattern,time,windup:time,dx,dz};
+    if(!forcedPattern&&canUseFeint(unit,index,pattern)){
+      const h=this.enemyTarget(unit),d=Math.max(.05,distance(unit,h));
+      const dx=(h.x-unit.x)/d,dz=(h.z-unit.z)/d;
+      if(Math.abs(dx)>.1)unit.face=Math.sign(dx);
+      unit.attack={pattern:'lance',time:feintLead,windup:feintLead,dx,dz,feint:{index}};
+      return;
+    }
+    this.armEnemyAttack(unit,pattern,index,!!forcedPattern);
+  }
+
+  armEnemyAttack(unit,pattern,index,forced,fromFeint=false){
+    const h=this.enemyTarget(unit),{spec,bossPhase:phase}=unit;
+    const d=Math.max(.05,distance(unit,h));
+    const dx=(h.x-unit.x)/d,dz=(h.z-unit.z)/d;
+    if(Math.abs(dx)>.1)unit.face=Math.sign(dx);
+    const boss=unit.kind==='boss';
+    const windup=spec.time*(1-phase*.12);
+    const time=pattern===wardenSummonPattern?1.18:fromFeint?Math.max(.78,windup):windup;
+    unit.attack={pattern,time,windup:time,dx,dz,feintFinish:fromFeint};
     unit.attack.landing=telegraph(this,pattern,unit,h,{delay:time,damage:spec.hurt+phase*5,radius:spec.radius,owner:unit,phase});
     if(boss)this.view.chargeBoss(unit);
-    unit.hunt?.signature(unit.attack,!!forcedPattern);
+    unit.hunt?.signature(unit.attack,forced);
     if(unit.omen?.id==='echo'&&this.hazards.length<13)telegraph(this,'marked',unit,h,{delay:time+.46,damage:spec.hurt*.58,radius:1.27,owner:unit});
     if (boss && phase>=1 && index%3===2&&pattern!==wardenSummonPattern) {
       const echo=spec.attacks[(index+1)%spec.attacks.length];
       telegraph(this,['summon','blink','rally'].includes(echo)?'marked':echo,unit,h,
         {delay:time+.52,damage:spec.hurt*.72,radius:spec.radius*.72,owner:unit,phase});
     }
-    this.warnEnemyAttack(unit);
+    if(fromFeint){
+      const thrust=pattern==='lance';
+      const tint=thrust?0xffe294:0xff8e92;
+      this.view.spark(unit.x+dx*.46,spec.height*(thrust?.52:.32),unit.z+dz*.46,tint,this.view.mobile?5:9,.42,thrust?'light':'blood');
+      this.audio.play(thrust?'thrust-tell':'sweep-tell');
+    }else this.warnEnemyAttack(unit);
   }
 
   warnEnemyAttack(unit) {
@@ -2056,6 +2148,13 @@ export class Game {
     const previous=attack.time;
     const readyLead=attack.readyLead??.17;
     attack.time-=dt;
+    if(attack.feint&&attack.time<=0){
+      const index=attack.feint.index;
+      if(attack.interrupted){unit.attack=null;return;}
+      const pattern=feintFinish(unit,this.enemyTarget(unit),index,this.routeSeed);
+      this.armEnemyAttack(unit,pattern,index,false,true);
+      return;
+    }
     if(attack.time<=0)this.resolveEnemyAttack(unit);
     else if(unit.spec.finalWarden&&!attack.interrupted&&previous>readyLead&&attack.time<=readyLead)
       this.audio.wardenStrike(unit.bossPhase,'ready');
@@ -2287,6 +2386,8 @@ export class Game {
 
   completeRoom(message,retreat=false) {
     if (this.state!=='play'||this.escape?.ready) return;
+    if(!this.testRun&&!this.practiceRun&&!this.duelMonster)this.floorHighlight=this.bossHighlight??this.highlights.finish();
+    this.pursuitLamp?.clear();
     if (this.mission) this.mission.finished=true;
     this.recordFieldNotes();
     this.ui.inspect.hidden=true;
@@ -2342,14 +2443,14 @@ export class Game {
     }
     this.rewardedFloors.add(this.stage.floor);
     const reward=milestones[this.difficulty.id].find(item=>item.floor===this.stage.floor);
-    const gold=this.storyRun?0:floorGold(this.stage);
-    const unlocked=!this.storyRun&&this.progress.clear(this.difficulty.id,this.stage.floor,gold,reward?.id==='crimson');
+    const gold=this.storyRun||this.sharedChallenge?0:floorGold(this.stage);
+    const unlocked=!this.storyRun&&!this.sharedChallenge&&this.progress.clear(this.difficulty.id,this.stage.floor,gold,reward?.id==='crimson');
     this.recordChallenge('active',this.stage.floor);
     this.runGold+=gold;
     if (reward?.id==='redraw') this.redraws++;
     if (unlocked) this.hero.lanternStyle='crimson';
     if (reward?.id==='twins'&&this.floorBossesDefeated>=2) this.twinReward={offers:new Map()};
-    const notice=unlocked||reward?.id==='redraw'||this.twinReward ? reward : null;
+    const notice=routeReward(this)??(unlocked||reward?.id==='redraw'||this.twinReward ? reward : null);
     this.floorReward={gold,notice};
     this.blessing(this.escape.message);
     return true;
@@ -2417,6 +2518,7 @@ export class Game {
   }
 
   updateMissionPins() {
+    this.pursuitLamp?.paint();
     if(this.exitPin){
       const {pin,arrow}=this.exitPin;
       pin.hidden=!this.exitOpen()||distance(this.hero,this.escape)<3.2;
@@ -2494,7 +2596,8 @@ export class Game {
     const turned=unit.turnedUntil>t;
     const target=unit.possessed?{x:unit.x+unit.dx,z:unit.z+unit.dz}:(turned?unit.turnedTarget:null)??this.enemyTarget(unit);
     const xToTarget=target.x-unit.x,zToTarget=target.z-unit.z;
-    const targetHeading=Math.hypot(xToTarget,zToTarget)>.09?Math.atan2(xToTarget,zToTarget):undefined;
+    const targetHeading=unit.attack?.feintFinish?Math.atan2(unit.attack.dx,unit.attack.dz):
+      Math.hypot(xToTarget,zToTarget)>.09?Math.atan2(xToTarget,zToTarget):undefined;
     const stepping=!unit.attack&&!unit.reaction&&!staggered&&!frozen;
     const fierce=unit.bossPhase>0;
     const sinceCounter=t-(unit.counterStagger??-Infinity);
@@ -2625,6 +2728,7 @@ export class Game {
     let support=this.testRun?(stacks?`✷ 無敵 · 噬食 ×${stacks}`:'✷ 無敵'):stacks?`噬食 ×${stacks} · ${Math.ceil(maw.remaining(this.t))} 秒`
       :this.branchCombat.skills.has('medic')?(this.branchCombat.reviveReady?'✚ 急救可用':'✚ 急救已用')
       :this.branchCombat.skills.has('radar')?'◉ 雷達運作中':'';
+    if(this.practiceRun?.medals?.label)support='◇ '+this.practiceRun.medals.label;
     const boon=wardenBoon(h,this.t);
     if(boon)support+=(support?' · ':'')+format('殘影增傷 +《0》% · 《1》 秒',boon*15,Math.ceil(h.wardenBoonUntil-this.t));
     const form=activeAwakening(this);
@@ -2770,6 +2874,8 @@ export class Game {
         this.animateActors(frameTime*slowMotionRate);
         if(closeup.age>=closeup.duration)this.combatCloseup=null;
       }else this.step(dt,this.state==='play'?this.input.read():null);
+      if(this.state==='play'&&!this.testRun&&!this.practiceRun&&!this.duelMonster&&!this.escape?.ready)
+        this.highlights.record(this.t,this.hero,this.enemies,this.hazards,this.bossArena);
       this.damageFlash=Math.max(0,this.damageFlash-dt*1.74);
       this.announceLeft-=dt;
       if (this.announceLeft<=0) this.ui.announce.classList.remove('visible');
@@ -2860,14 +2966,14 @@ export class Game {
     return shuffle(options);
   }
 
-  blessing(message,bonus=false) {
+  blessing(message,bonus=false,bonusTitle=null) {
     const h=this.hero;
     const before=h.hp;
     if (!bonus) {
       const heal=Math.round(h.maxHp*((this.stage.boss?.36:.14)+h.recovery)*this.difficulty.heal);
       h.hp=Math.min(h.maxHp,h.hp+heal);
     }
-    this.altar={message,heal:Math.round(h.hp-before),bonus,options:this.drawBlessings()};
+    this.altar={message,heal:Math.round(h.hp-before),bonus,bonusTitle,options:this.drawBlessings()};
     this.audio.play('blessing');
     this.showBlessing();
     this.prepareNextRoom();
@@ -2904,7 +3010,7 @@ export class Game {
 
   waitingHunterFor(stage){
     const hunter=this.relicHunt;
-    return hunter?.state==='waiting'&&stage.floor>=hunter.floor&&!stage.boss&&!stage.objective?hunter:null;
+    return (hunter?.state==='waiting'&&stage.floor>=hunter.floor&&!stage.boss&&!stage.objective||this.pursuitLamp?.eligible(stage,hunter))?hunter:null;
   }
 
   async prepareHunter(hunter,stage,valid){
@@ -3035,13 +3141,15 @@ export class Game {
 
   showBlessing() {
     this.state='blessing';
-    const {message,heal,bonus,options}=this.altar;
+    const {message,heal,bonus,bonusTitle,options}=this.altar;
     const h=this.hero;
     const grid=document.createElement('div');
     grid.className='relic-grid';
+    const trackedCards=[];
     const secret=ultimateProgress(this.weapon,h.resonance);
     for (const relic of options) {
       const button=makeButton('',()=>this.choose(relic),'relic');
+      trackedCards.push({button,relic});
       button.dataset.blessing=relic.id;
       const mark=blessingIcon(relic), name=document.createElement('b'), detail=document.createElement('span');
       const branch=document.createElement('small'), resonance=document.createElement('small');
@@ -3133,7 +3241,9 @@ export class Game {
         content.append(notice);
       }
     }
-    content.append(grid);
+    const replay=highlightButton(this.floorHighlight,this.view,[this.heroVisual]);
+    if(replay&&!bonus)content.append(replay);
+    content.append(this.fusionTracker.panel(this.weapon,this.relics,trackedCards),grid);
     const buttons=[];
     if (!bonus&&this.redraws>0) {
       const redraw=makeButton(format('重抽祝福 · 剩 《0》 次',this.redraws),()=>this.redrawBlessings());
@@ -3141,7 +3251,7 @@ export class Game {
       buttons.push(redraw);
     }
     this.openModal({kind:'blessing',mark:'✧',kicker:format('第 《0》 關 · 《1》',this.stage.floor,message??'已完成'),
-      title:bonus?'雙頭目遺贈':'亡者的祝福',copy:bonus?'揀多一份祝福，帶入餘下樓層。':'揀一份祝福。累積唔同流派可以解鎖合招。',content,buttons});
+      title:bonusTitle??(bonus?'雙頭目遺贈':'亡者的祝福'),copy:bonus?'揀多一份祝福，帶入餘下樓層。':'揀一份祝福。累積唔同流派可以解鎖合招。',content,buttons});
   }
 
   choose(relic) {
@@ -3153,6 +3263,8 @@ export class Game {
       this.showTwinReward();
       return;
     }
+    if(!bonus&&offerRouteBlessing(this))return;
+    if(this.pursuitLamp?.offerPrize(()=>this.leaveAltar()))return;
     this.leaveAltar();
   }
 
@@ -3236,6 +3348,7 @@ export class Game {
     if (!offers.has(previous.id)) offers.set(previous.id,this.drawBlessings(blessings.filter(relic=>relic.school!==previous.school)));
     const list=document.createElement('div');
     list.className='relic-grid';
+    const trackedCards=[];
     for (const relic of offers.get(previous.id)) {
       const card=makeButton('',()=>{
         if (this.state!=='twin-swap'||this.relics[slot]!==previous) return;
@@ -3243,6 +3356,7 @@ export class Game {
         this.leaveAltar();
       },'relic');
       card.dataset.blessing=relic.id;
+      trackedCards.push({button:card,relic,slot});
       const name=document.createElement('b'),detail=document.createElement('span'),school=document.createElement('small');
       name.textContent=textForLocale(relic.name);
       detail.textContent=blessingSummary(relic);
@@ -3254,7 +3368,9 @@ export class Game {
       if(numbers)card.append(numbers);
       list.append(card);
     }
-    this.openModal({kind:'twin-reward',mark:'✶',kicker:'雙頭目遺贈',title:'換入另一流派',copy:'將會換走 '+previous.name+' ×1。',content:list,
+    const content=document.createElement('div');
+    content.append(this.fusionTracker.panel(this.weapon,this.relics,trackedCards),list);
+    this.openModal({kind:'twin-reward',mark:'✶',kicker:'雙頭目遺贈',title:'換入另一流派',copy:'將會換走 '+previous.name+' ×1。',content,
       buttons:[makeButton('返回',()=>this.showTwinInventory())]});
   }
 
@@ -3294,6 +3410,7 @@ export class Game {
 
   async continueAfterReward(level=this.level+1){
     if(level<stages.length){
+      if(offerRouteFork(this,level,()=>this.continueAfterReward(level)))return;
       const previous=this.level;
       const preparation=this.prepareNextRoom(level);
       if(this.state!=='transition'||this.ui.modal.dataset.kind!=='transition'||this.ui.modal.hidden)this.showRoomTransition(level);
@@ -3367,6 +3484,9 @@ export class Game {
     setting.append(checkbox,'減少閃光與震動');
     const pauseContent=document.createElement('div');
     if(content)pauseContent.append(content);
+    if(!rehearsal)pauseContent.append(this.fusionTracker.panel(this.weapon,this.relics));
+    if(this.input.touchMode)pauseContent.append(this.input.mobileSettings());
+    if(this.activeChallenge)pauseContent.append(challengeEntry({getChallenge:()=>this.activeChallenge,arms,shared:this.sharedChallenge}));
     pauseContent.append(setting);
     this.openModal({kind:'pause',mark:'☾',kicker:'月蝕之夜',title:'稍作休息',
       copy:rehearsal?dodgeCopy().timing:this.input.touchMode?'拖住畫面移動，點一下普攻，快撥翻滾。移動時可用另一隻手指點畫面普攻。點紋章自動瞄準，拖住紋章瞄準後放手施技。'
@@ -3419,7 +3539,7 @@ export class Game {
   }
 
   offerRevive(){
-    if(this.reviveOffered||this.testRun||this.practiceRun||this.duelMonster||this.storyRun||!this.rewardedRevive.available){
+    if(this.reviveOffered||this.testRun||this.practiceRun||this.duelMonster||this.storyRun||this.sharedChallenge||!this.rewardedRevive.available){
       this.finish(false);
       return;
     }
@@ -3482,7 +3602,7 @@ export class Game {
       return;
     }
     this.state='won';
-    const unlocked=!this.testRun&&!this.storyRun&&this.progress.win(this.difficulty.id,Math.round(this.elapsed*1000));
+    const unlocked=!this.testRun&&!this.storyRun&&!this.sharedChallenge&&this.progress.win(this.difficulty.id,Math.round(this.elapsed*1000));
     const finale=endingFor(this.branchCombat.branch,this.branchCombat.skills);
     this.audio.play('blessing');
     const payoff=openingPayoff(this.storyChoices);
@@ -3490,9 +3610,12 @@ export class Game {
     const route=this.storyRun==='chapter'?local('第二章試煉','第二章试炼','Chapter II Trial','第2章の試練'):finale.route;
     this.openDialogue(finale.title,route,scene,'查看通關結果',()=>{
       const kicker=[textForLocale(this.difficulty.name),format('第 《0》 關',100),textForLocale(route)].join(' · ');
+      const results=this.runResults(true);
+      const replay=highlightButton(this.floorHighlight,this.view,[this.heroVisual]);
+      if(replay)results.append(replay);
       this.openModal({kind:'win',mark:'✷',kicker,title:finale.title,
         copy:unlocked?format('已永久解鎖「《0》」及稱號「《1》」，可到訓練所換上。',moonlessLantern.name,moonlessTitle.name):'',
-        content:this.runResults(true),buttons:[makeButton('返回入口',()=>this.showCover(),'primary')]});
+        content:results,buttons:[makeButton('返回入口',()=>this.showCover(),'primary')]});
     });
   }
 
@@ -3544,7 +3667,10 @@ export class Game {
   }
 
   showCover() {
+    this.pursuitLamp?.clear();
     this.recordChallenge('abandoned');
+    this.activeChallenge=null;
+    this.sharedChallenge=false;
     this.state='cover';
     this.clearReversal();
     this.cancelRoomPreparation();

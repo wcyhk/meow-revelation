@@ -1,18 +1,18 @@
 import {t as textForLocale} from './locale.mjs';
 import {skillSigil} from './skill-sigils.mjs?v=weapon-audit-1';
+import {isTouchFlick} from './touch-settings.mjs';
 
 const moveThreshold=11;
 const moveRadius=38;
 const holdDelay=300;
-const flickDuration=175;
-const flickDistance=33;
 const iconRadius=34;
 
 export class TouchCombat {
-  constructor(world,running,enqueue) {
+  constructor(world,running,enqueue,flickSensitivity=()=>0) {
     this.world=world;
     this.running=running;
     this.enqueue=enqueue;
+    this.flickSensitivity=flickSensitivity;
     this.stick=document.getElementById('stick');
     this.prompt=document.getElementById('touch-cast');
     this.caption=this.prompt.querySelector('b');
@@ -127,7 +127,7 @@ export class TouchCombat {
     if(this.running()) {
       if(g.mode!=='move'&&elapsed>=holdDelay) {
         if(this.skillSelected(g,event)) this.enqueue('spell');
-      } else if(elapsed<=flickDuration&&distance>=flickDistance) {
+      } else if(isTouchFlick(distance,elapsed,this.flickSensitivity())) {
         this.enqueue('dodge',[dx/distance,dy/distance]);
       } else if(g.mode!=='move'&&Math.max(g.drift,distance)<moveThreshold) {
         this.enqueue('strike');

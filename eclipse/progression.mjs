@@ -1,3 +1,5 @@
+import {medalGold,normalizeMedals} from './practice-medals.mjs';
+
 export const training = [
   {id:'vitality', name:'負燈鍛體', mark:'✚', costs:[35,65,105], detail:'每級增加 10 點最大生命。'},
   {id:'edge', name:'鍛刃', mark:'⚔', costs:[45,85,130], detail:'每級提高 5% 普攻傷害。'},
@@ -85,6 +87,7 @@ function normalize(raw) {
   const data={
     gold:integer(raw?.gold),
     dailyGoldDate:isDailyDate(raw?.dailyGoldDate)?raw.dailyGoldDate:null,
+    practiceMedals:normalizeMedals(raw?.practiceMedals),
     training:Object.fromEntries(training.map(item=>[item.id,integer(raw?.training?.[item.id],item.costs.length)])),
     techniques:owned,
     technique:owned.includes(raw?.technique)?raw.technique:null,
@@ -144,12 +147,22 @@ export class Progression {
     });
   }
 
-  rewardPractice(date) {
+  rewardPractice(date,medal){
     return this.change(data=>{
       const gold=practiceReward(data,date);
       if(gold===dailyTrialGold)data.dailyGoldDate=date;
       data.gold+=gold;
-      return gold;
+      if(!medal)return gold;
+      const {id,bits}=medal;
+      const valid=Object.hasOwn(normalizeMedals({[id]:bits}),id);
+      const old=valid?(data.practiceMedals[id]??0):0;
+      const earned=valid?(bits&~old):0;
+      const bonus=((earned&1)+Number(!!(earned&2))+Number(!!(earned&4)))*medalGold;
+      if(earned){
+        data.practiceMedals[id]=old|earned;
+        data.gold+=bonus;
+      }
+      return {gold,earned,bonus};
     });
   }
 

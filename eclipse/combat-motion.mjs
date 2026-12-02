@@ -164,6 +164,13 @@ export function enemyPose(unit) {
   if (attack) {
     const time=attack.windup??unit.spec.time*(1-unit.bossPhase*.12);
     const load=ease(1-attack.time/time);
+    if(attack.feint)return {bob:.14+load*.23,stretch:1+load*.075,bend:-side*load*.12,warm:load*.36};
+    if(attack.feintFinish){
+      const thrust=style==='thrust';
+      return {bend:side*(thrust?.15:-.36)*(1+load*.22),tilt:side*(thrust?.10:-.46),
+        offsetX:-dx*load*(thrust?.25:.08),offsetZ:-dz*load*(thrust?.25:.08),
+        bob:thrust?.16+load*.10:.02,squash:1-load*(thrust?.12:.24),warm:.35+load*.24};
+    }
     const gather=style==='slam'||style==='cast'||style==='shoot';
     return {bend:-side*load*(style==='charge'?.27:.19),
       offsetX:-dx*load*.22,offsetZ:-dz*load*.22,tilt:side*load*.22,

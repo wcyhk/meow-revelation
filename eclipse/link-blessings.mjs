@@ -1,6 +1,7 @@
 import {format, t} from './locale.mjs';
 
 const thresholds=[1,3,6];
+export const fusionBlessingMinimum=(tier)=>thresholds[tier-1]??0;
 
 export const linkResonances={
   fire:{mark:'♨',name:'燼火',echoes:[0,1,2,3]},

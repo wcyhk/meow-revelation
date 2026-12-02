@@ -1,4 +1,5 @@
-import {TouchCombat} from './touch-combat.mjs?v=multi-touch-1';
+import {TouchCombat} from './touch-combat.mjs?v=touch-preferences-1';
+import {TouchSettings} from './touch-settings.mjs';
 
 const $ = id => document.getElementById(id);
 const gameplay = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyJ','KeyQ','Space','KeyE','KeyL','Escape']);
@@ -12,6 +13,7 @@ export class Input {
     this.actions = new Set();
     this.dodgeDirection=null;
     const hud=$('hud');
+    this.touchSettings=new TouchSettings(hud);
     const touchLayout=active=>{
       this.touchMode=active;
       hud.classList.toggle('touch-controls',active);
@@ -23,7 +25,7 @@ export class Input {
     this.touch=new TouchCombat(world,running,(action,direction)=>{
       if(action==='dodge') this.dodgeDirection=direction;
       this.actions.add(action);
-    });
+    },()=>this.touchSettings.current.sensitivity);
     this.spellButton=$('spell');
     const canCast=()=>running()&&this.spellButton.getAttribute('aria-disabled')==='false';
     this.spellButton.addEventListener('pointerdown',event=>{
@@ -111,6 +113,8 @@ export class Input {
       if (running()) event.preventDefault();
     });
   }
+
+  mobileSettings() {return this.touchSettings.panel();}
 
   aimSpell(event) {
     const gesture=this.spellGesture;

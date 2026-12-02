@@ -8,12 +8,15 @@ const floorList=value=>value===undefined||(Array.isArray(value)&&value.length<=1
   &&value.every(floor=>Number.isInteger(floor)&&floor>=1&&floor<=100));
 const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const pairs=(value,check)=>record(value)&&Object.values(value).every(check);
+const routeBranches=value=>value===undefined||record(value)&&Object.entries(value).every(([floor,path])=>
+  String(Number(floor))===floor&&isCheckpoint(Number(floor))&&(path==='lantern'||path==='rift'));
 const bossMemory=value=>value===undefined||(record(value)
   &&Number.isInteger(value.floor)&&numeric(value.floor,1,100)&&Number.isInteger(value.phase)&&numeric(value.phase,0,2)
   &&['hunter','visitor'].every(key=>value[key]===undefined||typeof value[key]==='string')
   &&['twin','reinforcement','reprise'].every(key=>value[key]===undefined||typeof value[key]==='boolean'));
 export const validPendingHunt=(value,weapon)=>record(value)&&value.weapon===weapon
-  &&Number.isInteger(value.floor)&&numeric(value.floor,1,102)&&numeric(value.remaining,0,9.4)&&value.remaining>0;
+  &&Number.isInteger(value.floor)&&numeric(value.floor,1,102)&&numeric(value.remaining,0,9.4)&&value.remaining>0
+  &&(value.pursuitOffered===undefined||typeof value.pursuitOffered==='boolean');
 const valid=entry=>record(entry)&&isCheckpoint(entry.floor)&&modes.has(entry.difficulty)
   &&typeof entry.weapon==='string'&&textList(entry.relics)&&textList(entry.hunted)
   &&(entry.defeatedHunters===undefined||textList(entry.defeatedHunters))&&bossMemory(entry.bossMemory)
@@ -23,7 +26,8 @@ const valid=entry=>record(entry)&&isCheckpoint(entry.floor)&&modes.has(entry.dif
   &&entry.hp>0&&pairs(entry.flags,value=>typeof value==='string')&&pairs(entry.training,value=>numeric(value,0,25))
   &&Array.isArray(entry.journal)&&entry.journal.length<=20&&entry.journal.every(row=>record(row)
     &&['title','record','chapter'].every(name=>typeof row[name]==='string'))
-  &&textList(entry.skills)&&floorList(entry.relicDetours)&&floorList(entry.rewardedFloors);
+  &&textList(entry.skills)&&floorList(entry.relicDetours)&&floorList(entry.rewardedFloors)
+  &&routeBranches(entry.routeBranches)&&(entry.pursuitEchoes===undefined||textList(entry.pursuitEchoes));
 
 export class JourneyCheckpoints {
   constructor(storage){

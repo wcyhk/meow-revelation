@@ -22,8 +22,24 @@
 .relic .blessing-comparison {display:grid;grid-column:2 / -1;gap:3px;margin-top:4px;padding-top:7px;border-top:1px solid #ddbc8c33}
 .relic .blessing-stat {display:flex;align-items:baseline;justify-content:space-between;gap:.35rem;flex-wrap:wrap}
 .relic .blessing-stat strong {color:#f4ddb1;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fusion-tracker {display:grid;gap:7px;margin:9px 0;padding:8px 10px;border:1px solid #9d877458;border-radius:6px;background:#171e21df;text-align:start}
+.fusion-tracker label {display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;line-height:1.35;color:#f4e1c4;font-weight:700}
+.fusion-tracker-picker {flex:1 1 13rem;min-width:0;min-height:44px;padding:5px 8px;color:#fbebcd;background:#262932;border:1px solid #ada073;border-radius:5px;font:600 14px/1.4 var(--sans)}
+.fusion-tracker-progress {display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;color:#a6efd1;font:600 12px/1.4 var(--sans)}
+.fusion-tracker-requirements {display:flex;gap:4px;flex-wrap:wrap}
+.fusion-tracker-school {padding:2px 6px;border:1px solid #80c2a951;border-radius:4px;color:#c5efe2;white-space:nowrap}
+.relic .fusion-tracker-card-note {grid-column:2/-1;justify-self:start;padding:3px 7px;border-radius:4px;color:#c5f5dd;background:#285348;font:700 12px/1.4 var(--sans);text-align:start}
+.relic[data-fusion-track=progress] {border-color:#90d8b9}
+.relic[data-fusion-track=unlock] {outline:2px solid #c6f3bd;outline-offset:-3px}
+.relic[data-fusion-track=unlock] .fusion-tracker-card-note {background:#d3eebf;color:#213b2a}
 #hud[data-rehearsal] :is(#spell,#strike,#journal,.touch-guide) {display:none!important}
 .dodge-rehearsal-entry {min-height:44px;grid-column:1/-1;color:#ffe4ba}
+.practice-medal-panel {margin-block:10px;padding:12px 15px;border:1px solid #bd956946;border-radius:9px;background:#1c1924}
+.practice-medal-panel h3,.practice-medal-panel p {margin:0 0 7px}
+.practice-medal-panel p {color:#d7c5ad;font-size:.85rem}
+.practice-medal-status {list-style:none;padding:0;margin:0 0 8px;display:flex;gap:.45rem .8rem;flex-wrap:wrap;color:#cbbda8;font-size:.85rem}
+.practice-medal-status .earned {color:#c6efdc}
+.practice-medal-panel select {margin-inline-start:.65rem;max-width:100%;min-height:42px}
 #mission-pins .exit-pin {width:36px;height:36px;border-color:#ffdd8c;color:#ffe7aa;background:#312313ee;box-shadow:0 0 17px #ffbe658e}
 #mission-pins .exit-pin[hidden] {display:none}
 .boss-briefing {display:grid;gap:10px;max-width:40rem;margin:12px auto}
@@ -32,6 +48,7 @@
 .boss-briefing p {margin:4px 0 0;font:600 clamp(16px,2.5vw,20px)/1.55 var(--sans);color:#fff0d8}
 [data-kind=boss-briefing] #modal-actions > button {min-height:48px;min-width:min(220px,100%);font-size:17px}
 @media(max-width:600px) {
+  .fusion-tracker label {display:grid;grid-template-columns:minmax(0,1fr)}
   .selection-card > .relic {grid-template-columns:42px minmax(0,1fr);gap:3px 11px;padding:9px}
   .selection-card > .relic .blessing-emblem {grid-row:1 / 3;align-self:center}
   .selection-card > .relic :is(b,span) {grid-column:2;overflow-wrap:anywhere}

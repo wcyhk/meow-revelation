@@ -152,7 +152,10 @@ export class BattleImpactFrame {
   }
 }
 
-function adaptFogProjection(material,mobile) {
+const fogRadius=44;
+
+function adaptFogProjection(mesh,mobile) {
+  const {material}=mesh;
   const perspective='vec3 eye=(worldToLocal*cameraWorld*vec4(0,0,0,1)).xyz;vec3 ray=normalize(mat3(worldToLocal*cameraWorld)*(clip.xyz/clip.w));';
   const orthographic='vec4 nearClip=inverseProjection*vec4(vUv*2.-1.,-1.,1.);vec3 eye=(worldToLocal*cameraWorld*vec4(nearClip.xyz/nearClip.w,1.)).xyz;vec3 ray=normalize(mat3(worldToLocal*cameraWorld)*(clip.xyz/clip.w-nearClip.xyz/nearClip.w));';
   // The library simulates a flat XZ field. Clip the native integrator to the
@@ -163,14 +166,43 @@ function adaptFogProjection(material,mobile) {
     vec2 segmentStart=(eye+ray*nearT).xz;
     vec2 segment=(eye+ray*farT).xz-segmentStart;
     float along=clamp(-dot(segmentStart,segment)/max(dot(segment,segment),.0001),0.,1.);
-    if(length(segmentStart+segment*along)>=44.) discard;
+    if(length(segmentStart+segment*along)>=${fogRadius}.) discard;
     float stride=(farT-nearT)/${steps}.;
   `;
   const shader=material.fragmentShader;
   if(!shader.includes(perspective)||!shader.includes(interval))throw new Error('Unexpected native ground fog shader');
   material.fragmentShader=shader.replace(perspective,orthographic).replace(interval,boundedInterval)
-    .replace('i<24','i<'+steps).replace('profile*edge*h.w','profile*edge*h.w*(1.-smoothstep(29.,44.,length(p.xz)))')
+    .replace('i<24','i<'+steps).replace('profile*edge*h.w',`profile*edge*h.w*(1.-smoothstep(29.,${fogRadius}.,length(p.xz)))`)
     .replace('vec4(total/max(optical,.00001),optical)','vec4(total/max(optical,.00001),min(optical*.70,.42))');
+
+  // The integral stays unchanged. Only submit pixels within the orthographic
+  // projection of its support cylinder, with one pixel for edge rounding.
+  const bounds=new T.Vector4(0,0,1,1);
+  const projection=new T.Matrix4();
+  const {slab,screenSize}=material.uniforms;
+  const beforeRender=mesh.onBeforeRender;
+  material.uniforms.rasterBounds={value:bounds};
+  material.vertexShader=`
+    uniform vec4 rasterBounds;
+    varying vec2 vUv;
+    void main(){
+      vUv=mix(rasterBounds.xy,rasterBounds.zw,uv);
+      gl_Position=vec4(vUv*2.-1.,0.,1.);
+    }
+  `;
+  mesh.onBeforeRender=(renderer,scene,camera)=>{
+    beforeRender(renderer,scene,camera);
+    if(!camera.isOrthographicCamera){bounds.set(0,0,1,1);return;}
+    const m=projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.parent.matrixWorld).elements;
+    const center=(slab.value.x+slab.value.y)*.5;
+    const halfHeight=(slab.value.y-slab.value.x)*.5;
+    const x=(m[4]*center+m[12])*.5+.5;
+    const y=(m[5]*center+m[13])*.5+.5;
+    const dx=(fogRadius*Math.hypot(m[0],m[8])+halfHeight*Math.abs(m[4]))*.5+1/screenSize.value.x;
+    const dy=(fogRadius*Math.hypot(m[1],m[9])+halfHeight*Math.abs(m[5]))*.5+1/screenSize.value.y;
+    const clamp=T.MathUtils.clamp;
+    bounds.set(clamp(x-dx,0,1),clamp(y-dy,0,1),clamp(x+dx,0,1),clamp(y+dy,0,1));
+  };
   material.needsUpdate=true;
 }
 
@@ -212,7 +244,7 @@ export function createBattleFog(create,{renderer,mobile,size,density}) {
   fx.group.scale.setScalar(scale);
   try{
     fx.prepare(renderer);
-    adaptFogProjection(fx.group.children[0].children[0].material,mobile);
+    adaptFogProjection(fx.group.children[0].children[0],mobile);
   }catch(error){
     fx.dispose();
     throw error;

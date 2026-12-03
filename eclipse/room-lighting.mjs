@@ -71,10 +71,11 @@ function lowMist(root,color,mobile){
           return;
         }
         vec2 p=v*2.-1.;
+        float edge=1.-smoothstep(.51,.97,dot(p,p*vec2(.67,.44)));
+        if(edge<=0.)discard;
         float swell=sin(p.x*5.+.31*clock+heightLayer*1.4);
         float drift=sin(p.x*7.5-p.y*1.13-.21*clock+heightLayer)*.22;
         float belly=exp(-pow((p.y+swell*.15+drift)*1.84,2.0));
-        float edge=1.-smoothstep(.51,.97,dot(p,p*vec2(.67,.44)));
         float sections=.52+.48*sin(p.x*4.+p.y*.9+.23*clock+heightLayer);
         gl_FragColor=vec4(mix(ink,vec3(.015,.006,.036),eclipse),
           edge*belly*sections*power*(.21+eclipse*.33));
@@ -150,6 +151,7 @@ function radiance(root,slots,accent,hot){
       uniform vec3 accent,hot;uniform float strength,clock;
       void main(){
         float d=dot(v,v);
+        if(d>=1.||wick<=0.)discard;
         float edge=(1.-smoothstep(.35,1.,d))*exp(-3.8*d);
         float flicker=.90+sin(clock*7.5+layer*9.)*.07+sin(clock*14.)*.028;
         gl_FragColor=vec4(mix(accent,hot,layer),edge*strength*mix(.14,.29,layer)*flicker*wick);

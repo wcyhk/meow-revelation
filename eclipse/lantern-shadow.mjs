@@ -18,6 +18,19 @@ const fragmentCode=`
   }
 `;
 
+// Skill lights remain registered while they are idle so switching them on
+// doesn't recompile the room. Unlit slots contribute no BRDF or occlusion.
+const roomLightsChunk=T.ShaderChunk.lights_fragment_begin
+  .replace(/(get(?:Point|Spot)LightInfo\([^\n]+\);[\s\S]*?)(RE_Direct\([^\n]+\);)/g,
+    '$1if ( directLight.visible ) $2')
+  .replace('getPointLightInfo( pointLight, geometryPosition, directLight );',`
+    getPointLightInfo( pointLight, geometryPosition, directLight );
+    if ( directLight.visible ) {
+      vec3 lanternOffset=pointLight.position-(viewMatrix*vec4(lanternSource,1.)).xyz;
+      if(dot(lanternOffset,lanternOffset)<.000625)directLight.color*=lanternVisibility(lanternShadowPoint);
+    }
+  `);
+
 export class LanternShadow {
   constructor(){
     this.pixels=new Uint8Array(samples*4);
@@ -98,13 +111,7 @@ export class LanternShadow {
         #include <project_vertex>
       `);
       shader.fragmentShader=fragmentCode+shader.fragmentShader;
-      shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',
-        T.ShaderChunk.lights_fragment_begin.replace(
-          'getPointLightInfo( pointLight, geometryPosition, directLight );',
-          `getPointLightInfo( pointLight, geometryPosition, directLight );
-           if(distance(pointLight.position,(viewMatrix*vec4(lanternSource,1.)).xyz)<.025)
-             directLight.color*=lanternVisibility(lanternShadowPoint);`
-        ));
+      shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',roomLightsChunk);
     };
     material.needsUpdate=true;
   }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import * as T from '../three.min.mjs';
 import {arms} from '../eclipse/armory.mjs';
 import {BattleImpactFrame} from '../eclipse/combat-library-effects.mjs';
 import {CombatSpellFx} from '../eclipse/combat-spell-fx.mjs';
@@ -64,5 +65,39 @@ spellFx.impact.bossFinish=true;
 spellFx.update(0,.04);
 assert.deepEqual(clock,[.04],'The lethal frame runs in real time while combat is held');
 assert.equal(spellFx.elapsed,0,'Other weapon effects still use the combat clock');
+
+function recycleFixture(id){
+  const fx=new CombatSpellFx(new T.Scene(),true,{},{});
+  fx.loadWithFallback=()=>{};
+  fx.prime=()=>{};
+  const instances=[];
+  fx.modules.set(id,({size})=>{
+    const effect={size,group:new T.Group(),reset(){},update(){},dispose(){}};
+    instances.push(effect);
+    return effect;
+  });
+  const cast=(radius,options)=>{
+    assert.ok(fx.play(id,{x:1,z:3},radius,.25,0xffa76f,null,false,options));
+    assert.deepEqual(fx.active[0].effect.group.position.toArray(),[1,.055,3]);
+    fx.update(5);
+  };
+  return {fx,cast,instances};
+}
+
+const fireball=recycleFixture('fireball');
+fireball.fx.prepare('flameblade',{element:'fire'});
+const projectile={target:{x:3,z:3},travelSeconds:.4};
+fireball.cast(2.1,projectile);
+fireball.cast(2.1,projectile);
+assert.equal(fireball.instances.length,1,'The primed projectile variant is reused on its next cast');
+fireball.fx.dispose();
+
+const bossFx=recycleFixture('dark-pillar-burst');
+bossFx.cast(7,{boss:true});
+bossFx.cast(8,{boss:true});
+bossFx.cast(2.6,{boss:true});
+assert.deepEqual(bossFx.instances.map(effect=>effect.size),[2.1,1],
+  'Boss casts reuse the same render size while a different size keeps its own effect');
+bossFx.fx.dispose();
 
 console.log('Native contact effects and the priority boss finisher keep their asset, position and timing.');

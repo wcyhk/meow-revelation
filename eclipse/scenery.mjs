@@ -309,6 +309,7 @@ export class Scenery {
     this.cameraUp = new T.Vector3(0, sceneAngle.z, -sceneAngle.y);
     this.bossFrame={zoom:1,x:0,y:0};
     this.framePoint=new T.Vector3();
+    this.screenPoint=new T.Vector3();
     this.feedback=new CombatFeedback(this,document.getElementById('elemental-surge'));
     this.halo = radialTexture([[0,'#ffffe7ff'],[.19,'#fff4ceb0'],[.44,'#ffd89e47'],[1,'#ffe1bd00']]);
     this.smoke = radialTexture([[0,'#fffffff0'],[.3,'#ffffff80'],[.65,'#ffffff24'],[1,'#ffffff00']]);
@@ -2165,7 +2166,7 @@ export class Scenery {
   }
 
   project(x,y,z) {
-    const point = new T.Vector3(x,y,z).project(this.camera);
+    const point=this.screenPoint.set(x,y,z).project(this.camera);
     return {x:(point.x + 1) * .5 * this.width, y:(1 - point.y) * .5 * this.height};
   }
 

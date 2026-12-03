@@ -66,6 +66,7 @@ export class CombatSpellFx {
     this.epoch=0;
     this.elapsed=0;
     this.reserve=new Map();
+    this.reusable=new Set();
     this.bossReserve=new Map();
     this.warmedBossEffects=new Map();
     this.trimmed=[];
@@ -88,7 +89,10 @@ export class CombatSpellFx {
     this.selection=slot;
     for(const {fx} of this.reserve.values())fx.dispose();
     this.reserve.clear();
-    for(const id of effects.filter(value=>primeEffects.has(value))){
+    const primed=new Set(effects.filter(id=>primeEffects.has(id)));
+    this.reusable=new Set(primed);
+    for(const id of [config[0],config[2]])if(primeEffects.has(id))this.reusable.add(id);
+    for(const id of primed){
       whileIdle(()=>void this.prime(id,weapon,subdued,slot));
     }
   }
@@ -126,7 +130,9 @@ export class CombatSpellFx {
     }catch{fx?.dispose();}
   }
 
-  cacheKey(id,radius,tint,subdued){return `${id}/${radius}/${tint}/${subdued}`;}
+  effectSize(radius){return Math.max(.18,Math.min(this.mobile?2.1:2.7,radius/2.6));}
+
+  cacheKey(id,radius,tint,subdued){return `${id}/${this.effectSize(radius)}/${tint}/${subdued}`;}
 
   async warmBossEffects(ids,subdued,warm,valid){
     for(const id of ids){
@@ -157,7 +163,7 @@ export class CombatSpellFx {
 
   make(id,create,radius,tint,subdued){
     const color=tint===undefined?{}:{color:`#${tint.toString(16).padStart(6,'0')}`};
-    const size=Math.max(.18,Math.min(this.mobile?2.1:2.7,radius/2.6));
+    const size=this.effectSize(radius);
     const parameters=spellAssets.get(id)?.parameters;
     const quantity=parameters?.quantity;
     const fx=create({...color,size,speed:accents[id]?.speed??(id===flameUltimate?2:1.6),
@@ -321,10 +327,7 @@ export class CombatSpellFx {
       }
       effect.reset();
       this.bossReserve.set(key,{fx:effect,key});
-    }else if(!boss&&primeEffects.has(id)&&
-      (relicVfx[this.equipped]?.includes(id)||chiroForRelic[this.equipped]===id||nativeRelicEffects(this.equipped).includes(id)||
-        this.equipped==='flameblade'&&id===flameUltimate)&&
-      effect.reset&&!this.reserve.has(id)){
+    }else if(!boss&&this.reusable.has(id)&&effect.reset&&!this.reserve.has(id)){
       effect.reset();
       this.reserve.set(id,{fx:effect,key});
     }else effect.dispose();
@@ -413,6 +416,7 @@ export class CombatSpellFx {
     this.disposed=true;
     this.selection=null;
     this.equipped=null;
+    this.reusable.clear();
     this.clear();
     this.impact.dispose();
     for(const {fx} of this.reserve.values())fx.dispose();

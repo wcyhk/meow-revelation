@@ -38,14 +38,15 @@ export class GroveLight {
         void main(){
           vec2 p=ground-bearer;
           float d=length(p);
-          float angle=atan(p.y,p.x);
           float falloff=1.-smoothstep(0.,radius,d);
+          float bounce=exp(-d*d*.28)*.16;
+          float bloom=exp(-d*d*1.7)*.09;
+          if(falloff==0.&&bounce+bloom==0.)discard;
+          float angle=atan(p.y,p.x);
           float grain=sin(dot(ground,vec2(4.5,7.6)))*sin(dot(ground,vec2(-6.1,9.)));
           float glints=pow(max(0.,grain),5.)*(.73+.27*sin(angle*7.+time*2.+d));
           float sweep=sin(angle*11.+time*.8)*.5+.5;
           float haze=falloff*(.76+.24*sweep)*.105;
-          float bounce=exp(-d*d*.28)*.16;
-          float bloom=exp(-d*d*1.7)*.09;
           vec3 tone=mix(glow,zone,smoothstep(0.,radius,d)*.55);
           float visibility=lanternVisibility(vec3(ground.x,.02,ground.y));
           gl_FragColor=vec4(mix(tone,vec3(1.,.88,.67),glints*.24),on*(haze+bounce+bloom+glints*falloff*.07)*visibility);
@@ -58,9 +59,11 @@ export class GroveLight {
     mesh.position.y=.012;
     mesh.renderOrder=-47;
     scene.add(mesh);
+    this.mesh=mesh;
   }
 
   update(hero,lantern,accent,time) {
+    this.mesh.visible=lantern.gain>0;
     const {uniforms}=this.material;
     uniforms.bearer.value.set(lantern.light.position.x,lantern.light.position.z);
     uniforms.glow.value.copy(lantern.light.color);

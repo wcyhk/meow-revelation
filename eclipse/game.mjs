@@ -117,6 +117,14 @@ const TAU = Math.PI * 2;
 const twinArrivalDelay=.42;
 const clamp = (x, low, high) => Math.max(low,Math.min(x,high));
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+const overlapsObstacle=(point,obstacle,margin)=>{
+  const reach=obstacle.radius+margin;
+  const dx=point.x-obstacle.x,dz=point.z-obstacle.z;
+  return Math.abs(dx)<reach&&Math.abs(dz)<reach&&Math.hypot(dx,dz)<reach;
+};
+const setHidden=(element,hidden)=>{
+  if(element.hidden!==hidden)element.hidden=hidden;
+};
 const blend = (speed,dt) => 1-Math.exp(-speed*dt);
 const fixed = value => Math.max(0, Math.ceil(value));
 const random = (low,high) => low + Math.random() * (high-low);
@@ -244,6 +252,7 @@ export class Game {
       'boss-primary','boss-echo','boss-echo-name','boss-echo-fill','run-kills','run-time','run-gold','entry-gold','training','records','bestiary','time-fracture',
       'modal-kicker','modal-title','modal-copy','modal-mark','modal-content','modal-actions','journal','inspect','equipped','field-support','spell-cooldown','weekly-charge','practice-edit','attack-status',...actionIds].map(id=>[id,$(id)]));
     this.meter = this.ui['hp-fill'].parentElement;
+    this.spellCaption=this.ui.spell.querySelector('em');
     this.hudAccessibility=new HudAccessibility(this.ui.hud,{onChange:settings=>this.view.setHudAccessibility(settings)});
     this.schoolOrder=new SchoolOrder();
     this.summonFocus=new SummonFocus(this);
@@ -2021,9 +2030,9 @@ export class Game {
   breakables() {return this.escape?.barricades.filter(item=>item.hp>0)??[];}
 
   isBlocked(unit,margin,previous) {
-    return this.stage.props.some(prop=>distance(unit,prop)<prop.radius+margin)
-      ||!!this.view.landscape?.solid.some(prop=>distance(unit,prop)<prop.radius+margin)
-      ||!!this.escape?.barricades.some(item=>item.hp>0&&distance(unit,item)<item.radius+margin)
+    return this.stage.props.some(prop=>overlapsObstacle(unit,prop,margin))
+      ||!!this.view.landscape?.solid.some(prop=>overlapsObstacle(unit,prop,margin))
+      ||!!this.escape?.barricades.some(item=>item.hp>0&&overlapsObstacle(unit,item,margin))
       || !!this.worldExpedition?.blocked(unit,margin,previous)
       || !!this.campaign?.blocked(unit,margin,previous)
       || !!this.bossArena?.blocks(unit,margin,previous)
@@ -2032,6 +2041,8 @@ export class Game {
 
   moveUnit(unit,dx,dz,margin) {
     const oldX=unit.x, oldZ=unit.z;
+    if(dx===0&&dz===0&&oldX>=roomBounds.minX&&oldX<=roomBounds.maxX
+      &&oldZ>=roomBounds.minZ&&oldZ<=roomBounds.maxZ)return 0;
     unit.x+=dx;
     this.bound(unit);
     if (this.isBlocked(unit,margin,{x:oldX,z:oldZ})) unit.x=oldX;
@@ -2935,11 +2946,13 @@ export class Game {
       let sx=0,sz=0;
       for (const other of this.enemies) {
         if (unit===other || other.hp<=0) continue;
-        const between=distance(unit,other);
         const spacing=.65*(bodyScale+(other.bodyScale??1));
+        const offsetX=unit.x-other.x,offsetZ=unit.z-other.z;
+        if(Math.abs(offsetX)>=spacing||Math.abs(offsetZ)>=spacing)continue;
+        const between=Math.hypot(offsetX,offsetZ);
         if (between>.02 && between<spacing) {
-          sx+=(unit.x-other.x)/between*(spacing-between)*2.3;
-          sz+=(unit.z-other.z)/between*(spacing-between)*2.3;
+          sx+=offsetX/between*(spacing-between)*2.3;
+          sz+=offsetZ/between*(spacing-between)*2.3;
         }
       }
       const boss=unit.kind==='boss';
@@ -3482,7 +3495,7 @@ export class Game {
     const badge=this.ui['field-support'];
     badge.classList.toggle('maw-stacks',stacks>0);
     if(badge.textContent!==textForLocale(support)) badge.textContent=textForLocale(support);
-    badge.hidden=!support;
+    setHidden(badge,!support);
     const hp=fixed(h.hp);
     const label=hp+' / '+h.maxHp;
     if (this.ui['hp-number'].textContent!==textForLocale(label)) {
@@ -3503,9 +3516,9 @@ export class Game {
       echoMax+=unit.spec.hp;
     }
     const bossHUD=this.ui['boss-hud'];
-    bossHUD.hidden=!boss&&!echo&&!summons;
-    this.ui['boss-primary'].hidden=!boss;
-    this.ui['boss-echo'].hidden=!echo&&!summons;
+    setHidden(bossHUD,!boss&&!echo&&!summons);
+    setHidden(this.ui['boss-primary'],!boss);
+    setHidden(this.ui['boss-echo'],!echo&&!summons);
     if(echo||summons){
       const name=echo?textForLocale(echo.spec.name):format('殘影頭目 ×《0》',summons);
       if(this.ui['boss-echo-name'].textContent!==name)this.ui['boss-echo-name'].textContent=name;
@@ -3526,7 +3539,7 @@ export class Game {
     }
     this.bossTargeting.update(boss,echo);
     const arenaHint=this.ui['boss-arena-hint'];
-    arenaHint.hidden=!boss||!arena?.phase||!!boss.phaseChange;
+    setHidden(arenaHint,!boss||!arena?.phase||!!boss.phaseChange);
     arenaHint.classList.toggle('tactic',!!boss&&arena?.tactics.cueTime>0);
     this.ui['boss-hud'].classList.toggle('shielded',!!boss&&!!arena?.locked);
     if (!arenaHint.hidden) {
@@ -3535,7 +3548,7 @@ export class Game {
     }
     const weakness=this.ui['boss-weakness'];
     const reversal=this.roomReversal;
-    weakness.hidden=arenaHint.hidden&&(!reversal||(!boss&&!echo&&!summons)||!!boss?.phaseChange);
+    setHidden(weakness,arenaHint.hidden&&(!reversal||(!boss&&!echo&&!summons)||!!boss?.phaseChange));
     if (!weakness.hidden) {
       const counter=arena?.counters;
       const usingDevice=reversal&&(reversal.windup||reversal.dash||reversal.nearby()||reversal.closeToRope()||!counter?.active);
@@ -3582,9 +3595,8 @@ export class Game {
     const standaloneLabel=kitLabel??skillButtonLabel;
     const spellLabel=form?moveName:ready?kitLabel??(name?linkButtonLabel+' · '+textForLocale(name):linkButtonLabel)
       :seconds?format('《0》，冷卻 《1》 秒',standaloneLabel,seconds):standaloneLabel;
-    const caption=spell.querySelector('em');
     const shown=textForLocale(form?moveName:standaloneLabel);
-    if(caption.textContent!==shown)caption.textContent=shown;
+    if(this.spellCaption.textContent!==shown)this.spellCaption.textContent=shown;
     if(spell.hidden!==hideSpell) spell.hidden=hideSpell;
     if(spell.getAttribute('aria-disabled')!==disabled) spell.setAttribute('aria-disabled',disabled);
     if(spell.getAttribute('aria-label')!==textForLocale(spellLabel)) spell.setAttribute('aria-label',textForLocale(spellLabel));
@@ -3593,16 +3605,21 @@ export class Game {
       countdown.hidden=!seconds;
       this.input.touch.prompt.dataset.cooldown=String(!!seconds);
     }
-    actionIds.forEach((id,index)=>this.ui[id].style.setProperty('--cool',Math.round(Math.max(0,cooldowns[index])*360)+'deg'));
-    this.ui['damage-vignette'].style.opacity=String(this.damageFlash);
+    actionIds.forEach((id,index)=>{
+      const style=this.ui[id].style;
+      const angle=Math.round(Math.max(0,cooldowns[index])*360)+'deg';
+      if(style.getPropertyValue('--cool')!==angle)style.setProperty('--cool',angle);
+    });
+    const vignette=this.ui['damage-vignette'].style,opacity=String(this.damageFlash);
+    if(vignette.opacity!==opacity)vignette.opacity=opacity;
     const mission=this.mission;
-    this.ui['mission-status'].hidden=!mission?.started||!!mission.finished;
+    setHidden(this.ui['mission-status'],!mission?.started||!!mission.finished);
     if (mission?.started&&!mission.finished) {
       const {text,fill}=mission.status();
       this.ui['mission-status'].dataset.mode=mission.plan.type;
       if (this.ui['mission-title'].textContent!==textForLocale(mission.plan.title)) this.ui['mission-title'].textContent=textForLocale(mission.plan.title);
       if (this.ui['mission-text'].textContent!==textForLocale(text)) this.ui['mission-text'].textContent=textForLocale(text);
-      this.ui['mission-track'].hidden=fill===null;
+      setHidden(this.ui['mission-track'],fill===null);
       if (fill!==null) this.ui['mission-fill'].style.transform='scaleX('+fill+')';
     }
   }

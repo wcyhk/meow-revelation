@@ -439,6 +439,7 @@ export class Scenery {
     this.sealFx(0,0,tint,2);
     this.motion.ribbon(this.motion.cut,point,tint,.3);
     this.motion.impactLight(point,tint,1,0);
+    this.motion.flash(point,tint,1);
     const group=new T.Group();
     const samples=this.effects.splice(0);
     for(const {mesh} of samples)group.add(mesh);

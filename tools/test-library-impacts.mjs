@@ -199,21 +199,61 @@ for(const id of tribunalIds)tribunal.modules.set(id,()=>({
 }));
 await tribunal.warmBossEffects(tribunalIds,false,()=>true,()=>true);
 await tribunal.warmBossOverlaps(false,()=>true,()=>true);
-assert.equal(tribunalCreates,9);
+assert.equal(tribunalCreates,13);
 tribunal.clear(95);
-for(const radius of [4.01,4.71,3.85,4.50]){
-  assert.ok(tribunal.play(starblade,{x:1,z:2},radius,1.15,0xff7959,null,false,{boss:true,primary:true}));
-  assert.equal(tribunal.active.at(-1).effect.settings.size,tribunal.effectSize(radius));
+for(const id of [starblade,'soul-siphon']){
+  for(const [index,radius] of [4.01,4.71,3.85,4.50,4.31,4.12].entries()){
+    assert.ok(tribunal.play(id,{x:1,z:2},radius,1.15,0xff7959,null,false,{boss:index%2===0,primary:true}));
+    assert.equal(tribunal.active.at(-1).effect.settings.size,tribunal.effectSize(radius));
+  }
 }
+assert.equal(tribunalCreates,13,'Both sides can use the same visuals at once without creating live copies');
 for(const radius of [.7896,1.02,1.333]){
   assert.ok(tribunal.play('magma-fissure',{x:1,z:2},radius,.7,0xaf5a49,null,false,{primary:true}));
   tribunal.update(.25);
 }
-assert.equal(tribunalCreates,10,'Only a third overlapping ordinary effect exceeds its bounded two-slot pool');
+assert.equal(tribunalCreates,14,'Only a third overlapping fissure exceeds its bounded two-slot pool');
 assert.equal(tribunal.active.filter(entry=>entry.boss).length,2,'The mobile boss effects keep their original display budget');
 tribunal.clear(96);
 assert.equal(tribunal.bossOverlaps.size,0);
-assert.equal(tribunalDisposes,10,'Leaving the tribunal disposes all its prepared instances');
+assert.equal(tribunalDisposes,14,'Leaving the tribunal disposes all its prepared instances');
 tribunal.dispose();
+
+const tribunalHits=new CombatSpellFx(new T.Scene(),true,null,null);
+const hitCases=[
+  ['sustained-arc',.56,0xff8fb4,{boss:true,target:{x:4,y:.63,z:-3}}],
+  ['darkchain-detonation',2.5,0xd76862,{boss:true}],
+  ['energy-burst',1.18,0xffe5ad,{}],
+  ['thunder-strike',1.25,0xffc3e0,{}],
+  ['ice-shatter',2.15,0xffa3a5,{boss:true}],
+];
+let preparedHits=0,disposedHits=0;
+for(const [id] of hitCases)tribunalHits.modules.set(id,settings => ({
+  group:new T.Group(),settings:{color:'#ffffff',...settings},
+  setOptions(settings){this.settings=settings;},
+  setEndpoints(start,end){this.endpoints=[start.toArray(),end.toArray()];},
+  update(){},
+  reset(){},
+  dispose(){disposedHits++;},
+  instance:++preparedHits,
+}));
+await tribunalHits.warmBossEffects(hitCases.map(([id])=>id),false,()=>true,()=>true);
+await tribunalHits.warmBossOverlaps(false,()=>true,()=>true);
+const warmCount=preparedHits;
+for(let replay=0;replay<3;replay++){
+  for(const [id,radius,tint,options] of hitCases){
+    const x=2+replay;
+    assert.ok(tribunalHits.play(id,{x,y:.25,z:1},radius,.9,tint,null,false,{...options,primary:true}));
+    const {effect}=tribunalHits.active.at(-1);
+    assert.equal(effect.settings.size,tribunalHits.effectSize(radius));
+    assert.equal(effect.settings.color,'#'+tint.toString(16));
+    if(options.target)assert.deepEqual(effect.endpoints,[[x,.25,1],[4,.63,-3]]);
+  }
+  tribunalHits.update(4);
+}
+assert.equal(preparedHits,warmCount,'The beam and overlapping shield-break effects reuse prepared meshes');
+tribunalHits.clear(96);
+assert.equal(disposedHits,warmCount,'Leaving the floor releases the prepared burst and beam buffers');
+tribunalHits.dispose();
 
 console.log('Native contact effects and the priority boss finisher keep their asset, position and timing.');

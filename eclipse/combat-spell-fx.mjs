@@ -16,10 +16,16 @@ const chainRain='golden-chain-rain';
 const energyVortex='energy-vortex';
 const reusableBossWarmups=new Set([starblade,'soul-siphon',darkchain,'pulse-beam',chainRain]);
 const tribunalOverlaps=[
-  {id:starblade,bossOnly:true},
-  {id:'soul-siphon',bossOnly:true},
+  {id:starblade,mobile:5,desktop:6},
+  {id:'soul-siphon',mobile:5,desktop:6},
+  {id:'sustained-arc',bossOnly:true},
+  {id:darkchain,bossOnly:true,mobile:2,desktop:3},
   {id:'magma-fissure',mobile:2,desktop:2},
   {id:'wind-vortex',mobile:1,desktop:1},
+  // Ripostes and the tribunal shield break can trigger alongside the bosses' spells.
+  {id:'energy-burst',mobile:2,desktop:3},
+  {id:'thunder-strike',mobile:2,desktop:2},
+  {id:'ice-shatter',mobile:2,desktop:3},
 ];
 const commonSkillEffects=['prism-parry','shockwave','ice-shatter','arc-ray','energy-burst',
   'burning-ground','quicksand-seal',energyVortex];

@@ -329,7 +329,7 @@ function kit(root,materials){
     return limb;
   }
   const vertex=new T.Vector3(),normal=new T.Vector3(),normalMatrix=new T.Matrix3();
-  function finish(){
+  function finish(indexed){
     for(const [part,groups] of lists){
       const finishes=new Map();
       for(const batch of groups.values()){
@@ -343,9 +343,14 @@ function kit(root,materials){
           const geo=batch.geo??shapes[batch.shape];
           return total+(geo.index?.count??geo.attributes.position.count)*batch.parts.length;
         },0);
-        const positions=new Float32Array(count*3), normals=new Float32Array(count*3), uv=new Float32Array(count*2);
-        const pigment=material.vertexColors?new Float32Array(count*3):null;
-        let cursor=0;
+        const keepIndices=indexed&&batches.some(batch=>(batch.geo??shapes[batch.shape]).index);
+        const capacity=keepIndices?batches.reduce((total,batch)=>{
+          return total+(batch.geo??shapes[batch.shape]).attributes.position.count*batch.parts.length;
+        },0):count;
+        const indices=keepIndices?new (capacity<=65536?Uint16Array:Uint32Array)(count):null;
+        const positions=new Float32Array(capacity*3), normals=new Float32Array(capacity*3), uv=new Float32Array(capacity*2);
+        const pigment=material.vertexColors?new Float32Array(capacity*3):null;
+        let cursor=0,indexCursor=0;
         for(const batch of batches){
           const geo=batch.geo??shapes[batch.shape];
           const {position,normal:direction,uv:tex,color}=geo.attributes;
@@ -353,9 +358,16 @@ function kit(root,materials){
             normalMatrix.getNormalMatrix(transform);
             const flipped=transform.determinant()<0;
             const vertices=geo.index?.count??position.count;
+            const remap=keepIndices&&geo.index?new Uint32Array(position.count):null;
             for(let index=0;index<vertices;index++){
               const winding=flipped?(index%3===1?index+1:index%3===2?index-1:index):index;
               const source=geo.index?geo.index.getX(winding):winding;
+              if(remap?.[source]){
+                indices[indexCursor++]=remap[source]-1;
+                continue;
+              }
+              if(indices)indices[indexCursor++]=cursor;
+              if(remap)remap[source]=cursor+1;
               vertex.fromBufferAttribute(position,source).applyMatrix4(transform).toArray(positions,cursor*3);
               normal.fromBufferAttribute(direction,source).applyNormalMatrix(normalMatrix).toArray(normals,cursor*3);
               uv[cursor*2]=tex.getX(source);uv[cursor*2+1]=tex.getY(source);
@@ -371,10 +383,11 @@ function kit(root,materials){
           batch.geo?.dispose();
         }
         const geo=new T.BufferGeometry();
-        geo.setAttribute('position',new T.BufferAttribute(positions,3));
-        geo.setAttribute('normal',new T.BufferAttribute(normals,3));
-        geo.setAttribute('uv',new T.BufferAttribute(uv,2));
-        if(pigment)geo.setAttribute('color',new T.BufferAttribute(pigment,3));
+        geo.setAttribute('position',new T.BufferAttribute(positions.subarray(0,cursor*3),3));
+        geo.setAttribute('normal',new T.BufferAttribute(normals.subarray(0,cursor*3),3));
+        geo.setAttribute('uv',new T.BufferAttribute(uv.subarray(0,cursor*2),2));
+        if(pigment)geo.setAttribute('color',new T.BufferAttribute(pigment.subarray(0,cursor*3),3));
+        if(indices)geo.setIndex(new T.BufferAttribute(indices,1));
         const mesh=new T.Mesh(geo,material);
         part.add(mesh);
         rigidMeshes.push(mesh);
@@ -1603,7 +1616,7 @@ export function mountBestiary(scene,entry,height,mobile=false,spec={}){
   if(beastRelic)sculptBeastRelic(k,parts,spec.relicWeapon,mobile);
   else if(deityRelic)sculptDeityRelic(k,parts,spec.relicWeapon,mobile);
   k.sculpt?.finish(k.geometry);
-  k.finish();
+  k.finish(entry.field);
   const box=new T.Box3().setFromObject(parts.armouredForm??root);
   const contactBox=parts.openingForm?new T.Box3().setFromObject(root):box;
   const weapons=enemyWeapons(root,parts);
@@ -1634,7 +1647,7 @@ export function mountBestiary(scene,entry,height,mobile=false,spec={}){
     root.add(plateDrive);
   }
   const armorMarks=entry.field?null:armorImpact(root,k.rigidMeshes,contactBox,mobile);
-  const batches=spec.rigBatches||spec.finalWarden||spec.reinforcement
+  const batches=entry.field||spec.rigBatches||spec.finalWarden||spec.reinforcement
     ?packRigidRig(root,k.rigidMeshes,materials,[parts.openingForm?.root,parts.armouredForm],armorMarks?.packed):null;
   armorMarks?.seal();
   k.rigidMeshes.length=0;

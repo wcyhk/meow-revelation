@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import * as T from '../three.min.mjs';
+import {mountBestiary,removeBestiary} from '../eclipse/bestiary-models.mjs';
+import {forestModel} from '../eclipse/forest-models.mjs';
 import {ModelReserve} from '../eclipse/model-reserve.mjs';
 import {packRigidRig} from '../eclipse/rigid-rig-batches.mjs';
 
@@ -87,4 +89,45 @@ let disposed=false;
 program.uniforms.rigidPoses.value.addEventListener('dispose',()=>{disposed=true;});
 batches.dispose();
 assert.equal(disposed,true,'evicting the rig releases its joint texture');
-console.log('Rig reuse, reset, twin isolation, variant identity, height, eviction and disposal passed.');
+
+const mixedRoot=new T.Group(),indexedJoint=new T.Group(),flatJoint=new T.Group();
+mixedRoot.add(indexedJoint,flatJoint);
+const stone=new T.MeshStandardMaterial();
+const indexed=new T.Mesh(new T.BoxGeometry(),stone);
+const flat=new T.Mesh(new T.BoxGeometry().toNonIndexed(),stone);
+indexedJoint.add(indexed);
+flatJoint.add(flat);
+function triangleVertices(geometry,attributeName){
+  const attribute=geometry.getAttribute(attributeName),index=geometry.index;
+  const values=[];
+  for(let i=0;i<(index?.count??attribute.count);i++){
+    const vertex=index?index.getX(i):i;
+    for(let j=0;j<attribute.itemSize;j++)values.push(attribute.array[vertex*attribute.itemSize+j]);
+  }
+  return values;
+}
+const attributes=['position','normal','uv'];
+const exact=attributes.map(attribute=>[...triangleVertices(indexed.geometry,attribute),...triangleVertices(flat.geometry,attribute)]);
+const indexedCount=indexed.geometry.getAttribute('position').count;
+const mixedMaterials={stone};
+const mixedBatch=packRigidRig(mixedRoot,[indexed,flat],mixedMaterials,[]);
+const merged=mixedRoot.children.filter(node=>node.isMesh);
+assert.equal(merged.length,1,'opaque indexed and non-indexed parts share one draw');
+const geometry=merged[0].geometry;
+assert.equal(geometry.getAttribute('rigidPart').getX(indexedCount-1),0);
+assert.equal(geometry.getAttribute('rigidPart').getX(indexedCount),1);
+for(let i=0;i<attributes.length;i++)assert.deepEqual(triangleVertices(geometry,attributes[i]),exact[i],
+  'batching preserves the original triangle stream, attribute values and winding');
+mixedBatch.dispose();
+geometry.dispose();
+for(const material of Object.values(mixedMaterials))material.dispose();
+
+const field=mountBestiary(scene,forestModel('coffin'),1.4,true,{effect:'void'});
+const fieldBatches=[];
+field.root.traverse(node=>{if(node.name==='rigid-rig-batch')fieldBatches.push(node.geometry);});
+assert(fieldBatches.length>0,'ordinary encounters batch field actors without a boss-specific flag');
+assert(fieldBatches.some(item=>item.index&&item.index.count>item.getAttribute('position').count),
+  'field actors reuse vertex data without reducing their submitted triangle topology');
+removeBestiary(scene,field);
+
+console.log('Rig reuse, reset, twin isolation, variant identity, height, eviction, disposal and indexed field topology passed.');

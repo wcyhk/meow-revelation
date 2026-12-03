@@ -15,6 +15,7 @@ import {AdditiveEffectBatch} from './effect-batch.mjs';
 import {arenaTerrain,bossArenas} from './arena-layouts.mjs?v=bestiary-1';
 import {bossWeaknesses} from './boss-weaknesses.mjs?v=counter-1';
 import {counterMirrorSurface,lantern,lightLantern,monument,mountStaticMonuments} from './map-art.mjs?v=tribunal-fixtures-1';
+import {installLocalLightShaders} from './local-light-shaders.mjs';
 import {MotionArt} from './motion-art.mjs?v=forged-arsenal-1';
 import {mountEffigy,poseEffigy} from './nightfall-art.mjs?v=practice-1';
 import {LanternArt} from './lantern-art.mjs?v=expedition-complete-1';
@@ -295,6 +296,7 @@ export class Scenery {
     this.canvas = canvas;
     this.shroudElement=document.getElementById('boss-shroud');
     this.mobile = matchMedia('(pointer:coarse)').matches;
+    installLocalLightShaders();
     this.renderer = new T.WebGLRenderer({canvas, antialias:!this.mobile, alpha:false, powerPreference:'high-performance'});
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.mobile ? 1.35 : 1.65));
     this.renderer.toneMapping=T.ACESFilmicToneMapping;
@@ -745,7 +747,7 @@ export class Scenery {
       parent.add(mesh);
       return mesh;
     };
-    if(stage.floor===95)mountStaticMonuments(this,fixtures,stage.props,tone);
+    if(stage.props.length>1)mountStaticMonuments(this,fixtures,stage.props,tone);
     else for(const prop of stage.props)fixtures.add(monument(this,prop,tone));
     const glyph=new T.Group();
     const radius=(stage.boss?3.75:1.8+stage.room*.10);

@@ -1,4 +1,5 @@
 import * as T from '../three.min.mjs';
+import {localLightPass} from './local-light-shaders.mjs';
 
 const samples=128;
 const reach=20;
@@ -18,11 +19,7 @@ const fragmentCode=`
   }
 `;
 
-// Skill lights remain registered while they are idle so switching them on
-// doesn't recompile the room. Unlit slots contribute no BRDF or occlusion.
-const roomLightsChunk=T.ShaderChunk.lights_fragment_begin
-  .replace(/(get(?:Point|Spot)LightInfo\([^\n]+\);[\s\S]*?)(RE_Direct\([^\n]+\);)/g,
-    '$1if ( directLight.visible ) $2')
+const roomLightsChunk=localLightPass
   .replace('getPointLightInfo( pointLight, geometryPosition, directLight );',`
     getPointLightInfo( pointLight, geometryPosition, directLight );
     if ( directLight.visible ) {

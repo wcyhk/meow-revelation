@@ -40,29 +40,41 @@ function packGeometry(entries,indices,anchorInverse){
   const geometry=new T.BufferGeometry();
   const attributes=entries[0].geometry.attributes;
   const total=entries.reduce((sum,mesh)=>sum+mesh.geometry.attributes.position.count,0);
+  const indexCount=entries.some(mesh=>mesh.geometry.index)?entries.reduce((sum,mesh)=>
+    sum+(mesh.geometry.index?.count??mesh.geometry.attributes.position.count),0):0;
+  const packedIndex=indexCount?new (total<=65536?Uint16Array:Uint32Array)(indexCount):null;
   const pieces=indices.size<=256?new Uint8Array(total):new Uint16Array(total);
   geometry.setAttribute('rigidPart',new T.BufferAttribute(pieces,1));
   for(const [name,{itemSize,array,normalized}] of Object.entries(attributes)){
     geometry.setAttribute(name,new T.BufferAttribute(new array.constructor(total*itemSize),itemSize,normalized));
   }
   geometry.boundingBox=new T.Box3();
-  let offset=0;
+  let offset=0,indexOffset=0;
   for(const mesh of entries){
     const {geometry:source,parent}=mesh,count=source.attributes.position.count;
     pieces.fill(indices.get(parent),offset,offset+count);
     for(const [name,attribute] of Object.entries(geometry.attributes)){
       if(name!=='rigidPart')attribute.array.set(source.attributes[name].array,offset*attribute.itemSize);
     }
+    if(packedIndex){
+      if(source.index){
+        const values=source.index.array;
+        for(let i=0;i<values.length;i++)packedIndex[indexOffset++]=offset+values[i];
+      }else{
+        for(let i=0;i<count;i++)packedIndex[indexOffset++]=offset+i;
+      }
+    }
     if(!source.boundingBox)source.computeBoundingBox();
     local.multiplyMatrices(anchorInverse,mesh.matrixWorld);
     geometry.boundingBox.union(bounds.copy(source.boundingBox).applyMatrix4(local));
     offset+=count;
   }
+  if(packedIndex)geometry.setIndex(new T.BufferAttribute(packedIndex,1));
   return geometry;
 }
 
-function eligible(mesh){
-  return !mesh.geometry.index&&mesh.children.length===0&&mesh.visible&&!mesh.material.transparent&&
+function eligible(mesh,allowIndices){
+  return (!mesh.geometry.index||allowIndices)&&mesh.children.length===0&&mesh.visible&&!mesh.material.transparent&&
     (mesh.material.isMeshStandardMaterial||mesh.material.isMeshBasicMaterial)&&!mesh.material.displacementMap&&
     !mesh.castShadow&&!mesh.receiveShadow&&!mesh.renderOrder&&mesh.layers.mask===1&&mesh.position.lengthSq()===0&&
     mesh.quaternion.w===1&&mesh.scale.x===1&&mesh.scale.y===1&&mesh.scale.z===1;
@@ -73,7 +85,7 @@ function eligible(mesh){
 export function packRigidRig(root,meshes,materials,branches,onPack){
   const partitions=new Map();
   for(const mesh of meshes){
-    if(!eligible(mesh))continue;
+    if(!eligible(mesh,!onPack))continue;
     let anchor=mesh.parent;
     while(anchor!==root&&!branches.includes(anchor))anchor=anchor.parent;
     const groups=partitions.get(anchor)??new Map();

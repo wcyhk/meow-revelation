@@ -54,12 +54,16 @@ export class RoomCutaway {
         if(lanternCutaway>.5 && lanternLocalPosition.y>.17){
           vec3 offset=lanternLocalPosition-lanternFocus;
           float depth=dot(offset,lanternSight);
-          vec3 plane=offset-lanternSight*depth;
-          float distanceToHero=length(vec2(plane.x,length(plane.yz)*.69));
-          if(depth>.08 && distanceToHero<1.95){
-            float edge=smoothstep(1.12,1.94,distanceToHero);
-            float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-            if(grain>edge)discard;
+          if(depth>.08){
+            vec3 plane=offset-lanternSight*depth;
+            if(abs(plane.x)<1.95 && dot(plane.yz,plane.yz)<8.0){
+              float distanceToHero=length(vec2(plane.x,length(plane.yz)*.69));
+              if(distanceToHero<1.95){
+                float edge=smoothstep(1.12,1.94,distanceToHero);
+                float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+                if(grain>edge)discard;
+              }
+            }
           }
         }
       `);

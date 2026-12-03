@@ -55,6 +55,17 @@ export const validJourney=(entry,anyFloor=false)=>record(entry)
   &&exploration(entry.exploration)&&forestCampaign(entry.forestCampaign)
   &&(entry.pursuitEchoes===undefined||textList(entry.pursuitEchoes));
 
+const knownSchema=raw=>raw?.version===1||raw?.version===schema;
+const checkpointData=raw=>({latest:validJourney(raw.latest)?raw.latest:null,
+  chapterTwo:validJourney(raw.chapterTwo)&&raw.chapterTwo.floor===chapterBreak?raw.chapterTwo:null});
+const timestamp=entry=>numeric(entry.savedAt)?entry.savedAt:0;
+
+function preferCheckpoint(saved,pending){
+  if(!saved||!pending)return saved??pending;
+  if(saved.floor!==pending.floor)return saved.floor>pending.floor?saved:pending;
+  return timestamp(saved)>=timestamp(pending)?saved:pending;
+}
+
 export class JourneyCheckpoints {
   constructor(storage,storageKey=key){
     this.storage=storage;
@@ -70,17 +81,17 @@ export class JourneyCheckpoints {
       this.stored=this.storage.getItem(this.key)??null;
       const raw=JSON.parse(this.stored??'null');
       this.legacy=raw?.version===1?this.stored:null;
-      if(raw?.version!==1&&raw?.version!==schema)return;
-      this.data={latest:validJourney(raw.latest)?raw.latest:null,
-        chapterTwo:validJourney(raw.chapterTwo)&&raw.chapterTwo.floor===chapterBreak?raw.chapterTwo:null};
+      if(!knownSchema(raw))return;
+      this.data=checkpointData(raw);
       if(this.legacy&&(this.data.latest||this.data.chapterTwo))this.persist(false);
     }catch { /* Local storage may be unavailable. In-session saves still work. */ }
   }
 
   persist(reportFailure=true){
     try{
-      // Never replace a newer checkpoint saved by another tab after a failed write.
-      if((this.storage.getItem(this.key)??null)===(this.stored??null)){
+      const current=this.storage.getItem(this.key)??null;
+      if(this.storagePending&&current!==(this.stored??null)&&this.acceptConcurrentSave(current))return true;
+      if(current===(this.stored??null)){
         const backup=this.key+'.migration-v1';
         if(this.legacy&&!this.storage.getItem(backup))this.storage.setItem(backup,this.legacy);
         const payload=JSON.stringify({version:schema,...this.data});
@@ -93,6 +104,20 @@ export class JourneyCheckpoints {
     }catch { /* The latest journey remains playable in this session. */ }
     this.storagePending=reportFailure;
     return false;
+  }
+
+  acceptConcurrentSave(current){
+    const raw=JSON.parse(current??'null');
+    if(!knownSchema(raw))return false;
+    const saved=checkpointData(raw);
+    if(!saved.latest&&!saved.chapterTwo)return false;
+    this.data={latest:preferCheckpoint(saved.latest,this.data.latest),
+      chapterTwo:preferCheckpoint(saved.chapterTwo,this.data.chapterTwo)};
+    this.stored=current;
+    this.legacy=raw.version===1?current:null;
+    if(this.legacy||this.data.latest!==saved.latest||this.data.chapterTwo!==saved.chapterTwo)return false;
+    this.storagePending=false;
+    return true;
   }
 
   recovery(){

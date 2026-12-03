@@ -112,6 +112,7 @@ export class Progression {
   constructor(storage=globalThis.localStorage,key=storageKey) {
     this.storage=storage;this.key=key;
     this.storagePending=false;
+    this.pendingEdits=[];
     this.data=this.read()??normalize();
   }
 
@@ -131,22 +132,32 @@ export class Progression {
 
   persist() {
     try {
-      // A second tab may have saved while this one could only write to memory.
-      if((this.storage.getItem(this.key)??null)===(this.stored??null)){
-        const payload=JSON.stringify(this.data);
-        this.storage.setItem(this.key,payload);
-        this.stored=payload;
-        this.storagePending=false;
-        return;
+      const latest=this.storage.getItem(this.key)??null;
+      if(latest!==(this.stored??null)){
+        // Reapply the actions so each reward or purchase checks the current profile.
+        const current=latest?normalize(JSON.parse(latest)):normalize();
+        for(const edit of this.pendingEdits)edit(current);
+        this.data=current;
+        this.stored=latest;
       }
+      const payload=JSON.stringify(this.data);
+      this.storage.setItem(this.key,payload);
+      this.stored=payload;
+      this.pendingEdits.length=0;
+      this.storagePending=false;
+      return;
     } catch { /* Keep the newer progress in memory until another write succeeds. */ }
     this.storagePending=true;
   }
 
   change(edit) {
-    if(!this.storagePending)this.refresh();
+    this.refresh();
+    const before=JSON.stringify(this.data);
     const result=edit(this.data);
-    this.persist();
+    if(JSON.stringify(this.data)!==before){
+      this.pendingEdits.push(edit);
+      this.persist();
+    }
     return result;
   }
 

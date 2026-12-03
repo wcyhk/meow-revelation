@@ -274,6 +274,18 @@ export class Game {
       this.prepare(false,shared);
     });
     $('journey-checkpoint').addEventListener('click',()=>this.openCheckpoints());
+    window.addEventListener('storage',event=>{
+      if(this.state!=='cover'||event.storageArea!==localStorage)return;
+      if(event.key===this.progress.key){
+        this.progress.refresh();
+        this.updateEntryBalance();
+      }else if(event.key===this.checkpoints.key||event.key===this.weeklyCheckpoints.key)this.updateCheckpointMenu();
+    });
+    window.addEventListener('pageshow',event=>{
+      if(!event.persisted||this.state!=='cover')return;
+      this.progress.refresh();
+      this.updateEntryBalance();
+    });
     const reminiscence=$('story-reminiscence');
     reminiscence.textContent=local('章節追憶','章节追忆','Memories','回想');
     reminiscence.addEventListener('click',()=>this.storyExpedition.archive());

@@ -55,11 +55,30 @@ assert.equal(new Progression(limited,interruptedKey).data.gold,110,'Refreshing r
 
 blocked=true;
 interrupted.rewardPractice();
-saved.set(interruptedKey,JSON.stringify({gold:200}));
+interrupted.rewardPractice(nextDate);
+interrupted.clear('blood',25,10,false);
+const otherTab=new Progression(globalThis.localStorage,interruptedKey);
+otherTab.rewardPractice(nextDate);
+otherTab.clear('vigil',20,25,false);
 blocked=false;
 interrupted.refresh();
-assert.equal(interrupted.storagePending,true);
-assert.equal(interrupted.data.gold,115);
-assert.equal(new Progression(limited,interruptedKey).data.gold,200,'A pending save must not erase another tab’s progress');
+assert.equal(interrupted.storagePending,false);
+const recovered=new Progression(limited,interruptedKey);
+assert.equal(recovered.data.gold,110+practiceGold*2+dailyTrialGold+10+25,'Pending rewards survive, but the daily bonus is paid only once');
+assert.equal(recovered.data.records.blood.cleared,25);
+assert.equal(recovered.data.records.vigil.cleared,20);
+interrupted.refresh();
+assert.equal(interrupted.data.gold,recovered.data.gold,'A completed retry is never paid twice');
+
+const declinedKey='declined-upgrade';
+const declined=new Progression(limited,declinedKey);
+blocked=true;
+declined.rewardPractice();
+assert.equal(declined.train('edge'),false);
+new Progression(globalThis.localStorage,declinedKey).clear('vigil',20,60,false);
+blocked=false;
+declined.refresh();
+assert.equal(declined.data.gold,60+practiceGold);
+assert.equal(declined.data.training.edge,0,'Retrying saves does not buy a previously rejected upgrade');
 
 console.log('Practice rewards persist and are spendable. The daily first-clear bonus rolls over at midnight in Hong Kong and cannot be claimed twice.');

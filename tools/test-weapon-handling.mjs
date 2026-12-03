@@ -50,4 +50,25 @@ returned.refresh();
 assert.equal(returned.storagePending,false);
 assert.equal(new JourneyCheckpoints(limited).data.latest.floor,20,'Refreshing retries the new checkpoint');
 
+const otherTab=new JourneyCheckpoints({
+  getItem:name=>interruptedMemory.get(name)??null,
+  setItem:(name,value)=>interruptedMemory.set(name,value),
+});
+blocked=true;
+assert.equal(returned.save({...save,floor:40}),false);
+assert.equal(otherTab.save({...save,floor:30}),true);
+blocked=false;
+returned.refresh();
+assert.equal(returned.storagePending,false);
+otherTab.refresh();
+assert.equal(otherTab.data.latest.floor,40,'Retry saves a higher checkpoint after a write from another tab');
+
+blocked=true;
+assert.equal(returned.save({...save,floor:50,savedAt:100}),false);
+const newerChapter={...save,floor:50,savedAt:200,weapon:'western-rifle'};
+assert.equal(otherTab.save(newerChapter),true);
+returned.refresh();
+assert.equal(returned.storagePending,false,'A newer saved checkpoint clears the local pending state');
+assert.deepEqual(returned.data,{latest:newerChapter,chapterTwo:newerChapter});
+
 console.log('Weapon handling, rank perks, reserved draw, casting trade-off, and readable pre-update backup passed.');

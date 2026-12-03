@@ -814,7 +814,7 @@ export class WeaponViewer {
     const phaseDetail=name?`變身後出招 · ${name}`:'變身預覽';
     this.detail.textContent=textForLocale(pincerDrill?(this.main.mobile?'點按或拖動走位 · 短掃或撳掣翻滾':'方向鍵或拖動走位 · Space 翻滾 · J 重擊')
       :action.drill?(this.main.mobile?'點按或拖住場地走位，撳「翻滾」閃開。':'點按或拖動場地走位 · 方向鍵移動 · Space 翻滾 · E 操作機關')
-      :pincer?'紅色係斷冠 · 冰藍色係殘影 · 沿薄荷色箭嘴閃避'
+      :pincer?'斷冠與殘影合擊 · 沿薄荷色箭嘴閃避'
       :moonSlash?'兩道命印輪流封路 · 第三斬由守夜者出手'
       :summon?'殘影擁有原頭目三分一生命及攻擊力 · 擊倒後回血同增傷'
       :action.phase?phaseDetail:action.portrait?this.description:name);

@@ -150,7 +150,7 @@ export function hunterSignature(game,unit,weapon,attack,aim,damage,friendly=null
         tint:weapon.tone,pattern:'relic-signature',effect:weapon.effect,windup:attack,relicWeapon:weapon,relicPulse:index,friendly};
       if(preview){preview(hazard);continue;}
       game.hazards.push(hazard);
-      if(!friendly?.instant)game.view.warning(kind,point.x,point.z,size,delay,-angle,width,weapon.tone,()=>unit.hp>0&&!attack.interrupted,
-        undefined,friendly?0x82dfce:undefined);
+      if(friendly&&!friendly.instant)game.view.warning(kind,point.x,point.z,size,delay,-angle,width,weapon.tone,
+        ()=>unit.hp>0&&!attack.interrupted,undefined,0x82dfce);
     }
 }

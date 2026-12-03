@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as T from '../three.min.mjs';
 import {AttackWarnings} from '../eclipse/attack-warnings.mjs';
-import {friendlyWarningInk} from '../eclipse/threats.mjs';
+import {friendlyWarningInk,telegraph} from '../eclipse/threats.mjs';
 
 const footprints=[['circle',0],['line',.6],['cone',.7],['ring',.65]];
 const uniforms=indicator=>indicator.group.children[0].material.uniforms;
@@ -48,4 +48,18 @@ assert.equal(view.effects.length,4,'an oversized ally ring retains both edges');
 assert.equal(view.effects[1].mesh.material.uniforms.pattern.value,2);
 view.warning('aura',0,0,1,1);
 assert.equal(view.effects.length,5,'aura markers retain their shape and outline');
-console.log('Enemy fill and timing, friendly/neutral outlines, accessibility patterns and oversized fallback verified.');
+
+const boss={kind:'boss',hp:10,x:1,z:-3,spec:{tint:0xff715c,effect:'fire'}};
+const victim={x:2,z:0};
+const caught=[];
+const game={stage:{bearing:0,room:6,zone:{color:0xff715c,effect:'fire'}},hazards:[],view:{warning(...args){caught.push(args);}}};
+telegraph(game,'sweep',boss,victim,{delay:.6,damage:10,radius:2,owner:boss});
+assert.equal(game.hazards.length,3,'Boss sweeps retain all three damaging lanes');
+assert.equal(caught.length,0,'Boss windups create no orange floor warnings');
+telegraph(game,'burst',boss,victim,{delay:.6,damage:10,radius:2,owner:boss,friendly:{}});
+assert.equal(caught.length,1,'Friendly cues still show');
+assert.equal(caught[0][10],friendlyWarningInk);
+telegraph(game,'burst',boss,victim,{delay:.6,damage:10,radius:2,owner:{...boss,kind:'hound'}});
+assert.equal(caught.length,2,'Regular enemies still use subdued floor fills');
+
+console.log('Boss damage lanes are preserved without orange warnings. Regular and friendly ground cues passed.');

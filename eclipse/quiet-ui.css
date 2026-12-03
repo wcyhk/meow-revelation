@@ -32,6 +32,7 @@
 .cover-site-link:focus-visible {outline:2px solid #f5d49a;outline-offset:2px}
 #cover .cover-footer {position:relative;inset:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 max(30px,env(safe-area-inset-right)) max(20px,calc(env(safe-area-inset-bottom) + 12px)) var(--inset);min-height:22px;font-family:var(--sans);letter-spacing:.03em}
 #cover .offline-pack {margin-left:auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;color:#ac9c91;font-size:10px;letter-spacing:.02em;max-width:260px;opacity:.85}
+#cover .offline-pack[data-state=update] #offline-status {white-space:normal;line-height:1.35;color:#eac69b}
 #cover .offline-pack[data-state=ready] #offline-status::before {content:'✓';margin-right:5px;color:#b6c6b4;font-size:11px}
 #cover #offline-retry {min-height:44px;border:0;background:none;text-decoration:underline;color:#eac69b;font-size:11px}
 #cover #offline-progress {position:absolute;bottom:-4px;height:2px;max-width:180px}

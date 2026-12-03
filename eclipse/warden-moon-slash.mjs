@@ -77,9 +77,6 @@ export function queueMoonSlash(game,owner,chain,pending=game.hazards){
   game.hazards.push(hazard);
   const visible=()=>owner.attack===attack&&!attack.interrupted&&active(game,owner,chain);
   const elapsed=()=>windup-attack.time;
-  const cone=zone.kind==='cone';
-  game.view.warning(zone.kind,zone.x,zone.z,zone.radius+(cone?.13:0),windup,-zone.angle,
-    zone.width+(cone?.05:.13),hazard.tint,visible,elapsed);
   const seal=seals[index];
   if(seal)game.view.warning('aura',seal.x,seal.z,1.08,windup,0,0,0xf2d9ff,visible,elapsed);
   game.warnEnemyAttack(owner);

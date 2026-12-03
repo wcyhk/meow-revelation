@@ -101,7 +101,7 @@ export class BossTactics {
     const {arena,boss,game}=this;
     if (!arena.phase||arena.grace>0||this.ready>0||boss.phaseGuard>0
       || (arena.locked&&arena.plan.mode==='bait')) return false;
-    const {hero,view,stage}=game;
+    const {hero,stage}=game;
     if (hero.rolling>0||arena.hazards.some(zone=>onArenaHazard(hero,zone,.08))) return false;
     const attack=this.coverAttack(hero,stage.chapter)??this.routeAttack(hero,stage.chapter);
     if (!attack) {
@@ -110,15 +110,13 @@ export class BossTactics {
     }
     this.ready=8.4-stage.chapter*.19;
     this.coverTime=0;
-    this.cue=attack.tactic==='flush'?'掩體受襲 · 離開紅圈':'裂地封路 · 改道或翻滾';
+    this.cue=attack.tactic==='flush'?'掩體受襲 · 離開掩體':'裂地封路 · 改道或翻滾';
     this.cueTime=attack.delay+.42;
     boss.attack={pattern:attack.tactic,time:attack.delay};
     const tint=0xff7957;
     const phase=arena.phase;
-    const active=()=>boss.hp>0&&arena.phase===phase;
     game.hazards.push({...attack,owner:boss,encounter:arena,arenaPhase:phase,tint,
       effect:boss.spec.effect,damage:boss.spec.hurt*(attack.tactic==='flush'?.84:.64)});
-    view.warning(attack.kind,attack.x,attack.z,attack.radius,attack.delay,-(attack.angle??0),attack.width??0,tint,active);
     game.warnEnemyAttack(boss);
     return true;
   }

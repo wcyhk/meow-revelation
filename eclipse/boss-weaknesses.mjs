@@ -1,9 +1,9 @@
 export const bossWeaknesses = {
-  5:{type:'charge',target:'pillar',name:'斷角',hint:'引山羊朝石柱衝，見紅線就從柱旁閃開。',stun:2.7,damage:.10},
+  5:{type:'charge',target:'pillar',name:'斷角',hint:'引山羊朝石柱衝，佢鎖定方向後就從柱旁閃開。',stun:2.7,damage:.10},
   10:{type:'projectile',pattern:'feathers',name:'飛羽折返',hint:'躲到石柱後，讓石柱擋下鴞衛的飛羽。',stun:2.1,damage:.075},
   15:{type:'terrain',shape:'circle',pattern:'gravity',name:'潮印逆流',hint:'引渡守站進積水，等牠在水中施放牽引。',stun:2.1,damage:.08},
   20:{type:'terrain',shape:'circle',after:'ring',name:'潮退露骨',hint:'引王妃進深水，等雙環落下後露出破綻。',stun:2.35,damage:.085},
-  25:{type:'selfCast',pattern:'icicles',name:'落冰斷冠',hint:'靠近角將引落冰，紅圈鎖定後離開牠身旁。',stun:2.3,damage:.08},
+  25:{type:'selfCast',pattern:'icicles',name:'落冰斷冠',hint:'靠近角將引落冰，佢鎖定落點後就離開佢身旁。',stun:2.3,damage:.08},
   30:{type:'conduit',target:'pillar',pattern:'lance',name:'碎鐘回鳴',hint:'用石柱承接狐僧的貫穿冰刺，鐘鳴會震暈牠。',stun:2.6,damage:.08},
   35:{type:'rift',name:'流炭反噬',hint:'引螈將離開自己的火痕，再折返引牠踩進去。',stun:2.0,damage:.10},
   40:{type:'charge',target:'pool',name:'熔井崩甲',hint:'隔着熔井引豬王衝過來，從井邊翻滾避開。',stun:2.55,damage:.09},

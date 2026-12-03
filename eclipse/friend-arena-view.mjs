@@ -6,7 +6,6 @@ import {CombatSpellFx} from './combat-spell-fx.mjs?v=library-alignment-1';
 const ring=new T.RingGeometry(.86,1,50);
 const shine=new T.RingGeometry(.97,1,64);
 const sigil=new T.RingGeometry(.77,1,4);
-const ground=new T.PlaneGeometry(1,1);
 const tileSize=1.54;
 const flat=new T.Plane(new T.Vector3(0,1,0),0);
 const palettes=[0xdae5ff,0xff7269,0xcb83ff];
@@ -52,8 +51,6 @@ export class FriendArenaView {
     this.feet=[this.circle(ring,0xffd693,.78),this.circle(ring,0x87d9ff,.78)];
     this.sharedMark=this.circle(sigil,0xaeefc3,.94);
     for(const actor of this.actors)this.scene.add(actor);
-    this.warningCircle=this.circle(ring,0xff6c68,.77);
-    this.warningLine=this.circle(ground,0xff624c,.30);
     this.spec=dossier.spec;
     this.model=mountBestiary(this.scene,this.spec.bestiary??this.spec.model??dossier.entry,2.72,true,{...this.spec,rigBatches:true});
     this.positions=[];
@@ -147,22 +144,6 @@ export class FriendArenaView {
     const unit={spec:this.spec,bossPhase:boss.phase,phase:0,attack:move,move:warning?0:.48,
       motion:flash?{age:.42-(flash.until-time),dx:flash.dx,dz:flash.dz,pattern:flash.kind==='line'?'lance':'burst'}:null};
     poseBestiary(this.model,unit,{dt,phase:boss.phase,heading:boss.heading??0,fall:boss.hp>0?0:1,subdued:this.subdued},time,boss.x,boss.z);
-    this.warningCircle.visible=warning?.kind==='circle';
-    this.warningLine.visible=warning?.kind==='line';
-    if(warning){
-      const line=warning.kind==='line',mesh=line?this.warningLine:this.warningCircle;
-      mesh.material.color.setHex(0xff4c57);
-      mesh.material.opacity=line?.45:.82;
-      if(line){
-        const tip=attackEnd(warning),x=warning.x-warning.dx*.7,z=warning.z-warning.dz*.7;
-        mesh.position.set((tip.x+x)*.5,.049,(tip.z+z)*.5);
-        mesh.rotation.z=-Math.atan2(warning.dz,warning.dx);
-        mesh.scale.set(Math.hypot(tip.x-x,tip.z-z),1.70,1);
-      }else{
-        mesh.position.set(warning.x,.049,warning.z);
-        mesh.scale.setScalar(warning.radius);
-      }
-    }
     if(flash&&flash.until!==this.lastRelease){
       this.lastRelease=flash.until;
       if(flash.kind==='line')this.spells.cue('radiant-beam',

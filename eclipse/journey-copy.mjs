@@ -223,10 +223,10 @@ const actions={
   },
   bait:(n,seconds,floor)=>{
     const target=baitTargets[floor]??local('機關','机关','traps','仕掛け');
-    return local(`逐一企到 ${n} 個${target}上引招。紅圈鎖定後閃開，等頭目打中。`,
-      `逐一站上 ${n} 个${target}引诱首领出招。红圈锁定后闪开，让首领击中它们。`,
-      `Bait a strike from each of the ${n} ${target}. Dodge once the red circle locks so the boss hits it.`,
-      `${target}${n}か所に順に立ち、赤い円が止まったら回避してボスに壊させる。`);
+    return local(`逐一企到 ${n} 個${target}上引招。落點鎖定後閃開，等頭目打中。`,
+      `逐一站上 ${n} 个${target}引诱首领出招。落点锁定后闪开，让首领击中它们。`,
+      `Bait a strike from each of the ${n} ${target}. Dodge once the strike locks on so the boss hits it.`,
+      `${target}${n}か所に順に立ち、狙いが定まったら回避してボスに壊させる。`);
   },
 };
 
@@ -271,12 +271,12 @@ export function briefingLines(arena){
     lines.push([name,mechanismHint(phase)]);
   }
   if(!lines.length)lines.push([local('走位','走位','Movement','立ち回り'),
-    local('睇準地面預警，離開紅色範圍。','看准地面预警，离开红色范围。','Watch the floor and leave red danger zones.','床の赤い予兆から離れる。')]);
+    local('留意頭目蓄力，出招嗰下向側邊閃。','留意首领蓄力，出招时向侧面闪避。','Watch the boss wind up, then dodge sideways as it strikes.','ボスの溜めを見て、攻撃に合わせて横へ回避する。')]);
   lines.push([local('場地反制','场地反制','Arena counter','地形で反撃'),
-    arenaCounterCopy[arena?.floor]??local('企喺石柱後引衝撞，或者踏入銅鏡光圈反射。見紅線鎖定就向側邊閃。',
-      '站在石柱后引首领撞柱，或踏进铜镜光圈反射。红线锁定后向侧面闪避。',
-      'Bait a charge from behind a pillar or inside a mirror ring. Dodge sideways when the red line locks.',
-      '石柱の後ろか銅鏡の光の中で攻撃を誘い、赤い線が止まったら横へ回避する。')]);
+    arenaCounterCopy[arena?.floor]??local('企喺石柱後引衝撞，或者踏入銅鏡光圈反射。頭目鎖定方向後就向側邊閃。',
+      '站在石柱后引首领撞柱，或踏进铜镜光圈反射。首领锁定方向后向侧面闪避。',
+      'Bait a charge from behind a pillar or inside a mirror ring. Dodge sideways once the boss locks on.',
+      '石柱の後ろか銅鏡の光の中で攻撃を誘い、ボスの狙いが定まったら横へ回避する。')]);
   return lines;
 }
 

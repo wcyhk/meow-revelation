@@ -115,9 +115,9 @@ export class BossReversal {
 
   get cue() {
     if(this.pillarLesson&&(this.windup??this.dash)?.attack.site.kind==='pillar'){
-      return '石柱已鎖定 · 向紅線兩側翻滾';
+      return '石柱已鎖定 · 向兩側翻滾';
     }
-    if(this.windup||this.dash)return '頭目鎖定機關 · 離開紅線';
+    if(this.windup||this.dash)return '頭目鎖定機關 · 向側邊閃';
     if(this.game.t<this.readyAt)return '場地機關重新蓄力';
     const arena=this.game.bossArena;
     if(arena?.locked&&arena.plan.mode==='break')return '用石柱或銅鏡引頭目擊碎封印';
@@ -164,12 +164,6 @@ export class BossReversal {
     if(Math.abs(dx)>.10)unit.face=Math.sign(dx);
     this.windup={unit,attack};
     this.readyAt=game.t+2.95;
-    const center=along(start,dx,dz,reach*.5);
-    game.view.warning('line',center.x,center.z,reach,time,-Math.atan2(dz,dx),.70,0xff715c,
-      ()=>unit.hp>0&&unit.attack===attack&&this.windup?.attack===attack);
-    if(site.kind==='bell')game.view.warning('circle',site.x,site.z,1.75,time+contact/25,0,0,brass,
-      ()=>unit.hp>0&&!site.fallen&&(this.windup?.attack===attack||this.dash?.attack===attack),
-      undefined,undefined,true);
     game.warnEnemyAttack(unit);
     return true;
   }

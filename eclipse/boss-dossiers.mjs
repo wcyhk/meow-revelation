@@ -24,7 +24,7 @@ export function bossDossier(entry,difficulty){
   const style=terrainByTone[entry.tone];
   const charge=charges.has(entry.family);
   const weakness=charge?{
-    ...bossWeaknesses[5],name:'崩柱破勢',hint:'企喺石柱另一邊引頭目直衝。紅線鎖定後，打橫走或者翻滾避開。',
+    ...bossWeaknesses[5],name:'崩柱破勢',hint:'企喺石柱另一邊引頭目直衝。佢一鎖定方向，就打橫走或者翻滾避開。',
   }:{
     ...bossWeaknesses[35],name:'裂火反噬',hint:'誘佢劈出火痕，引佢離開裂縫，再繞返對面引佢踩入去。',
   };

@@ -54,8 +54,8 @@ export function dodgeCopy(){
   return {
     action:local('即練致命一招','立即练习致命招式','Practise the finishing blow','とどめの一撃を練習'),
     title:local('閃避練習','闪避练习','Dodge rehearsal','回避の練習'),
-    guide:local('跟箭嘴離開紅色範圍，或者睇準出招翻滾。','沿箭头离开红色范围，或在攻击落下时闪避。','Follow the arrow out of danger, or dodge as the attack lands.','矢印に沿って赤い範囲を出るか、着弾に合わせて回避。'),
-    timing:local('睇準地面預警，出招一刻翻滾。','看准地面预警，在攻击落下时闪避。','Watch the ground warning and dodge as the attack lands.','足元の予告を見て、着弾に合わせて回避。'),
+    guide:local('跟住箭嘴走，或者睇準出招翻滾。','沿箭头移动，或在攻击落下时闪避。','Follow the arrow out of danger, or dodge as the attack lands.','矢印に沿って移動するか、攻撃に合わせて回避。'),
+    timing:local('留意對手蓄力，攻擊到嗰下翻滾。','留意对手蓄力，在攻击命中前翻滚。','Watch the windup, then dodge just before contact.','相手の溜めを見て、攻撃が当たる直前に回避。'),
     success:local('成功避開','成功避开','Attack dodged','回避成功'),
     failure:local('被擊中','被击中','The attack hit','被弾'),
     retry:local('再練一次','再练一次','Try again','もう一度練習'),

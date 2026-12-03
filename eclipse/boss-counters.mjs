@@ -40,7 +40,7 @@ export class BossCounters {
   get hint() {
     if (!this.active) return '';
     if (this.stagger>0) return this.weakness.name+(this.arena.locked?' · 頭目暈眩':' · 弱點暴露');
-    if (this.chargeHint>0) return '直衝鎖定 · 離開紅線';
+    if (this.chargeHint>0) return '直衝鎖定 · 向側邊閃';
     return '弱點 · '+this.weakness.hint;
   }
 
@@ -113,17 +113,13 @@ export class BossCounters {
 
   tryCharge(gap) {
     if (!this.active||this.weakness.type!=='charge'||this.arena.grace>0||this.ready>0||gap<2.8||gap>9.7) return false;
-    const {boss,game,arena}=this;
+    const {boss,game}=this;
     const dx=(game.hero.x-boss.x)/gap,dz=(game.hero.z-boss.z)/gap;
     const length=Math.min(10.7,gap+1.6), delay=1.06;
-    const center=pointAt(boss,dx,dz,length*.5);
-    const phase=arena.phase;
     const attack={pattern:'counterCharge',time:delay,windup:delay,dx,dz,length};
     boss.attack=attack;
     this.ready=7.3;
     this.chargeHint=delay;
-    game.view.warning('line',center.x,center.z,length,delay,-Math.atan2(dz,dx),.77,boss.spec.tint,
-      ()=>arena.phase===phase&&boss.hp>0&&boss.attack===attack);
     game.warnEnemyAttack(boss);
     return true;
   }

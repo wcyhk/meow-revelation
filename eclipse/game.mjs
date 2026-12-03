@@ -788,7 +788,7 @@ export class Game {
       rehearsal.mark.owner=foe;
       rehearsal.mark.source={x:attacker.x,z:attacker.z};
     }
-    this.view.warning(mark.kind,mark.x,mark.z,mark.radius,duration,-mark.angle,
+    if(attacker?.kind!=='boss')this.view.warning(mark.kind,mark.x,mark.z,mark.radius,duration,-mark.angle,
       mark.width+(mark.kind==='line'?.13:0),mark.tint);
     const route=rehearsalEscape(blow.rehearsal,point=>this.isBlocked(point,.43));
     if(route)this.view.moonEscapeGuide(route,duration);
@@ -1716,8 +1716,8 @@ export class Game {
       local('留意變招','留意变招','Read the follow-up','派生技を見極める'),
       local('抬手後見金光同升調，向側面避直突。見紅光同沉音，就離開橫掃範圍。',
         '抬手后出现闪金和升调，向侧面躲开直刺。出现红光和低音，离开横扫范围。',
-        'A gold glint and rising note signal a thrust. Dodge sideways. A red glint and low note signal a sweep. Leave its marked area.',
-        '金色の光と上がる音は突き。横へ回避。赤い光と低い音は薙ぎ払い。予告範囲から離れよう。'),
+        'A gold glint and rising note signal a thrust. Dodge sideways. A red glint and low note signal a sweep. Step back to avoid the sweep.',
+        '金色の光と上がる音は突き。横へ回避。赤い光と低い音は薙ぎ払い。後ろに下がってかわそう。'),
     ]);
     for(const [title,copy] of lines){
       const section=document.createElement('section');
@@ -2591,7 +2591,7 @@ export class Game {
     const {x,z}=unit,delay=.67,radius=unit.omen?.id==='grudge'?2.19:1.83;
     const tint=0xff7d7f;
     this.hazards.push({kind:'circle',x,z,radius,delay,damage:unit.spec.hurt*.69,owner:null,tint,effect:'fire',pattern:'burst',deathOmen:true});
-    this.view.warning('circle',x,z,radius,delay,0,0,tint);
+    if(unit.kind!=='boss')this.view.warning('circle',x,z,radius,delay,0,0,tint);
   }
 
   drop(unit) {
@@ -4713,7 +4713,7 @@ function moonPincerExercise(practice,warden,position,controls,steer,paint,dispos
     elapsed=wind=settle=0;
     slash=charge=null;
     rolled=interrupted=tookHit=false;
-    show('ready',goal==='roll'?'睇準薄荷色箭嘴，向箭嘴方向翻滾。':'見到殘影腳下金圈，行近再重擊。');
+    show('ready',goal==='roll'?'睇準薄荷色箭嘴，向箭嘴方向翻滾。':'見到殘影腳下銀白光圈，行近再重擊。');
     paint(0);
   };
   practice.hurt=(amount,x,z)=>{
@@ -4747,7 +4747,7 @@ function moonPincerExercise(practice,warden,position,controls,steer,paint,dispos
     controls,hero,configure:reset,dispose,
     start(){
       reset({floor:echo.spec.sourceFloor,mode:goal});
-      show('active','準備 · 留意地面預警');
+      show('active','準備 · 留意頭目蓄力');
     },
     step(dt){
       practice.t+=dt;
@@ -4769,7 +4769,7 @@ function moonPincerExercise(practice,warden,position,controls,steer,paint,dispos
             return true;
           }
           charge=slash.assist;
-          show('charging',goal==='roll'?'沿薄荷色箭嘴翻滾，避開兩邊攻擊。':'殘影蓄力中 · 向金圈行近再重擊');
+          show('charging',goal==='roll'?'沿薄荷色箭嘴翻滾，避開兩邊攻擊。':'殘影蓄力中 · 行近銀白光圈再重擊');
         }
       }else{
         hero.invulnerable-=dt;
@@ -4784,7 +4784,7 @@ function moonPincerExercise(practice,warden,position,controls,steer,paint,dispos
             wind=0;
             audio.attack(weapon.id,3,'release',0);
             strikeWith(practice,hero.dx,hero.dz,finisher);
-            if(interrupted)show('interrupted','蓄力已打斷 · 斷冠仍會出斬，快避開紅線。');
+            if(interrupted)show('interrupted','蓄力已打斷 · 斷冠仍會出斬，向側邊閃。');
           }
         }
         advanceThreats(practice,dt);
@@ -4795,7 +4795,7 @@ function moonPincerExercise(practice,warden,position,controls,steer,paint,dispos
             show(interrupted?'success':'failure',interrupted?'成功 · 已打斷殘影蓄力':'失手 · 要喺冰藍預警消失之前重擊命中');
           }else{
             const success=rolled&&!tookHit&&clear;
-            show(success?'success':'failure',success?'成功 · 已翻滾避開合擊':rolled?'失手 · 試下沿箭嘴翻滾，離開預警範圍':'未完成 · 見到箭嘴後撳「翻滾」');
+            show(success?'success':'failure',success?'成功 · 已翻滾避開合擊':rolled?'失手 · 跟住箭嘴方向，等出招嗰下翻滾':'未完成 · 見到箭嘴後撳「翻滾」');
           }
         }
       }
@@ -5028,7 +5028,7 @@ function makeBossPractice(view,dossier,action,signal,sound) {
         if(trace&&arena.counters.rifts.get(trace)===false)readyRift=true;
         done=arena.counters.stagger>0&&!arena.locked;
         const next=done?'反制成功 · '+arena.counters.weakness.name:arena.counters.chargeHint>0
-          ?'直衝鎖定 · 離開紅線':arena.locked?arena.status():readyRift?'頭目離開咗裂縫 · 引佢行返入去'
+          ?'直衝鎖定 · 向側邊閃':arena.locked?arena.status():readyRift?'頭目離開咗裂縫 · 引佢行返入去'
             :trace?'裂縫已打開 · 向側邊走，引頭目離開裂縫':arena.counters.weakness.hint;
         if(next!==status){status=next;signal.status(status,done);}
       }

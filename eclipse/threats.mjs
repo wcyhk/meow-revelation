@@ -30,7 +30,7 @@ export function telegraph(game,pattern,origin,target,{delay,damage,radius,owner=
   const bossPhase=boss?phase:undefined;
   const windup=owner?.attack;
   const active=windup?()=>!windup.interrupted&&owner.hp>0:undefined;
-  const warned=!preview&&!friendly?.instant;
+  const warned=!preview&&!friendly?.instant&&(!boss||!!friendly);
   const crossfire=!!game.battleTechniques&&!friendly&&canCrossfire(owner,pattern);
   const deflectable=!!game.battleTechniques&&!friendly&&canDeflect(owner,pattern);
   const zone=(kind,center,size,wait=delay,width=0,angle=0,residue=null)=>{

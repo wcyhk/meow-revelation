@@ -5,8 +5,8 @@ const instructions=[
     'Move sideways to get out of the boss’s path. Drag an open area or use your movement keys.','ボスの進路から横にずれよう。何もない位置をドラッグするか、移動キーを押す。'],
   ['按住神器紋章，朝你想打嘅方向拖動，再放手施放。','按住神器图标，朝你想攻击的方向拖动，然后松手施放。',
     'Hold the relic button, drag toward your target, then release to cast.','神器ボタンを押し、狙う方向にドラッグして放す。'],
-  ['走去石柱後面，引頭目沿紅線撞向石柱。起步前橫移避開。','走到石柱后面，引首领沿红线撞向石柱。冲锋前横移避开。',
-    'Lure the boss toward a pillar. Step out of the marked charge lane after it locks in.','石柱の後ろからボスを誘導し、突進の予告が確定したら横に避ける。'],
+  ['走去石柱後面引頭目撞柱。佢鎖定方向後，就向側邊閃開。','走到石柱后面引首领撞柱。首领锁定方向后，向侧面闪开。',
+    'Bait the boss into charging at a pillar, then dodge sideways once it locks on.','石柱の後ろでボスの突進を誘い、向きが定まったら横に回避する。'],
 ];
 
 export function guidedPractice(game,boss,weapon){

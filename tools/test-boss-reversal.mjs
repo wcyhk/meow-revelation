@@ -88,7 +88,7 @@ const primary=boss(pillar.x+5,pillar.z);
 game.hero={x:pillar.x-1.28,z:pillar.z};
 assert.equal(encounter.tryLure(primary),true);
 assert.equal(primary.attack.pattern,'counterCharge');
-assert.equal(encounter.cue,'石柱已鎖定 · 向紅線兩側翻滾');
+assert.equal(encounter.cue,'石柱已鎖定 · 向兩側翻滾');
 game.hero.z+=2.7;
 const collision=primary.attack;
 primary.attack=null;

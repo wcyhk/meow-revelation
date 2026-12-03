@@ -1,4 +1,5 @@
 import {t as textForLocale} from './locale.mjs';
+import {local} from './journey-copy.mjs';
 import {offlinePreflight} from './offline-preflight.mjs';
 const status=document.getElementById('offline-status');
 const retry=document.getElementById('offline-retry');
@@ -20,8 +21,31 @@ function show(label,canRetry=false,state='idle',value=null) {
 if('serviceWorker' in navigator) {
   const workers=navigator.serviceWorker;
   let receiving=false;
+  let registration;
+  const hasUpdate=()=>!!(workers.controller&&registration?.waiting);
+  function showUpdate(){
+    if(hasUpdate())show(local(
+      '新版已就緒。關閉所有遊戲分頁後再開啟。',
+      '新版已就绪。关闭所有游戏标签页后重新打开。',
+      'Update ready. Close all game tabs, then reopen.',
+      '更新の準備ができました。ゲームのタブをすべて閉じてから開き直してください。',
+    ),false,'update');
+  }
+  function onCandidateState({currentTarget}){
+    if(currentTarget.state==='installed')showUpdate();
+    if(currentTarget.state==='redundant'&&!registration.active)show('離線資源未下載完成',true,'failed');
+  }
+  function watchInstalling(){
+    registration.installing?.addEventListener('statechange',onCandidateState);
+  }
+  function watchRegistration(next){
+    registration=next;
+    next.addEventListener('updatefound',watchInstalling);
+    watchInstalling();
+    showUpdate();
+  }
   workers.addEventListener('message',({data})=>{
-    if(data?.kind!=='offline-pack')return;
+    if(data?.kind!=='offline-pack'||hasUpdate())return;
     const {state,bytes,total}=data;
     if(state==='ready'){
       receiving=false;
@@ -41,19 +65,18 @@ if('serviceWorker' in navigator) {
   async function register() {
     show('準備離線資源⋯⋯',false,'downloading');
     try{
-      const registration=await workers.getRegistration(workerURL);
-      if(registration?.active){
-        registration.active.postMessage('offline-status');
-        if(retry.dataset.retry==='yes')registration.active.postMessage('offline-repair');
+      const current=await workers.getRegistration(workerURL);
+      if(current)watchRegistration(current);
+      if(current?.active){
+        current.active.postMessage('offline-status');
+        if(retry.dataset.retry==='yes')current.active.postMessage('offline-repair');
       }
-      if(!registration?.active||navigator.onLine){
+      if(!current?.active||navigator.onLine){
         const next=await workers.register(workerURL,{updateViaCache:'none'});
-        if(next.active)next.active.postMessage('offline-status');
-        if(next.installing){
-          const candidate=next.installing;
-          candidate.addEventListener('statechange',()=>{
-            if(candidate.state==='redundant'&&!next.active)show('離線資源未下載完成',true,'failed');
-          });
+        watchRegistration(next);
+        if(next.active){
+          next.active.postMessage('offline-status');
+          if(!next.installing&&!next.waiting)void next.update().catch(()=>{});
         }
       }
     }catch{

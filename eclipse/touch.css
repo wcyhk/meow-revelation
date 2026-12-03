@@ -150,6 +150,32 @@
 @media (max-width:650px) and (orientation:portrait) {
   .touch-controls .route-hud {top:max(69px,calc(env(safe-area-inset-top) + 54px))}
   .touch-controls #boss-hud,.touch-controls #mission-status {top:max(140px,calc(env(safe-area-inset-top) + 126px))}
+  #hud.touch-controls {
+    --field-support-top:max(124px,calc(env(safe-area-inset-top) + 109px));
+    --field-boss-top:max(168px,calc(env(safe-area-inset-top) + 153px));
+  }
+  #hud.touch-controls:has(#practice-damage:not([hidden])) {
+    --field-support-top:max(142px,calc(env(safe-area-inset-top) + 127px));
+    --field-boss-top:max(186px,calc(env(safe-area-inset-top) + 171px));
+  }
+  #hud.touch-controls #field-support:not([hidden]) {
+    position:fixed;
+    top:var(--field-support-top);
+    left:max(12px,env(safe-area-inset-left));
+    right:max(12px,env(safe-area-inset-right));
+    width:fit-content;
+    margin:0 auto;
+    padding:2px 8px;
+    border-radius:6px;
+    background:#11101ad9;
+    line-height:1.35;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    text-align:center;
+  }
+  #hud.touch-controls:has(#field-support:not([hidden])) :is(#boss-hud,#mission-status) {
+    top:var(--field-boss-top);
+  }
 }
 @media (max-height:470px) and (orientation:landscape) {
   #hud,#hud.touch-controls {

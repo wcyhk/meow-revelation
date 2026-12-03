@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
+import {gzipSync} from 'node:zlib';
 
 const [sourceDirectory, outputDirectory] = process.argv.slice(2);
 if (!sourceDirectory || !outputDirectory) {
@@ -66,4 +67,32 @@ for (const [file, content] of verified) {
   mkdirSync(path.dirname(target), {recursive: true});
   writeFileSync(target, content, {flag: 'wx'});
 }
-console.log(`Pages artifact ${version}: ${verified.size} allowlisted files at ${output}`);
+
+// Small files dominate the request count. Keep large resources as individual
+// downloads so one interrupted request does not repeat unrelated transfers.
+const bundleDirectory = `offline-packs/${version}`;
+const bundles = [];
+let paths = [], buffers = [], size = 0, compressedSize = 0;
+function writeBundle() {
+  if (!paths.length) return;
+  const file = `${bundleDirectory}/${String(bundles.length+1).padStart(3,'0')}.bin`;
+  const compressed = gzipSync(Buffer.concat(buffers,size));
+  writeFileSync(path.join(output,file),compressed,{flag:'wx'});
+  bundles.push({file,paths});
+  compressedSize += compressed.length;
+  paths = [];
+  buffers = [];
+  size = 0;
+}
+
+mkdirSync(path.join(output,bundleDirectory),{recursive:true});
+for (const [file,bytes] of files) {
+  if (bytes>256*1024) continue;
+  if (size+bytes>768*1024) writeBundle();
+  paths.push(file);
+  buffers.push(verified.get(file));
+  size+=bytes;
+}
+writeBundle();
+writeFileSync(path.join(output,'offline-bundles.json'),JSON.stringify({version,bundles})+'\n',{flag:'wx'});
+console.log(`Pages artifact ${version}: ${verified.size} allowlisted files and ${bundles.length} offline bundles (${compressedSize} bytes) at ${output}`);

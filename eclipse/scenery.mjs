@@ -2260,6 +2260,9 @@ export class Scenery {
     // Give the prologue a frame to paint before starting the GPU work.
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     if(!valid())return;
+    if(weapon)await this.combatSpellFx.warmRelicAlternates(weapon,this.feedback.subdued,
+      (root,current)=>this.warmMesh(root,current),valid);
+    if(!valid())return;
     this.updateFrame(0,hero,true,false,enemies);
     await this.renderer.compileAsync(this.scene,this.camera);
     if(draw&&valid())this.renderer.render(this.scene,this.camera);

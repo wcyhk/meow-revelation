@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as T from '../three.min.mjs';
 import {mountBestiary,removeBestiary} from '../eclipse/bestiary-models.mjs';
+import {enemySpec,stages} from '../eclipse/expedition.mjs';
 import {forestModel} from '../eclipse/forest-models.mjs';
 import {ModelReserve} from '../eclipse/model-reserve.mjs';
 import {packRigidRig} from '../eclipse/rigid-rig-batches.mjs';
@@ -130,4 +131,11 @@ assert(fieldBatches.some(item=>item.index&&item.index.count>item.getAttribute('p
   'field actors reuse vertex data without reducing their submitted triangle topology');
 removeBestiary(scene,field);
 
-console.log('Rig reuse, reset, twin isolation, variant identity, height, eviction, disposal and indexed field topology passed.');
+const campaignGuardian=enemySpec(stages[34],'boss');
+assert.equal(campaignGuardian.rigBatches,false,'this encounter uses the ordinary campaign reserve');
+const guardian=mountBestiary(scene,campaignGuardian.model,campaignGuardian.height,true,campaignGuardian);
+assert.ok(guardian.batches?.bytes>0,'ordinary campaign guardians share rigid draws while retaining the original reserve');
+assert.ok(guardian.armorMarks,'the guardian keeps its articulated armor impact marks');
+removeBestiary(scene,guardian);
+
+console.log('Rig reuse, reset, twin isolation, variant identity, height, eviction, disposal and field/campaign batching passed.');

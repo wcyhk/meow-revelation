@@ -118,6 +118,20 @@ function pointWeapon({node,axis},direction,amount){
   node.quaternion.premultiply(alignment);
 }
 
+function projectSection(section,matrix){
+  const e=matrix.elements;
+  if(e[3]||e[7]||e[11]||!(e[15]>0))return physicalBox.copy(section).applyMatrix4(matrix);
+  const {min,max}=section;
+  const w=1/e[15];
+  // Each affine row reaches its extrema at the corners selected by the signs of its coefficients.
+  for(let axis=0;axis<3;axis++){
+    const x=e[axis],y=e[axis+4],z=e[axis+8],translation=e[axis+12];
+    physicalBox.min.setComponent(axis,(x*(x<0?max.x:min.x)+y*(y<0?max.y:min.y)+z*(z<0?max.z:min.z)+translation)*w);
+    physicalBox.max.setComponent(axis,(x*(x<0?min.x:max.x)+y*(y<0?min.y:max.y)+z*(z<0?min.z:max.z)+translation)*w);
+  }
+  return physicalBox;
+}
+
 function clearance(weapon,collider){
   const {joint,bounds}=collider;
   weapon.node.updateWorldMatrix(true,false);
@@ -128,8 +142,8 @@ function clearance(weapon,collider){
     if(group.joint!==weapon.node)group.joint.updateWorldMatrix(true,false);
     transform.multiplyMatrices(inverse,group.joint.matrixWorld);
     for(const section of group.sections){
-      physicalBox.copy(section).applyMatrix4(transform);
-      if(physicalBox.intersectsBox(bounds))intersectionBounds.union(physicalBox);
+      const projected=projectSection(section,transform);
+      if(projected.intersectsBox(bounds))intersectionBounds.union(projected);
     }
   }
   if(intersectionBounds.isEmpty())return false;

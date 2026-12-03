@@ -4,10 +4,14 @@ import {ultimateRites} from './ultimate-recipes.mjs?v=nightfall-1';
 import {chiroForRelic,spellAsset,spellAssets,spellLoaders} from './spell-library.mjs';
 import {nativeRelicEffects} from './native-weapon-effects.mjs';
 import {BattleImpactFrame} from './combat-library-effects.mjs';
+import {relicVariants} from './relic-variants.mjs';
 
 const travel=new T.Vector3();
 const projectileTip=new T.Vector3();
 const flameUltimate='lightning-fire-tornado';
+const tornadoBeats=3;
+const starblade='starblade-cataclysm';
+const reusableBossWarmups=new Set([starblade,'soul-siphon']);
 const commonSkillEffects=['prism-parry','shockwave','ice-shatter','arc-ray','energy-burst',
   'burning-ground','quicksand-seal','energy-vortex'];
 const accents={
@@ -18,12 +22,12 @@ const accents={
   'dark-pillar-burst':{seek:.78,duration:2.2,speed:2},
   'sacred-relic-descent':{duration:2.65,speed:2},
   'celestial-arrow-rain':{duration:2.65,speed:2},
-  'starblade-cataclysm':{seek:13.1,duration:2.3,speed:2},
+  [starblade]:{seek:13.1,duration:2.3,speed:2},
   'anime-flame-shield':{duration:1.55},
   'interactive-ground-fog':{duration:1.58},
 };
 const primeEffects=new Set(['fireball','dark-lightning','doomsday-meteor','hellfire-pillar','ice-shield-study',
-  'meteor-strike','starblade-cataclysm','sustained-arc','hyperdimensional-meteor-arrow','energy-blade-flying-slash',
+  'meteor-strike',starblade,'sustained-arc','hyperdimensional-meteor-arrow','energy-blade-flying-slash',
   'darkchain-detonation','interactive-ground-fog','smoke-column','anime-flame-shield','flame-magic-bolt',
   'ice-lance-study','dark-pillar-burst',flameUltimate,...Object.values(chiroForRelic)]);
 const whileIdle=callback=>typeof requestIdleCallback==='function'?requestIdleCallback(callback):setTimeout(callback,0);
@@ -67,6 +71,7 @@ export class CombatSpellFx {
     this.elapsed=0;
     this.reserve=new Map();
     this.reusable=new Set();
+    this.alternateTornado=null;
     this.bossReserve=new Map();
     this.warmedBossEffects=new Map();
     this.trimmed=[];
@@ -87,6 +92,8 @@ export class CombatSpellFx {
     this.equipped=weaponId;
     const slot={};
     this.selection=slot;
+    this.clearAlternateTornado();
+    if(relicVariants.get(weaponId)?.asset===flameUltimate)this.alternateTornado={ready:[]};
     for(const {fx} of this.reserve.values())fx.dispose();
     this.reserve.clear();
     const primed=new Set(effects.filter(id=>primeEffects.has(id)));
@@ -100,6 +107,52 @@ export class CombatSpellFx {
   prepareShared(){
     for(const id of commonSkillEffects)this.load(id);
     return this.prepareImpactFrame();
+  }
+
+  async warmRelicAlternates(weapon,subdued,warm,valid){
+    const pool=this.alternateTornado;
+    if(!pool||weapon.id!==this.equipped)return;
+    const current=()=>valid()&&this.alternateTornado===pool;
+    if(pool.pending)await pool.pending;
+    if(!current()||pool.ready.length===tornadoBeats)return;
+    if(pool.pending)return pool.pending;
+    pool.pending=this.fillAlternateTornado(pool,weapon,subdued,warm,current)
+      .finally(()=>{pool.pending=null;});
+    return pool.pending;
+  }
+
+  async fillAlternateTornado(pool,weapon,subdued,warm,current){
+    const create=await this.load(flameUltimate);
+    if(!create||!current())return;
+    const probe=new T.Group();
+    const created=[];
+    const count=()=>pool.ready.length+this.active.filter(entry=>entry.alternatePool===pool).length;
+    try{
+      while(created.length+count()<tornadoBeats){
+        await new Promise(resolve=>typeof requestAnimationFrame==='function'?requestAnimationFrame(resolve):setTimeout(resolve,0));
+        if(!current())return;
+        const effect=this.make(flameUltimate,create,relicVfxRadius(weapon),weapon.tone,subdued);
+        created.push(effect);
+        // This effect keeps the same meshes through ignition and decay.
+        // Rehearse after ignition so every authored layer can be submitted.
+        effect.seek(effect.lifecycle.start+.1);
+        probe.add(effect.group);
+      }
+      if(!created.length||!await warm(probe,current)||!current())return;
+      while(created.length&&count()<tornadoBeats){
+        const effect=created.pop();
+        effect.group.removeFromParent();
+        effect.reset();
+        pool.ready.push(effect);
+      }
+    }finally{
+      for(const effect of created)effect.dispose();
+    }
+  }
+
+  clearAlternateTornado(){
+    for(const effect of this.alternateTornado?.ready??[])effect.dispose();
+    this.alternateTornado=null;
   }
 
   prepareImpactFrame(){
@@ -161,16 +214,20 @@ export class CombatSpellFx {
     }
   }
 
-  make(id,create,radius,tint,subdued){
+  options(id,radius,tint,subdued){
     const color=tint===undefined?{}:{color:`#${tint.toString(16).padStart(6,'0')}`};
     const size=this.effectSize(radius);
     const parameters=spellAssets.get(id)?.parameters;
     const quantity=parameters?.quantity;
-    const fx=create({...color,size,speed:accents[id]?.speed??(id===flameUltimate?2:1.6),
+    return {...color,size,speed:accents[id]?.speed??(id===flameUltimate?2:1.6),
       density:subdued?.16:this.mobile?.25:.50,detail:this.mobile?.45:.75,
       renderer:this.renderer,mobile:this.mobile,
-      liteSweep:id==='starblade-cataclysm',
-      ...(quantity?{quantity:Math.max(quantity.min,Math.min(quantity.max,this.mobile?24:42))}:{})});
+      liteSweep:id===starblade,
+      ...(quantity?{quantity:Math.max(quantity.min,Math.min(quantity.max,this.mobile?24:42))}:{})};
+  }
+
+  make(id,create,radius,tint,subdued){
+    const fx=create(this.options(id,radius,tint,subdued));
     keepSingleScenePass(fx.group);
     return fx;
   }
@@ -248,6 +305,7 @@ export class CombatSpellFx {
     const start=new T.Vector3(point.x,point.y??.055,point.z);
     const end=new T.Vector3(options.target?.x??point.x,options.target?.y??.60,options.target?.z??point.z);
     const key=this.cacheKey(id,radius,tint,subdued);
+    const alternatePool=!boss&&id===flameUltimate?this.alternateTornado:null;
     let effect;
     try{
       const accent=accents[id];
@@ -256,7 +314,20 @@ export class CombatSpellFx {
         effect=ready.fx;
         if(boss)this.bossReserve.delete(key);else this.reserve.delete(id);
       }
-      else effect=this.make(id,create,radius,tint,subdued);
+      else if(alternatePool?.ready.length){
+        effect=alternatePool.ready.pop();
+        effect.setOptions(this.options(id,radius,tint,subdued));
+      }else {
+        // These spells can restore their authored start pose with setOptions and
+        // reset. Reuse the GPU-warmed buffers and attach the real attack path below.
+        const warmed=boss&&reusableBossWarmups.has(id)?this.warmedBossEffects.get(id):null;
+        if(warmed?.setOptions&&warmed.reset){
+          effect=warmed;
+          this.warmedBossEffects.delete(id);
+          effect.setOptions(this.options(id,radius,tint,subdued));
+          effect.reset();
+        }else effect=this.make(id,create,radius,tint,subdued);
+      }
       if(count>=limit)this.release(oldest);
       if(id==='interactive-ground-fog'){
         const previous=this.active.findIndex(entry=>entry.id===id);
@@ -304,7 +375,7 @@ export class CombatSpellFx {
       }
       this.scene.add(effect.group);
       if(track)track.shown=true;
-      this.active.push({id,key,effect,follow,boss,active:options.active,remaining:track?.remaining??(flight+(boss?duration:accent?.duration??duration)),
+      this.active.push({id,key,effect,follow,boss,alternatePool,active:options.active,remaining:track?.remaining??(flight+(boss?duration:accent?.duration??duration)),
         age:0,flight,track,start,end,ending:false});
       return true;
     }catch{
@@ -314,11 +385,14 @@ export class CombatSpellFx {
   }
 
   release(index) {
-    const [{id,key,effect,boss,track}]=this.active.splice(index,1);
+    const [{id,key,effect,boss,track,alternatePool}]=this.active.splice(index,1);
     if(track)track.shown=false;
     effect.group.removeFromParent();
     effect.detachWeapon?.();
-    if(boss&&effect.reset&&!this.bossReserve.has(key)){
+    if(alternatePool&&alternatePool===this.alternateTornado&&alternatePool.ready.length<tornadoBeats){
+      effect.reset();
+      alternatePool.ready.push(effect);
+    }else if(boss&&effect.reset&&!this.bossReserve.has(key)){
       const limit=this.mobile?4:8;
       if(this.bossReserve.size>=limit){
         const first=this.bossReserve.keys().next().value;
@@ -418,6 +492,7 @@ export class CombatSpellFx {
     this.equipped=null;
     this.reusable.clear();
     this.clear();
+    this.clearAlternateTornado();
     this.impact.dispose();
     for(const {fx} of this.reserve.values())fx.dispose();
     this.reserve.clear();

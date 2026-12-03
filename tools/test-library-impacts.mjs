@@ -100,4 +100,59 @@ assert.deepEqual(bossFx.instances.map(effect=>effect.size),[2.1,1],
   'Boss casts reuse the same render size while a different size keeps its own effect');
 bossFx.fx.dispose();
 
+const starblade='starblade-cataclysm';
+const burst=new CombatSpellFx(new T.Scene(),true,null,null);
+let creations=0,warmedGroup;
+burst.modules.set(starblade,()=>({
+  group:new T.Group(),
+  setOptions(options){this.options=options;},
+  setSweepPath(start,end){this.path=[start.toArray(),end.toArray()];},
+  update(){},
+  reset(){},
+  dispose(){},
+  instance:++creations,
+}));
+await burst.warmBossEffects([starblade],false,root=>{warmedGroup=root;return true;},()=>true);
+assert.ok(burst.play(starblade,{x:1,y:.42,z:2},4.55,1.05,0xff7959,null,true,
+  {boss:true,target:{x:4,y:.42,z:6}}));
+const slash=burst.active[0].effect;
+assert.equal(slash.group,warmedGroup,'The incoming cleave draws its preloaded meshes');
+assert.equal(creations,1);
+assert.equal(slash.options.density,.16);
+assert.equal(slash.options.size,burst.effectSize(4.55));
+assert.equal(slash.options.color,'#ff7959');
+assert.deepEqual(slash.path,[[0,0,0],[3,0,4]]);
+burst.dispose();
+
+const whirlwind='lightning-fire-tornado';
+const halberd=arms.find(arm=>arm.id==='nether-halberd');
+const ripple=new CombatSpellFx(new T.Scene(),true,{},{});
+ripple.loadWithFallback=()=>{};
+ripple.prime=()=>{};
+let tornadoes=0,disposals=0;
+ripple.modules.set(whirlwind,()=>({
+  group:new T.Group(),lifecycle:{start:.9},instance:++tornadoes,
+  seek(elapsed){this.elapsed=elapsed;},
+  reset(){this.elapsed=0;},
+  setOptions(options){this.options=options;},
+  update(){},
+  dispose(){disposals++;},
+}));
+ripple.prepare(halberd.id,halberd);
+await ripple.warmRelicAlternates(halberd,false,group=>{
+  assert.equal(group.children.length,3,'All ripple beats are warmed in one drawing pass');
+  return true;
+},()=>true);
+for(const radius of [1.0043,1.8841,2.7639]){
+  assert.ok(ripple.play(whirlwind,{x:3,z:2},radius,.76,halberd.tone,null,false,{primary:true}));
+  assert.equal(ripple.active.at(-1).effect.options.size,ripple.effectSize(radius));
+  assert.equal(ripple.active.at(-1).remaining,.76);
+}
+assert.equal(ripple.active.length,2,'Keep the existing mobile combat budget');
+assert.equal(tornadoes,3,'No live construction during the overlapping ripple');
+ripple.update(1);
+ripple.prepare('flameblade',arms.find(arm=>arm.id==='flameblade'));
+assert.equal(disposals,3,'Switching relics releases the alternate effect pool');
+ripple.dispose();
+
 console.log('Native contact effects and the priority boss finisher keep their asset, position and timing.');

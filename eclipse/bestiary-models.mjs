@@ -1647,7 +1647,8 @@ export function mountBestiary(scene,entry,height,mobile=false,spec={}){
     root.add(plateDrive);
   }
   const armorMarks=entry.field?null:armorImpact(root,k.rigidMeshes,contactBox,mobile);
-  const batches=entry.field||spec.rigBatches||spec.finalWarden||spec.reinforcement
+  // Campaign sculpts can share rigid draws while keeping their existing encounter reserve routing.
+  const batches=entry.field||spec.sourceFloor>0||spec.rigBatches||spec.finalWarden||spec.reinforcement
     ?packRigidRig(root,k.rigidMeshes,materials,[parts.openingForm?.root,parts.armouredForm],armorMarks?.packed):null;
   armorMarks?.seal();
   k.rigidMeshes.length=0;

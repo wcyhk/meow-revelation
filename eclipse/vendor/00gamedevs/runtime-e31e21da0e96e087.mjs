@@ -493,7 +493,8 @@ Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 			};
 		};
 		const energyScale = 3, starCapacity = 3840 * energyScale;
-		const random = rnd(spec.seed ?? 829661), seeds = Float32Array.from({ length: (22090 + groundBlastCount + beamEndpointCount) * 4 }, () => random());
+		const random = rnd(spec.seed ?? 829661), seeds = new Float32Array((22090 + groundBlastCount + beamEndpointCount) * 4);
+		for (let i = 0; i < seeds.length; i++) seeds[i] = random();
 		const muzzle = new T.Vector3();
 		const crossAnchor = .392, coreForward = crossAnchor;
 		const pathStart = new T.Vector3(2, 0, 0), pathEnd = new T.Vector3(22, 0, 0), core = new T.Vector3(0, coreHeight, 0), target = new T.Vector3(), direction = new T.Vector3(), v = new T.Vector3(), up = new T.Vector3(0, 1, 0), zAxis = new T.Vector3(0, 0, 1), basis = new T.Quaternion(), basisMatrix = new T.Matrix4();
@@ -634,7 +635,9 @@ Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
       gl_Position=projectionMatrix*mv;
     }`, "varying vec2 vUv;varying float vAlpha;void main(){vec2 q=abs(vUv);float cross=pow(max(0.,1.-pow(q.x,.45)-pow(q.y,.45)),.4);float center=exp(-dot(vUv,vUv)*45.);float glow=exp(-dot(vUv,vUv)*5.)*.14;float a=(cross*.85+center+glow)*vAlpha;if(a<.003)discard;gl_FragColor=vec4(mix(mix(uColor,vec3(1.,.92,.52),.12),vec3(1.,.98,.8),center*.7),a);\n#include <colorspace_fragment>\n}", root, false);
 		const formationCount = 2816 * energyScale, formationGeo = starGeo.clone(), formationRandom = rnd((spec.seed ?? 829661) ^ 5483282);
-		formationGeo.setAttribute("aSeed", new T.InstancedBufferAttribute(Float32Array.from({ length: formationCount * 4 }, () => formationRandom()), 4));
+		const formationSeeds = new Float32Array(formationCount * 4);
+		for (let i = 0; i < formationSeeds.length; i++) formationSeeds[i] = formationRandom();
+		formationGeo.setAttribute("aSeed", new T.InstancedBufferAttribute(formationSeeds, 4));
 		formationGeo.setAttribute("aFormation", new T.InstancedBufferAttribute(new Float32Array(formationCount).fill(1), 1));
 		formationGeo.instanceCount = formationCount;
 		formationGeo.setAttribute("aFlight", new T.InstancedBufferAttribute(Float32Array.from({ length: formationCount }, (_, i) => starCapacity + i), 1));
@@ -654,7 +657,12 @@ Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 				"aFormation"
 			]) {
 				const attr = source.attributes[name];
-				g.setAttribute(name, new T.InstancedBufferAttribute(Float32Array.from(ids.flatMap((i) => Array.from(attr.array.slice(i * attr.itemSize, (i + 1) * attr.itemSize)))), attr.itemSize));
+				const size = attr.itemSize, values = new Float32Array(ids.length * size);
+				for (let i = 0; i < ids.length; i++) {
+					const offset = ids[i] * size;
+					for (let j = 0; j < size; j++) values[i * size + j] = attr.array[offset + j];
+				}
+				g.setAttribute(name, new T.InstancedBufferAttribute(values, size));
 			}
 			g.setAttribute("aBirth", new T.InstancedBufferAttribute(new Float32Array(ids.length), 1));
 			g.instanceCount = ids.length;
@@ -686,10 +694,15 @@ Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 		redDepth.position.copy(red.position);
 		layers.get("red-cross").push(redDepth);
 		const redSeeds = red.geometry.getAttribute("aSeed");
-		const redRows = Array.from({ length: redSeeds.count }, (_, i) => Array.from(redSeeds.array.slice(i * 4, i * 4 + 4)));
-		const crossWidth = (s) => Math.abs(Math.sqrt(-2 * Math.log(Math.max(.004, s[2]))) * Math.sin(s[3] * Math.PI * 2) * .43);
-		redRows.sort((a, b) => crossWidth(b) - crossWidth(a));
-		redRows.forEach((row, i) => redSeeds.array.set(row, i * 4));
+		const redRows = redSeeds.array.slice(), widths = new Float64Array(redSeeds.count), order = new Uint32Array(redSeeds.count);
+		// Preserve the authored width sort, without recomputing log/sine for every comparison.
+		for (let i = 0; i < order.length; i++) {
+			const offset = i * 4;
+			widths[i] = Math.abs(Math.sqrt(-2 * Math.log(Math.max(.004, redRows[offset + 2]))) * Math.sin(redRows[offset + 3] * Math.PI * 2) * .43);
+			order[i] = i;
+		}
+		order.sort((a, b) => widths[b] - widths[a]);
+		for (let i = 0; i < order.length; i++) redSeeds.array.set(redRows.subarray(order[i] * 4, order[i] * 4 + 4), i * 4);
 		redSeeds.needsUpdate = true;
 		const crossFlash = batch("red-cross", flashCount, "varying float vReach;\n    void main(){vUv=uv*2.-1.;vAge=uCrossAge;vSeed=aSeed.w;\n      float f=aSeed.y,a=floor(aSeed.x*4.)*1.5707963+.785398;vec3 p;\n      if(aSeed.x<0.){float theta=aSeed.z*6.283185,r=sqrt(f)*.35;p=vec3(cos(theta)*r,sin(theta)*r,(aSeed.w-.5)*.10);vReach=0.;}\n      else{p=vec3(f*2.42,(aSeed.z*2.-1.)*.62*pow(1.-f,2.3)*uFlashWidth,(aSeed.w-.5)*.18*(1.-f));\n        p.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xy;vReach=f;}\n      float radius=aSeed.x<0.?.14:(.045+.123*pow(1.-f,1.5))*uFlashWidth;\n      // A fixed reach coordinate preserves the outer tips while the center erodes.\n      float reach=vReach+(aSeed.x<0.?-.035:0.);\n      float grain=(hash(vec3(aSeed.yz*37.,aSeed.w*19.))-.5)*.012*(1.-sat((uFlashErosion+.04)/1.08));\n      vAlpha=uCrossFlash*pow(sm(uFlashErosion-.04,uFlashErosion+.04,reach+grain),.25);vec4 mv=modelViewMatrix*vec4(p,1.);float sc=length(modelViewMatrix[0].xyz);mv.xy+=position.xy*radius*sc;gl_Position=projectionMatrix*mv;}", "varying float vReach;void main(){float d=dot(vUv,vUv),body=exp(-d*5.5),glow=exp(-d*2.5)*.08;\n      float heat=uCrossHeat*(1.-sm(.35,.88,vReach));vec3 c=mix(vec3(1.,.018,.003),vec3(1.,.30,.015),1.-vReach);\n      c=mix(c,vec3(1.,.98,.92),heat);float a=(body+glow)*vAlpha*(.9+.1*noise(vec3(vUv*4.+vSeed*19.,vAge*3.)));\n      if(a<.003)discard;gl_FragColor=vec4(c,min(a,.94));\n#include <colorspace_fragment>\n}", aerial, false, 17930);
 		const flashSeeds = crossFlash.geometry.getAttribute("aSeed");

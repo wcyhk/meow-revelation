@@ -64,4 +64,42 @@ assert.equal(layer.geometry.drawRange.count,0);
 reserve.release(rig);
 reserve.clear();
 assert(disposed,'eviction releases the decal geometry');
+
+const contactBox=new T.Box3(new T.Vector3(-.65,0,-.275),new T.Vector3(.65,1.8,.275));
+function contactFixture(skipped,seal){
+  const root=new T.Group();
+  const visible=new T.BoxGeometry(1.3,1.8,.55,5,5,2).translate(0,.9,0)
+    .toNonIndexed().getAttribute('position').array;
+  const positions=new Float32Array(skipped*9+visible.length);
+  const away=[1.8,.5,-.7,1.9,.6,-.6,2,.8,-.8];
+  for(let index=0;index<skipped*9;index+=9)positions.set(away,index);
+  positions.set(visible,skipped*9);
+  const geometry=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(positions,3));
+  const material=new T.MeshStandardMaterial({metalness:.7});
+  const plate=new T.Mesh(geometry,material);
+  root.add(plate);
+  const armor=armorImpact(root,[plate],contactBox,true);
+  if(seal)armor.seal();
+  return {root,geometry,material,armor};
+}
+const grouped=contactFixture(64,true),linear=contactFixture(64,false);
+assert(grouped.armor.bytes>linear.armor.bytes,'Reserve accounting includes the stored triangle bounds');
+for(const [index,at] of [{x:0,z:4},{x:4,z:1},{x:-2,z:-4}].entries()){
+  for(const {armor} of [grouped,linear]){
+    armor.pose(index+1);
+    assert.equal(armor.stamp(at,'heavy',0xffa764,unit),true);
+  }
+  const markGeometry=({root})=>root.getObjectByName('armor-impact-marks').geometry;
+  for(const attribute of ['position','normal','uv'])assert.deepEqual(
+    markGeometry(grouped).getAttribute(attribute).array,markGeometry(linear).getAttribute(attribute).array,
+    'Skipping disjoint triangle blocks preserves the full decal patch');
+}
+const exhausted=contactFixture(30000,true);
+assert.equal(exhausted.armor.stamp(origin,'heavy',0xffa764,unit),false,
+  'Skipped blocks consume the same mobile scan allowance as individual triangles');
+for(const {armor,geometry,material} of [grouped,linear,exhausted]){
+  armor.dispose();
+  geometry.dispose();
+  material.dispose();
+}
 console.log('Surface projection, rigid-joint adhesion, cooldown, hidden phases and reserve reset passed.');

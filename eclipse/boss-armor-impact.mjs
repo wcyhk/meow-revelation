@@ -2,6 +2,8 @@ import * as T from '../three.min.mjs';
 
 const marksPerBoss=3;
 const verticesPerMark=216;
+const triangleFloats=9;
+const blockFloats=32*triangleFloats;
 const up=new T.Vector3(0,1,0);
 const forward=new T.Vector3(0,0,1);
 const cuts={
@@ -118,6 +120,38 @@ function classify(material){
   return 'hide';
 }
 
+function buildContactBounds(positions){
+  const blocks=new Float64Array(Math.ceil(positions.length/blockFloats)*6);
+  for(let offset=0,block=0;offset<positions.length;offset+=blockFloats,block+=6){
+    let minX=Infinity,minY=Infinity,minZ=Infinity;
+    let maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+    const end=Math.min(offset+blockFloats,positions.length);
+    for(let index=offset;index+2<end;index+=3){
+      const x=positions[index],y=positions[index+1],z=positions[index+2];
+      minX=Math.min(minX,x);minY=Math.min(minY,y);minZ=Math.min(minZ,z);
+      maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);maxZ=Math.max(maxZ,z);
+    }
+    blocks[block]=minX;blocks[block+1]=minY;blocks[block+2]=minZ;
+    blocks[block+3]=maxX;blocks[block+4]=maxY;blocks[block+5]=maxZ;
+  }
+  return blocks;
+}
+
+function missesContactBounds(blocks,index,min,max){
+  return blocks[index]>max.x||blocks[index+3]<min.x||
+    blocks[index+1]>max.y||blocks[index+4]<min.y||
+    blocks[index+2]>max.z||blocks[index+5]<min.z;
+}
+
+function missesTriangle(positions,index,min,max){
+  const ax=positions[index],bx=positions[index+3],cx=positions[index+6];
+  if(Math.min(ax,bx,cx)>max.x||Math.max(ax,bx,cx)<min.x)return true;
+  const ay=positions[index+1],by=positions[index+4],cy=positions[index+7];
+  if(Math.min(ay,by,cy)>max.y||Math.max(ay,by,cy)<min.y)return true;
+  const az=positions[index+2],bz=positions[index+5],cz=positions[index+8];
+  return Math.min(az,bz,cz)>max.z||Math.max(az,bz,cz)<min.z;
+}
+
 export function armorImpact(root,meshes,box,mobile){
   const packing=new Map(),surfaces=[];
   for(const mesh of meshes){
@@ -132,16 +166,23 @@ export function armorImpact(root,meshes,box,mobile){
     packing.set(mesh,candidate);
   }
   const extent=box.getSize(new T.Vector3());
-  let drawing;
+  let drawing,contactBytes=0;
   let clock=0,last=-Infinity,sequence=0;
   return {
-    bytes:marksPerBoss*verticesPerMark*9*Float32Array.BYTES_PER_ELEMENT+surfaces.length*192,
+    get bytes(){return marksPerBoss*verticesPerMark*9*Float32Array.BYTES_PER_ELEMENT+surfaces.length*192+contactBytes;},
     packed(source,geometry,start,count){
       const surface=packing.get(source);
       if(!surface)return;
       surface.positions=geometry.attributes.position.array.subarray(start*3,(start+count)*3);
     },
-    seal(){packing.clear();},
+    seal(){
+      packing.clear();
+      contactBytes=0;
+      for(const surface of surfaces){
+        surface.blocks=buildContactBounds(surface.positions);
+        contactBytes+=surface.blocks.byteLength;
+      }
+    },
     warmLayer(){
       if(!surfaces.length)return;
       drawing??=initLayer(root);
@@ -239,27 +280,31 @@ function findSurface(root,surfaces,ray,distance,budget){
   for(const candidate of ranked){
     const {surface,near,ray:probe}=candidate;
     if(budget.remaining<=0||near>(contact?.depth??Infinity)+.26)break;
-    const {positions,joint}=surface;
+    const {positions,joint,blocks}=surface;
     const end=probe.at(Math.max(1,surface.bounds.getSize(world).length()*3+probe.origin.distanceTo(surface.bounds.getCenter(boxHit))),cursor);
     minimum.copy(probe.origin).min(end);
     maximum.copy(probe.origin).max(end);
-    for(let index=0;index<positions.length-8&&budget.remaining>0;index+=9,budget.remaining--){
-      a.fromArray(positions,index);b.fromArray(positions,index+3);c.fromArray(positions,index+6);
-      if(Math.min(a.x,b.x,c.x)>maximum.x||Math.max(a.x,b.x,c.x)<minimum.x||
-        Math.min(a.y,b.y,c.y)>maximum.y||Math.max(a.y,b.y,c.y)<minimum.y||
-        Math.min(a.z,b.z,c.z)>maximum.z||Math.max(a.z,b.z,c.z)<minimum.z)continue;
-      if(!probe.intersectTriangle(a,b,c,true,cursor))continue;
-      const depth=world.copy(cursor).applyMatrix4(joint.matrixWorld).distanceTo(ray.origin);
-      const score=depth+(surface.surface==='hide'?.24:surface.surface==='mineral'?.065:0);
-      if(depth>distance*1.53||score>=(contact?.score??Infinity))continue;
-      contact={...surface,point:cursor.clone(),normal:T.Triangle.getNormal(a,b,c,new T.Vector3()),depth,score};
+    for(let start=0,block=0;start+triangleFloats<=positions.length&&budget.remaining>0;start+=blockFloats,block+=6){
+      const end=Math.min(start+blockFloats,positions.length,start+budget.remaining*triangleFloats);
+      // Culled blocks count toward the same cap as individual triangle checks.
+      budget.remaining-=Math.floor((end-start)/triangleFloats);
+      if(blocks&&missesContactBounds(blocks,block,minimum,maximum))continue;
+      for(let index=start;index+triangleFloats<=end;index+=triangleFloats){
+        if(missesTriangle(positions,index,minimum,maximum))continue;
+        a.fromArray(positions,index);b.fromArray(positions,index+3);c.fromArray(positions,index+6);
+        if(!probe.intersectTriangle(a,b,c,true,cursor))continue;
+        const depth=world.copy(cursor).applyMatrix4(joint.matrixWorld).distanceTo(ray.origin);
+        const score=depth+(surface.surface==='hide'?.24:surface.surface==='mineral'?.065:0);
+        if(depth>distance*1.53||score>=(contact?.score??Infinity))continue;
+        contact={...surface,point:cursor.clone(),normal:T.Triangle.getNormal(a,b,c,new T.Vector3()),depth,score};
+      }
     }
   }
   return contact;
 }
 
 function projectSurface(contact,width,height,sequence){
-  const {point,normal,positions}=contact;
+  const {point,normal,positions,blocks}=contact;
   const rotation=.28+(sequence%3-1)*.36;
   const axis=up.clone().addScaledVector(normal,-up.dot(normal));
   if(axis.lengthSq()<.12)axis.copy(forward).addScaledVector(normal,-forward.dot(normal));
@@ -272,21 +317,23 @@ function projectSurface(contact,width,height,sequence){
   const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),offset=new T.Vector3(),face=new T.Vector3();
   const size=Math.hypot(width,height,.21),min=point.clone().addScalar(-size),max=point.clone().addScalar(size);
   const patch=[];
-  for(let index=0;index<positions.length-8;index+=9){
-    a.fromArray(positions,index);b.fromArray(positions,index+3);c.fromArray(positions,index+6);
-    if(Math.min(a.x,b.x,c.x)>max.x||Math.max(a.x,b.x,c.x)<min.x||
-      Math.min(a.y,b.y,c.y)>max.y||Math.max(a.y,b.y,c.y)<min.y||
-      Math.min(a.z,b.z,c.z)>max.z||Math.max(a.z,b.z,c.z)<min.z)continue;
-    if(T.Triangle.getNormal(a,b,c,face).dot(normal)<.45)continue;
-    let polygon=[a,b,c].map(v=>({p:v.clone(),uv:project(v,offset)}));
-    for(let axis=0;axis<3&&polygon.length;axis++){
-      polygon=clip(polygon,axis,1);
-      if(polygon.length)polygon=clip(polygon,axis,-1);
-    }
-    for(let index=1;index<polygon.length-1;index++){
-      if(patch.length+3>verticesPerMark)return patch;
-      for(const vertex of [polygon[0],polygon[index],polygon[index+1]]){
-        patch.push({p:vertex.p.clone().addScaledVector(face,.0008),uv:vertex.uv,face:face.clone()});
+  for(let start=0,block=0;start+triangleFloats<=positions.length;start+=blockFloats,block+=6){
+    if(blocks&&missesContactBounds(blocks,block,min,max))continue;
+    const end=Math.min(start+blockFloats,positions.length);
+    for(let index=start;index+triangleFloats<=end;index+=triangleFloats){
+      if(missesTriangle(positions,index,min,max))continue;
+      a.fromArray(positions,index);b.fromArray(positions,index+3);c.fromArray(positions,index+6);
+      if(T.Triangle.getNormal(a,b,c,face).dot(normal)<.45)continue;
+      let polygon=[a,b,c].map(v=>({p:v.clone(),uv:project(v,offset)}));
+      for(let axis=0;axis<3&&polygon.length;axis++){
+        polygon=clip(polygon,axis,1);
+        if(polygon.length)polygon=clip(polygon,axis,-1);
+      }
+      for(let index=1;index<polygon.length-1;index++){
+        if(patch.length+3>verticesPerMark)return patch;
+        for(const vertex of [polygon[0],polygon[index],polygon[index+1]]){
+          patch.push({p:vertex.p.clone().addScaledVector(face,.0008),uv:vertex.uv,face:face.clone()});
+        }
       }
     }
   }

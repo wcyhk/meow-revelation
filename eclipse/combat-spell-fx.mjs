@@ -26,6 +26,8 @@ const tribunalOverlaps=[
   {id:'energy-burst',mobile:2,desktop:3},
   {id:'thunder-strike',mobile:2,desktop:2},
   {id:'ice-shatter',mobile:2,desktop:3},
+  // The witch's blink uses this burst as the area fallback for spatial smear.
+  {id:'astral-convergence',mobile:2,desktop:2},
 ];
 const commonSkillEffects=['prism-parry','shockwave','ice-shatter','arc-ray','energy-burst',
   'burning-ground','quicksand-seal',energyVortex];

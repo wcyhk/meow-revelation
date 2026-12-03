@@ -226,6 +226,7 @@ const hitCases=[
   ['energy-burst',1.18,0xffe5ad,{}],
   ['thunder-strike',1.25,0xffc3e0,{}],
   ['ice-shatter',2.15,0xffa3a5,{boss:true}],
+  ['astral-convergence',1.5,0x9f92d6,{}],
 ];
 let preparedHits=0,disposedHits=0;
 for(const [id] of hitCases)tribunalHits.modules.set(id,settings => ({
@@ -237,8 +238,18 @@ for(const [id] of hitCases)tribunalHits.modules.set(id,settings => ({
   dispose(){disposedHits++;},
   instance:++preparedHits,
 }));
+tribunalHits.modules.set('astral-convergence',(await spellLoaders['astral-convergence']()).default);
 await tribunalHits.warmBossEffects(hitCases.map(([id])=>id),false,()=>true,()=>true);
-await tribunalHits.warmBossOverlaps(false,()=>true,()=>true);
+const astralLayers=new Set();
+await tribunalHits.warmBossOverlaps(false,root=>{
+  root.traverseVisible(node=>{
+    if(node.parent?.name==='astral-convergence'&&node.material)astralLayers.add(node.name);
+  });
+  return true;
+},()=>true);
+for(const layer of ['school-body','school-particles']){
+  assert.ok(astralLayers.has(layer),'The witch blink warms the '+layer+' draw');
+}
 const warmCount=preparedHits;
 for(let replay=0;replay<3;replay++){
   for(const [id,radius,tint,options] of hitCases){

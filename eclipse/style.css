@@ -111,8 +111,11 @@ h1{margin:.19em 0 .28em;font:900 clamp(55px,7.4vw,116px)/1.05 var(--serif);lette
 #mission-pins .arena-pin.edge{border-style:dashed;background:#17131aef}
 #hud:is([data-mission=circuit],[data-mission=search]) #spell{display:none}
 #boss-shroud{position:absolute;inset:0;z-index:1;pointer-events:none;
-  background:radial-gradient(ellipse at 50% 51%,transparent 36%,rgba(24,5,13,var(--dread,.14)) 100%);
-  box-shadow:inset 0 0 23vmin rgba(36,1,10,var(--omen,0)),inset 0 0 25vmin rgba(12,5,21,var(--arena-shadow,0))}
+  background:radial-gradient(ellipse at 50% 51%,transparent 36%,rgba(24,5,13,var(--dread,.14)) 100%)}
+/* Animate opacity on two fixed shadows so the fade does not repaint either blur. */
+#boss-shroud::before,#boss-shroud::after{content:"";position:absolute;inset:0;will-change:opacity}
+#boss-shroud::before{box-shadow:inset 0 0 25vmin #0c0515;opacity:var(--arena-shadow,0)}
+#boss-shroud::after{box-shadow:inset 0 0 23vmin #24010a;opacity:var(--omen,0)}
 #school-toast{position:absolute;left:50%;bottom:100px;transform:translateX(-50%);text-align:center;width:max-content;max-width:calc(100% - 26px);
   padding:7px 10px;color:#fff0c8;background:#27241de8;border:1px solid #d1b77b9c;box-shadow:0 4px 18px #0a0808c4;
   font-size:12px;line-height:1.4;letter-spacing:.045em}

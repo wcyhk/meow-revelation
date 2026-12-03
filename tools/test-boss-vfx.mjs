@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {arms} from '../eclipse/armory.mjs';
-import {bossCueProfile,bossEffect,bossEffectsFor,bossEffectShapes} from '../eclipse/boss-vfx.mjs';
+import {bossCueProfile,bossEffect,bossEffectsFor,bossEffectShapes,bossWarmEffects} from '../eclipse/boss-vfx.mjs';
 import {enemySpec,patterns,stages} from '../eclipse/expedition.mjs';
 import {chapterStage} from '../eclipse/journey-checkpoints.mjs';
 import {twinSpec} from '../eclipse/lantern-route.mjs';
@@ -108,4 +108,12 @@ for(const pattern of Object.keys(patterns)){
     assert(shapes.includes(shape),pattern+' must preload this actual '+hazard.kind+' hazard');
   }
 }
+const tribunal=modeStage(stages[94],mode);
+const judges=[enemySpec(tribunal,'boss'),twinSpec(tribunal)];
+const warmed=bossWarmEffects(judges,tribunal.floor);
+for(const id of ['darkchain-detonation','starblade-cataclysm','soul-siphon','pulse-beam','golden-chain-rain',
+  'prism-parry','arc-ray','ice-shatter','shockwave','thunder-strike','wind-vortex','magma-fissure','sustained-arc']){
+  assert(warmed.has(id)&&spellLoaders[id],`The twins warm ${id} before the first attack or tablet shatter`);
+}
+assert(!bossWarmEffects(judges).has('golden-chain-rain'),'story lookahead only prepares opening attacks');
 console.log(`${regular.length} regular patterns, ${bosses.length} boss variants, ${hunters.length} hunters and all Warden phases covered.`);

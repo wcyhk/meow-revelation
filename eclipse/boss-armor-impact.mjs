@@ -80,10 +80,12 @@ function initLayer(root){
   geometry.setAttribute('normal',normal);
   geometry.setAttribute('uv',uv);
   geometry.setAttribute('mark',new T.BufferAttribute(slots,1));
+  geometry.setDrawRange(0,0);
   const layer=new T.Mesh(geometry,materialForMarks(matrices,colors,states));
   layer.name='armor-impact-marks';
   layer.frustumCulled=false;
   layer.renderOrder=5;
+  layer.visible=false;
   const inverse=new T.Matrix4();
   const marks=Array(marksPerBoss).fill(null);
   const drawing={layer,marks,position,normal,uv,clock:0,colors};
@@ -140,6 +142,20 @@ export function armorImpact(root,meshes,box,mobile){
       surface.positions=geometry.attributes.position.array.subarray(start*3,(start+count)*3);
     },
     seal(){packing.clear();},
+    warmLayer(){
+      if(!surfaces.length)return;
+      drawing??=initLayer(root);
+      const {layer,marks}=drawing;
+      if(layer.visible)return;
+      // Submit one degenerate triangle so the real shader and vertex buffers are ready before combat.
+      layer.geometry.setDrawRange(0,3);
+      layer.visible=true;
+      return ()=>{
+        if(marks.some(Boolean))return;
+        layer.visible=false;
+        layer.geometry.setDrawRange(0,0);
+      };
+    },
     pose(time){
       clock=time;
       if(drawing)drawing.clock=time;

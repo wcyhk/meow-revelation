@@ -11,9 +11,12 @@ const projectileTip=new T.Vector3();
 const flameUltimate='lightning-fire-tornado';
 const tornadoBeats=3;
 const starblade='starblade-cataclysm';
-const reusableBossWarmups=new Set([starblade,'soul-siphon']);
+const darkchain='darkchain-detonation';
+const chainRain='golden-chain-rain';
+const energyVortex='energy-vortex';
+const reusableBossWarmups=new Set([starblade,'soul-siphon',darkchain,'pulse-beam',chainRain]);
 const commonSkillEffects=['prism-parry','shockwave','ice-shatter','arc-ray','energy-burst',
-  'burning-ground','quicksand-seal','energy-vortex'];
+  'burning-ground','quicksand-seal',energyVortex];
 const accents={
   ...Object.fromEntries([...spellAssets.values()].filter(asset=>asset.animation).map(({id,animation})=>[id,animation])),
   'magic-barrier':{seek:.78,speed:1.03},
@@ -28,7 +31,7 @@ const accents={
 };
 const primeEffects=new Set(['fireball','dark-lightning','doomsday-meteor','hellfire-pillar','ice-shield-study',
   'meteor-strike',starblade,'sustained-arc','hyperdimensional-meteor-arrow','energy-blade-flying-slash',
-  'darkchain-detonation','interactive-ground-fog','smoke-column','anime-flame-shield','flame-magic-bolt',
+  darkchain,'interactive-ground-fog','smoke-column','anime-flame-shield','flame-magic-bolt',
   'ice-lance-study','dark-pillar-burst',flameUltimate,...Object.values(chiroForRelic)]);
 const whileIdle=callback=>typeof requestIdleCallback==='function'?requestIdleCallback(callback):setTimeout(callback,0);
 
@@ -48,6 +51,16 @@ function keepSingleScenePass(group){
     if(!node.material)return;
     if(Array.isArray(node.material))node.material.forEach(keepLocalMaterial);else keepLocalMaterial(node.material);
   });
+}
+
+function warmSpellPose(id,effect,seekPadding){
+  const accent=accents[id];
+  if(effect.seek&&accent?.seek)effect.seek(accent.seek+seekPadding);
+  // Golden Chain Rain's dissolving sparks and Darkchain's inward field arrive
+  // late, whereas Prism Parry is already hidden at the ordinary warm sample.
+  else if(id===darkchain||id===chainRain)effect.update(.9);
+  else if(id==='prism-parry')effect.update(.13);
+  else effect.update(accent?.seek?accent.seek/accent.speed+.35:.42);
 }
 
 function alignProjectile(effect,position){
@@ -110,8 +123,14 @@ export class CombatSpellFx {
   }
 
   async warmRelicAlternates(weapon,subdued,warm,valid){
+    if(weapon.id!==this.equipped)return;
+    const slot=this.selection;
+    if(weapon.awakening?.kind==='cyclone'){
+      this.reusable.add(energyVortex);
+      await this.prime(energyVortex,weapon,subdued,slot,warm,valid);
+    }
     const pool=this.alternateTornado;
-    if(!pool||weapon.id!==this.equipped)return;
+    if(!pool||this.selection!==slot)return;
     const current=()=>valid()&&this.alternateTornado===pool;
     if(pool.pending)await pool.pending;
     if(!current()||pool.ready.length===tornadoBeats)return;
@@ -161,9 +180,10 @@ export class CombatSpellFx {
     }).catch(()=>{});
   }
 
-  async prime(id,weapon,subdued,slot){
+  async prime(id,weapon,subdued,slot,warm,valid=()=>true){
     const create=await this.load(id);
-    if(!create||this.selection!==slot||this.reserve.has(id)||this.active.some(entry=>entry.id===id))return;
+    const current=()=>this.selection===slot&&valid()&&!this.reserve.has(id)&&!this.active.some(entry=>entry.id===id);
+    if(!create||!current())return;
     const radius=id===flameUltimate?1.78:relicVfxRadius(weapon);
     const tone=id===flameUltimate?ultimateRites.flameblade.tint:weapon.tone;
     const key=this.cacheKey(id,radius,tone,subdued);
@@ -171,13 +191,13 @@ export class CombatSpellFx {
     try{
       fx=this.make(id,create,radius,tone,subdued);
       if(!fx.reset){fx.dispose();return;}
-      const accent=accents[id];
-      if(fx.seek&&accent?.seek)fx.seek(accent.seek+.53);
-      else fx.update(accent?.seek?accent.seek/accent.speed+.35:.42);
+      warmSpellPose(id,fx,.53);
       fx.warmTexture?.(this.renderer);
       keepSingleScenePass(fx.group);
-      await this.renderer.compileAsync(fx.group,this.camera,this.scene);
-      if(this.selection!==slot||this.reserve.has(id)||this.active.some(entry=>entry.id===id)){fx.dispose();return;}
+      if(warm){
+        if(!await warm(fx.group,current)){fx.dispose();return;}
+      }else await this.renderer.compileAsync(fx.group,this.camera,this.scene);
+      if(!current()){fx.dispose();return;}
       fx.reset();
       this.reserve.set(id,{fx,key});
     }catch{fx?.dispose();}
@@ -188,7 +208,19 @@ export class CombatSpellFx {
   cacheKey(id,radius,tint,subdued){return `${id}/${this.effectSize(radius)}/${tint}/${subdued}`;}
 
   async warmBossEffects(ids,subdued,warm,valid){
-    for(const id of ids){
+    if(!valid())return;
+    const wanted=new Set(ids),capacity=Math.max(8,wanted.size);
+    const trim=()=>{
+      if(this.warmedBossEffects.size<=capacity)return;
+      for(const [id,effect] of this.warmedBossEffects){
+        if(wanted.has(id))continue;
+        effect.dispose();
+        this.warmedBossEffects.delete(id);
+        if(this.warmedBossEffects.size<=capacity)break;
+      }
+    };
+    trim();
+    for(const id of wanted){
       if(this.warmedBossEffects.has(id))continue;
       const create=await this.loadWithFallback(id);
       if(!valid())return;
@@ -196,20 +228,14 @@ export class CombatSpellFx {
       let effect;
       try{
         effect=this.make(id,create,2.6,undefined,subdued);
-        const accent=accents[id];
-        if(effect.seek&&accent?.seek)effect.seek(accent.seek+.55);
-        else effect.update(accent?.seek?accent.seek/accent.speed+.35:.42);
+        warmSpellPose(id,effect,.55);
         effect.warmTexture?.(this.renderer);
         keepSingleScenePass(effect.group);
-        if(!await warm(effect.group,valid))continue;
-        if(this.warmedBossEffects.size>=8){
-          const oldest=this.warmedBossEffects.keys().next().value;
-          this.warmedBossEffects.get(oldest).dispose();
-          this.warmedBossEffects.delete(oldest);
-        }
+        if(!await warm(effect.group,valid)||!valid()||this.warmedBossEffects.has(id))continue;
         // Retain the materials so Three.js can keep the linked shader programs.
         this.warmedBossEffects.set(id,effect);
         effect=null;
+        trim();
       }finally{effect?.dispose();}
     }
   }
@@ -310,9 +336,11 @@ export class CombatSpellFx {
     try{
       const accent=accents[id];
       const ready=boss?this.bossReserve.get(key):this.reserve.get(id);
-      if(ready?.key===key){
+      const canResizeVortex=!boss&&id===energyVortex&&ready?.fx.setOptions&&tint!==undefined;
+      if(ready?.key===key||canResizeVortex){
         effect=ready.fx;
         if(boss)this.bossReserve.delete(key);else this.reserve.delete(id);
+        if(ready.key!==key)effect.setOptions(this.options(id,radius,tint,subdued));
       }
       else if(alternatePool?.ready.length){
         effect=alternatePool.ready.pop();

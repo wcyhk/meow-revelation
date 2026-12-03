@@ -149,6 +149,30 @@ export function bossEffectShapes(pattern,profile){
   return mixedShapes[pattern]??[profile.placement==='aim'||profile.placement==='self'?'area':profile.placement];
 }
 
+export function bossWarmEffects(specs,floor){
+  const effects=new Set();
+  const tribunal=floor===95;
+  for(const spec of specs){
+    const phase=spec.phases?.length?1:0;
+    const openings=spec.attacks?.slice(0,tribunal?3:2)??[];
+    for(const pattern of [...openings,spec.finishing]){
+      const profile=bossEffect(pattern,phase,spec);
+      if(profile)for(const shape of bossEffectShapes(pattern,profile))effects.add(bossEffect(pattern,phase,spec,shape).id);
+    }
+    if(tribunal&&phase){
+      const cue=bossCueProfile(spec,'phase',phase);
+      effects.add(spellAsset(cue.id,'area',cue.effect));
+    }
+  }
+  if(tribunal){
+    // Warm the bait strike, tablet reactions and overlapping room hazards.
+    effects.add(bossEffect('arenaBait',1,specs[0],'area').id);
+    for(const id of ['prism-parry','arc-ray','ice-shatter','shockwave','thunder-strike',
+      'wind-vortex','magma-fissure','sustained-arc'])effects.add(id);
+  }
+  return effects;
+}
+
 export function bossEffectsFor(spec){
   const patterns=new Set([...(spec.attacks??[]),...feintAttacks(spec),spec.finishing,spec.lastFinishing,spec.reinforcementMove,
     'arenaBait','counterCharge','flush','seal']);

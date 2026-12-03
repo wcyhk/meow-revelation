@@ -37,7 +37,7 @@ import {frameWardenShot,wardenShotMix} from './warden-transformation.mjs';
 import {battleCloseupMix,frameBattleCloseup} from './battle-closeup.mjs';
 import {wardenStrikeLook} from './warden-ground.mjs?v=warden-echo-1';
 import {friendlyWarningInk,wardenThreatPhase} from './threats.mjs?v=journey-handoff-1';
-import {bossCueProfile,bossEffect,bossEffectsFor,bossEffectShapes} from './boss-vfx.mjs';
+import {bossCueProfile,bossEffect,bossEffectsFor,bossWarmEffects} from './boss-vfx.mjs';
 import {AttackWarnings} from './attack-warnings.mjs?v=mobile-combat-ui-1';
 import {defaultWarningAppearance,warningAppearance,warningPatternGLSL,
   dangerColor,dangerEdge,allyColor,allyEdge,echoWarningInk,echoWarningEdge} from './hud-warning-style.mjs';
@@ -506,8 +506,11 @@ export class Scenery {
           const rig=actor.bestiary;
           for(const part of [actor.art,actor.shade,actor.rim,rig.root,actor.relicCrest,actor.relicCrown])part?.removeFromParent();
           if(this.warmedRigs.has(rig))continue;
-          if(!await this.warmMesh(rig.root,valid))return;
-          this.warmedRigs.add(rig);
+          const restoreArmor=rig.armorMarks?.warmLayer();
+          try{
+            if(!await this.warmMesh(rig.root,valid))return;
+            this.warmedRigs.add(rig);
+          }finally{restoreArmor?.();}
         }
       }finally{for(const actor of actors)this.removeActor(actor);}
     }
@@ -655,21 +658,11 @@ export class Scenery {
         this.preparedEntranceMaterials=materials;
       }
     }
-    if(ready&&valid())await this.warmBossAttacks(specs,valid);
+    if(ready&&valid())await this.warmBossAttacks(specs,valid,stage);
   }
 
-  warmBossAttacks(specs,valid){
-    const leadEffects=new Set();
-    for(const spec of specs){
-      const phase=spec.phases?.length?1:0;
-      for(const pattern of [spec.attacks?.[0],spec.attacks?.[1],spec.finishing]){
-        const profile=bossEffect(pattern,phase,spec);
-        if(profile)for(const shape of bossEffectShapes(pattern,profile)){
-          leadEffects.add(bossEffect(pattern,phase,spec,shape).id);
-        }
-      }
-    }
-    return this.combatSpellFx.warmBossEffects(leadEffects,this.feedback.subdued,
+  warmBossAttacks(specs,valid,stage){
+    return this.combatSpellFx.warmBossEffects(bossWarmEffects(specs,stage?.floor),this.feedback.subdued,
       (root,current)=>this.warmMesh(root,current),valid);
   }
 

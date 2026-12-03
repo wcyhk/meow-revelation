@@ -124,6 +124,37 @@ assert.equal(slash.options.color,'#ff7959');
 assert.deepEqual(slash.path,[[0,0,0],[3,0,4]]);
 burst.dispose();
 
+const crowded=new CombatSpellFx(new T.Scene(),true,null,null);
+const crowdedIds=['darkchain-detonation','pulse-beam','prism-parry','arc-ray','ice-shatter','shockwave',
+  'soul-siphon','golden-chain-rain','energy-burst','smoke-puff','starblade-cataclysm'];
+let disposedUnrelated=0;
+crowded.warmedBossEffects.set('unrelated',{dispose(){disposedUnrelated++;}});
+for(const id of crowdedIds)crowded.modules.set(id,()=>({
+  group:new T.Group(),update(){},dispose(){},
+}));
+const rehearsalLayers={
+  'darkchain-detonation':['darkchain-black-aura','darkchain-field-lightning','darkchain-orb-body'],
+  'golden-chain-rain':['golden-chain-halo','golden-chain-ground-cracks','golden-chain-dissolve-motes'],
+  'prism-parry':['utility-body','utility-detail-particles'],
+};
+for(const id of Object.keys(rehearsalLayers))crowded.modules.set(id,(await spellLoaders[id]()).default);
+const rehearsed=new Set();
+await crowded.warmBossEffects(crowdedIds,false,group=>{
+  if(!rehearsalLayers[group.name])return true;
+  const shown=new Set();
+  group.traverseVisible(node=>shown.add(node.name));
+  for(const layer of rehearsalLayers[group.name])assert.ok(shown.has(layer),layer+' is warmed before play');
+  rehearsed.add(group.name);
+  return true;
+},()=>true);
+assert.deepEqual(rehearsed,new Set(Object.keys(rehearsalLayers)));
+assert.deepEqual([...crowded.warmedBossEffects.keys()],crowdedIds);
+assert.equal(disposedUnrelated,1);
+await crowded.warmBossEffects(['darkchain-detonation'],false,()=>true,()=>true);
+assert.equal(crowded.warmedBossEffects.size,8);
+assert.ok(crowded.warmedBossEffects.has('darkchain-detonation'));
+crowded.dispose();
+
 const whirlwind='lightning-fire-tornado';
 const halberd=arms.find(arm=>arm.id==='nether-halberd');
 const ripple=new CombatSpellFx(new T.Scene(),true,{},{});
@@ -143,7 +174,7 @@ await ripple.warmRelicAlternates(halberd,false,group=>{
   assert.equal(group.children.length,3,'All ripple beats are warmed in one drawing pass');
   return true;
 },()=>true);
-for(const radius of [1.0043,1.8841,2.7639]){
+for(const radius of [1.5125,2.8375,4.1625]){
   assert.ok(ripple.play(whirlwind,{x:3,z:2},radius,.76,halberd.tone,null,false,{primary:true}));
   assert.equal(ripple.active.at(-1).effect.options.size,ripple.effectSize(radius));
   assert.equal(ripple.active.at(-1).remaining,.76);

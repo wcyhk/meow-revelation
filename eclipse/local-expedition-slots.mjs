@@ -13,14 +13,29 @@ export function selectedSlot(storage){
   return 'main';
 }
 
+const storesByStorage=new WeakMap();
 export function slotStores(storage,id){
   const slot=slots.includes(id)?id:'main';
-  return {
-    id:slot,
-    progress:new Progression(storage,localSlotKey('meow-revelation.eclipse.profile.v1',slot)),
-    checkpoints:new JourneyCheckpoints(storage,localSlotKey('meow.journey-checkpoints.v1',slot)),
-    weekly:new JourneyCheckpoints(storage,localSlotKey('meow.journey-weekly.v1',slot)),
-  };
+  let profiles=storesByStorage.get(storage);
+  if(!profiles){
+    profiles=new Map();
+    storesByStorage.set(storage,profiles);
+  }
+  let stores=profiles.get(slot);
+  if(stores){
+    stores.progress.refresh();
+    stores.checkpoints.refresh();
+    stores.weekly.refresh();
+  }else{
+    stores={
+      id:slot,
+      progress:new Progression(storage,localSlotKey('meow-revelation.eclipse.profile.v1',slot)),
+      checkpoints:new JourneyCheckpoints(storage,localSlotKey('meow.journey-checkpoints.v1',slot)),
+      weekly:new JourneyCheckpoints(storage,localSlotKey('meow.journey-weekly.v1',slot)),
+    };
+    profiles.set(slot,stores);
+  }
+  return stores;
 }
 
 export function slotOptions(storage,current,change){

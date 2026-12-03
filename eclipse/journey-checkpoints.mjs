@@ -60,22 +60,39 @@ export class JourneyCheckpoints {
     this.storage=storage;
     this.key=storageKey;
     this.data={latest:null,chapterTwo:null};
+    this.storagePending=false;
     this.refresh();
   }
 
   refresh(){
+    if(this.storagePending){this.persist();return;}
     try{
-      const stored=this.storage.getItem(this.key);
-      const raw=JSON.parse(stored??'null');
+      this.stored=this.storage.getItem(this.key)??null;
+      const raw=JSON.parse(this.stored??'null');
+      this.legacy=raw?.version===1?this.stored:null;
       if(raw?.version!==1&&raw?.version!==schema)return;
       this.data={latest:validJourney(raw.latest)?raw.latest:null,
         chapterTwo:validJourney(raw.chapterTwo)&&raw.chapterTwo.floor===chapterBreak?raw.chapterTwo:null};
-      if(raw.version===1&&(this.data.latest||this.data.chapterTwo)){
-        const backup=this.key+'.migration-v1';
-        if(!this.storage.getItem(backup))this.storage.setItem(backup,stored);
-        this.storage.setItem(this.key,JSON.stringify({version:schema,...this.data}));
-      }
+      if(this.legacy&&(this.data.latest||this.data.chapterTwo))this.persist(false);
     }catch { /* Local storage may be unavailable. In-session saves still work. */ }
+  }
+
+  persist(reportFailure=true){
+    try{
+      // Never replace a newer checkpoint saved by another tab after a failed write.
+      if((this.storage.getItem(this.key)??null)===(this.stored??null)){
+        const backup=this.key+'.migration-v1';
+        if(this.legacy&&!this.storage.getItem(backup))this.storage.setItem(backup,this.legacy);
+        const payload=JSON.stringify({version:schema,...this.data});
+        this.storage.setItem(this.key,payload);
+        this.stored=payload;
+        this.legacy=null;
+        this.storagePending=false;
+        return true;
+      }
+    }catch { /* The latest journey remains playable in this session. */ }
+    this.storagePending=reportFailure;
+    return false;
   }
 
   recovery(){
@@ -87,16 +104,15 @@ export class JourneyCheckpoints {
 
   save(entry){
     if(!validJourney(entry))return false;
-    this.refresh();
+    if(!this.storagePending)this.refresh();
     const {latest,chapterTwo}=this.data;
-    const data={
+    this.data={
       latest:!latest||entry.floor>=latest.floor ? entry : latest,
       chapterTwo:entry.floor===chapterBreak ? entry : chapterTwo,
     };
-    this.data=data;
-    try{this.storage.setItem(this.key,JSON.stringify({version:schema,...data}));return true;}
-    catch{return false;}
+    return this.persist();
   }
+
 }
 
 export function chapterStage(stage,reprise){

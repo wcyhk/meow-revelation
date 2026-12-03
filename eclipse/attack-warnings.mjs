@@ -1,6 +1,6 @@
 import {createWarningIndicator} from './vendor/00gamedevs/spell-indicator.mjs?v=mobile-combat-ui-1';
 import {friendlyWarningInk} from './threats.mjs?v=world-3d-1';
-import {defaultWarningAppearance,dangerColor,dangerEdge,allyColor,allyEdge} from './hud-warning-style.mjs';
+import {defaultWarningAppearance,dangerColor,dangerEdge,allyColor,allyEdge,echoWarningInk,echoWarningEdge} from './hud-warning-style.mjs';
 
 const shapes={circle:'circle',cone:'sector',line:'rectangle',ring:'circle'};
 const freeLimit=12;
@@ -19,13 +19,15 @@ export class AttackWarnings {
   styleOptions(ink,outline) {
     const allied=ink===friendlyWarningInk;
     const {scale,patterns}=this.appearance;
-    return {color:hex(patterns?(allied?allyColor:dangerColor):ink??0xff303e),
+    const color=patterns&&ink!==echoWarningInk?(allied?allyColor:dangerColor):ink??0xff303e;
+    return {color:hex(color),
       edgeScale:scale,outline,pattern:patterns?(allied?2:1):0};
   }
 
   styleEdge(indicator,ink) {
     const edge=indicator.group.children[0].material.uniforms.uEdgeColor.value;
-    if(this.appearance.patterns)edge.setHex(ink===friendlyWarningInk?allyEdge:dangerEdge);
+    if(ink===echoWarningInk)edge.setHex(echoWarningEdge);
+    else if(this.appearance.patterns)edge.setHex(ink===friendlyWarningInk?allyEdge:dangerEdge);
     else if(this.mobile&&ink!==friendlyWarningInk)edge.setHex(0xffd6aa);
   }
 

@@ -22,6 +22,7 @@ if('serviceWorker' in navigator) {
   const workers=navigator.serviceWorker;
   let receiving=false;
   let registration;
+  let pinnedVersion;
   const hasUpdate=()=>!!(workers.controller&&registration?.waiting);
   function showUpdate(){
     if(hasUpdate())show(local(
@@ -44,8 +45,18 @@ if('serviceWorker' in navigator) {
     watchInstalling();
     showUpdate();
   }
-  workers.addEventListener('message',({data})=>{
-    if(data?.kind!=='offline-pack'||hasUpdate())return;
+  workers.addEventListener('message',({data,ports})=>{
+    if(data?.kind!=='offline-pack')return;
+    if(data.state==='identify'){
+      ports[0]?.postMessage(pinnedVersion??null);
+      return;
+    }
+    if(data.state==='stale'){
+      location.reload();
+      return;
+    }
+    if(data.version)pinnedVersion=data.version;
+    if(hasUpdate())return;
     const {state,bytes,total}=data;
     if(state==='ready'){
       receiving=false;
@@ -61,6 +72,12 @@ if('serviceWorker' in navigator) {
   });
   const report=()=>workers.controller?.postMessage('offline-status');
   workers.addEventListener('controllerchange',report);
+  addEventListener('pagehide',event=>{
+    if(event.persisted)workers.controller?.postMessage({type:'offline-page',state:'dormant',version:pinnedVersion});
+  });
+  addEventListener('pageshow',event=>{
+    if(event.persisted)workers.controller?.postMessage({type:'offline-page',state:'restored',version:pinnedVersion});
+  });
 
   async function register() {
     show('準備離線資源⋯⋯',false,'downloading');

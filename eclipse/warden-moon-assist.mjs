@@ -1,7 +1,7 @@
 import {insideArena,onArenaHazard} from './arena-draw.mjs?v=shifting-2';
+import {echoWarningInk,echoWarningEdge} from './hud-warning-style.mjs';
 
 export const moonPincerPreview='moonPincer';
-const warningInk=0xaee5ff;
 const angles=Array.from({length:16},(_,i)=>i*Math.PI/8);
 const steps=[.45,.90,1.35,1.8,2.25,2.70];
 const footprints=new Set(['line','circle','ring','cone']);
@@ -90,8 +90,8 @@ export function startMoonAssist(game,slash,threats){
     const active=()=>assistActive(slash)&&slash.owner.attack===slash.windup;
     const elapsed=()=>duration-slash.windup.time;
     for(const zone of zones)game.view.warning(zone.kind,zone.x,zone.z,zone.radius+(zone.kind==='line'?0:.12),duration,
-      -zone.angle,zone.width+(zone.kind==='ring'?.24:.13),warningInk,active,elapsed,warningInk);
-    game.view.warning('aura',owner.x,owner.z,1.1,duration,0,0,0xe7f0ff,active,elapsed,warningInk);
+      -zone.angle,zone.width+(zone.kind==='ring'?.24:.13),echoWarningInk,active,elapsed,echoWarningInk);
+    game.view.warning('aura',owner.x,owner.z,1.1,duration,0,0,echoWarningEdge,active,elapsed,echoWarningInk);
     game.view.moonEscapeGuide(route,duration,active,elapsed);
     return assist;
   }

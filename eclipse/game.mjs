@@ -359,6 +359,20 @@ export class Game {
     this.weeklyCheckpoints.refresh();
     $('journey-checkpoint').hidden=this.testMode||!(this.checkpoints.data.latest||this.checkpoints.recovery()||this.weeklyCheckpoints.data.latest
       ||this.profileSlot==='main'&&(this.cloudJourney.uid||this.cloudJourney.latest()));
+    const status=$('storage-status');
+    const notice=this.storageNotice();
+    if(status){
+      status.hidden=!notice;
+      if(status.textContent!==notice)status.textContent=notice;
+    }
+  }
+
+  storageNotice(){
+    if(![this.progress,this.checkpoints,this.weeklyCheckpoints].some(store=>store?.storagePending))return '';
+    return local('暫時未能寫入本機存檔。新進度留喺呢個分頁，請保持開啟。',
+      '暂时无法写入本地存档。新进度保留在当前标签页，请保持打开。',
+      'Local saves are unavailable. Keep this tab open to retain your latest progress.',
+      'ローカルセーブに書き込めません。進行状況を保つため、このタブを開いたままにしてください。');
   }
 
   openCheckpoints(){
@@ -1754,7 +1768,7 @@ export class Game {
     return length>0?[dx/length,dz/length]:null;
   }
 
-  skillAim(drag) {
+  skillAim(drag,eligible=null) {
     const h=this.hero, form=activeAwakening(this);
     const range=form?(form.host??form.figure.unit).spec.reach:h.spellRadius;
     let direction,reach=range;
@@ -1762,23 +1776,26 @@ export class Game {
       direction=this.screenDirection(drag.x,drag.y);
       reach*=drag.strength;
     }else{
-      const lock=bossTargetHeading(h,this.bossTargeting?.unit());
+      const selected=this.bossTargeting?.unit();
+      const lock=!eligible||eligible(selected)?bossTargetHeading(h,selected):null;
       if(lock){
         direction=[lock.dx,lock.dz];
         reach=Math.min(lock.gap,range);
       }else{
         let nearest=Infinity;
         for(const enemy of this.enemies){
-          if(enemy.hp<=0||enemy.possessed||enemy.turnedUntil>this.t||enemy.age<.23)continue;
+          const unavailable=eligible?!eligible(enemy):enemy.hp<=0||enemy.possessed||enemy.turnedUntil>this.t||enemy.age<.23;
+          if(unavailable)continue;
           const x=enemy.x-h.x,z=enemy.z-h.z,gap=Math.hypot(x,z);
-          if(gap<=.03||gap>range+(enemy.kind==='boss'?.65*(enemy.bodyScale??1):.22)||gap>=nearest)continue;
+          const maxGap=range+(enemy.kind==='boss'?.65*(enemy.bodyScale??1):.22);
+          if(gap<=.03||gap>=nearest||!eligible&&gap>maxGap)continue;
           nearest=gap;
           direction=[x/gap,z/gap];
           reach=Math.min(gap,range);
         }
       }
     }
-    const [dx,dz]=direction??(drag?[h.dx,h.dz]:this.aim({},range));
+    const [dx,dz]=direction??(drag||eligible?[h.dx,h.dz]:this.aim({},range));
     const center={x:h.x+dx*reach,z:h.z+dz*reach};
     this.bound(center);
     return {dx,dz,center};
@@ -1890,14 +1907,15 @@ export class Game {
       if (previous) rushHit(this,previous);
       h.rolling -= dt;
       h.vx = h.rollX * 4; h.vz = h.rollZ * 4;
+      const rehearsal=this.practiceRun?.rehearsal;
       if (h.rolling<=0) {
-        if(h.rollOrigin)giftRoll(this,h.rollOrigin);
+        if(h.rollOrigin&&!rehearsal)giftRoll(this,h.rollOrigin);
         h.rollOrigin=null;
         if (h.rushLink) finishLinkedRush(this);
         h.rush=null;
         h.rushLink=null;
       }
-      if (h.rolling<=0 && h.ember) {
+      if (h.rolling<=0 && h.ember && !rehearsal) {
         this.view.libraryCast('fire-explosion','area',h,2.10,0xff783c,'fire',{duration:.68,primary:false});
         for (const foe of this.enemies) if (distance(h,foe)<2.1) this.hit(foe,h.ember,h,.6,undefined,undefined,undefined,'blessing');
       }
@@ -2157,7 +2175,8 @@ export class Game {
   cast(input,link=this.readyLink()) {
     const h = this.hero;
     this.practiceRun?.coach?.cast(link,this.t);
-    const aim=!link&&(input.spellAim||!input.aim&&this.bossTargeting?.unit())?this.skillAim(input.spellAim?.drag):null;
+    const aim=link?null:input.spellAim?.resolved??((input.spellAim||!input.aim&&this.bossTargeting?.unit())
+      ?this.skillAim(input.spellAim?.drag):null);
     this.view.releaseSigil();
     if(castAwakeningMove(this,input,aim))return;
     if(this.expeditionKit?.detonate(this))return;
@@ -2424,6 +2443,7 @@ export class Game {
   }
 
   hit(unit,amount,origin,knock,tint=this.weapon.tone,weight,report,source,school,strike) {
+    if(this.practiceRun?.rehearsal)return false;
     const crossfire=source==='crossfire';
     const boon=source==='counter'||crossfire?0:wardenBoon(this.hero,this.t);
     const remembered=this.hero.combatMemory&&(this.expeditionSummary?.counters??0)>=3&&this.t-(unit.counterStagger??-Infinity)<1.3;
@@ -2460,7 +2480,7 @@ export class Game {
       *(unit.exposed>0?1.24:1)*(guard?.44:shield?(unit.omen?.id==='husk'&&!heavy?.55:.73):1);
     if (phaseBoundary) unit.hp=Math.max(nextPhaseHp,unit.hp);
     if(unit.hp<=0&&boss&&interceptBossFall(this,unit))return true;
-    this.practiceRun?.damage.record(source,before,unit.hp);
+    this.practiceRun?.damage?.record(source,before,unit.hp);
     if(source==='blessing')this.expeditionSummary?.damageBlessing(before,unit.hp,school);
     const kind=unit.hp<=0?'fall':heavy&&(shield||unit.attack?.moonAssist)?'break':shield||guard?'block':heavy?'heavy':'light';
     if(this.comfort?.current.damageReadout)this.damageReadout.add(unit,before-Math.max(0,unit.hp),kind,this.t);
@@ -3663,8 +3683,9 @@ export class Game {
     this.ui['modal-mark'].textContent=textForLocale(mark);
     this.ui['modal-kicker'].textContent=textForLocale(kicker);
     this.ui['modal-title'].textContent=textForLocale(title);
-    this.ui['modal-copy'].textContent=textForLocale(copy);
-    this.ui['modal-copy'].hidden=!copy;
+    const message=[textForLocale(copy),this.storageNotice()].filter(Boolean).join(' ');
+    this.ui['modal-copy'].textContent=message;
+    this.ui['modal-copy'].hidden=!message;
     this.ui.modal.dataset.kind=kind;
     this.ui['modal-content'].replaceChildren(...(content?[content]:[]));
     this.ui['modal-actions'].replaceChildren(...(buttons||[]));
@@ -4463,8 +4484,9 @@ export class Game {
       format('本次金幣 +《0》',this.runGold),campaignRecord];
     if (includeClues) {
       const hiddenClues=this.journal.filter(entry=>entry.hiddenClue).length;
+      const mainClues=this.journal.filter(entry=>!entry.hiddenClue&&!entry.explorationId).length;
       lines.unshift(textForLocale(this.weapon.name));
-      lines.push(format('主線線索 《0》/10',this.journal.length-hiddenClues),format('隱藏線索 《0》/10',hiddenClues));
+      lines.push(format('主線線索 《0》/10',mainClues),format('隱藏線索 《0》/10',hiddenClues));
     }
     for (const line of lines) {
       const item=document.createElement('span');

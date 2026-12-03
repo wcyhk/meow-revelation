@@ -8,6 +8,8 @@ export const dangerColor=0xffa04c;
 export const dangerEdge=0xffeed1;
 export const allyColor=0x64d6ef;
 export const allyEdge=0xdbfaff;
+export const echoWarningInk=0xaee5ff;
+export const echoWarningEdge=0xe7f0ff;
 
 export const warningPatternGLSL=`
 float warningMark(float pattern){

@@ -38,11 +38,12 @@ export class TouchCombat {
   begin(event) {
     if(event.pointerType!=='touch'||!this.running()) return;
     if(this.gesture) {
-      // A second finger can attack while the first still owns the movement stick.
-      if(this.gesture.mode==='move'&&this.gesture.id!==event.pointerId) {
+      const gesture=this.gesture;
+      // A second finger can land before the first crosses the movement threshold.
+      if(gesture.id!==event.pointerId&&(gesture.mode==='move'||gesture.mode==='press'&&!gesture.edge)) {
         event.preventDefault();
         const {pointerId,clientX:x,clientY:y,timeStamp:start}=event;
-        this.attackTaps.set(pointerId,{x,y,start,drift:0});
+        this.attackTaps.set(pointerId,{x,y,start,drift:0,gesture});
         this.world.setPointerCapture(pointerId);
       }
       return;
@@ -148,7 +149,7 @@ export class TouchCombat {
       event.preventDefault();
       this.attackTaps.delete(event.pointerId);
       const distance=Math.hypot(event.clientX-tap.x,event.clientY-tap.y);
-      if(this.running()&&event.timeStamp-tap.start<holdDelay&&Math.max(tap.drift,distance)<moveThreshold)
+      if(this.running()&&tap.gesture.mode==='move'&&event.timeStamp-tap.start<holdDelay&&Math.max(tap.drift,distance)<moveThreshold)
         this.enqueue('strike');
       return;
     }

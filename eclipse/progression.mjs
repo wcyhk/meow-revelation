@@ -111,26 +111,42 @@ function normalize(raw) {
 export class Progression {
   constructor(storage=globalThis.localStorage,key=storageKey) {
     this.storage=storage;this.key=key;
+    this.storagePending=false;
     this.data=this.read()??normalize();
   }
 
   read() {
     try {
-      const saved=this.storage?.getItem(this.key);
-      return saved?normalize(JSON.parse(saved)):null;
+      this.stored=this.storage?.getItem(this.key)??null;
+      return this.stored?normalize(JSON.parse(this.stored)):null;
     } catch {
       return null;
     }
   }
 
   refresh() {
-    this.data=this.read()??this.data;
+    if(this.storagePending)this.persist();
+    else this.data=this.read()??this.data;
+  }
+
+  persist() {
+    try {
+      // A second tab may have saved while this one could only write to memory.
+      if((this.storage.getItem(this.key)??null)===(this.stored??null)){
+        const payload=JSON.stringify(this.data);
+        this.storage.setItem(this.key,payload);
+        this.stored=payload;
+        this.storagePending=false;
+        return;
+      }
+    } catch { /* Keep the newer progress in memory until another write succeeds. */ }
+    this.storagePending=true;
   }
 
   change(edit) {
-    this.refresh();
+    if(!this.storagePending)this.refresh();
     const result=edit(this.data);
-    try {this.storage?.setItem(this.key,JSON.stringify(this.data));} catch { /* Keep progress in memory when storage is unavailable. */ }
+    this.persist();
     return result;
   }
 

@@ -39,7 +39,7 @@ import {friendlyWarningInk,wardenThreatPhase} from './threats.mjs?v=journey-hand
 import {bossCueProfile,bossEffect,bossEffectsFor,bossEffectShapes} from './boss-vfx.mjs';
 import {AttackWarnings} from './attack-warnings.mjs?v=mobile-combat-ui-1';
 import {defaultWarningAppearance,warningAppearance,warningPatternGLSL,
-  dangerColor,dangerEdge,allyColor,allyEdge} from './hud-warning-style.mjs';
+  dangerColor,dangerEdge,allyColor,allyEdge,echoWarningInk,echoWarningEdge} from './hud-warning-style.mjs';
 import {CombatSpellFx} from './combat-spell-fx.mjs?v=library-alignment-1';
 import {relicVfx,relicVfxRadius} from './relic-vfx.mjs';
 import {spellAsset,threatSpellGeometry} from './spell-library.mjs';
@@ -1945,6 +1945,7 @@ export class Scenery {
   warning(kind,x,z,radius,time,angle=0,width=0,tint=0xffb780,active,elapsed,warningInk,outline=warningInk===friendlyWarningInk) {
     if(this.attackWarnings?.show(kind,x,z,radius,time,angle,width,warningInk,active,elapsed,this.feedback.subdued,outline))return;
     const friendly=warningInk===friendlyWarningInk;
+    const echo=warningInk===echoWarningInk;
     const priority=this.mobile&&!friendly;
     const appearance=this.hudWarningAppearance??defaultWarningAppearance;
     const point={x,y:.049,z};
@@ -1965,19 +1966,19 @@ export class Scenery {
       fx.applyWarningAppearance=({patterns,scale})=>{
         uniforms.shaded.value=warningInk!==undefined||patterns?1:0;
         uniforms.pattern.value=patterns?(friendly?2:1):0;
-        uniforms.ink.value.setHex(patterns?(friendly?allyColor:dangerColor):warningInk??0xde442f);
-        uniforms.patternEdge.value.setHex(friendly?allyEdge:dangerEdge);
+        uniforms.ink.value.setHex(patterns&&!echo?(friendly?allyColor:dangerColor):warningInk??0xde442f);
+        uniforms.patternEdge.value.setHex(echo?echoWarningEdge:friendly?allyEdge:dangerEdge);
         uniforms.fillVisibility.value=outline?1:1+.55*(scale-1);
       };
       fx.applyWarningAppearance(appearance);
     };
-    const edge=(geometryFor,settings,location={...point,y:.055},base=priority?0xffd6aa:warningInk??0xff8c60)=>{
+    const edge=(geometryFor,settings,location={...point,y:.055},base=echo?echoWarningEdge:priority?0xffd6aa:warningInk??0xff8c60)=>{
       let applied=appearance.scale;
       const geometry=geometryFor(applied);
       const fx=paint(geometry,location,base,{opacity:.92,order:priority?104:37,
         ...settings,owned:geometry!==this.ring});
       fx.applyWarningAppearance=({scale,patterns})=>{
-        fx.mesh.material.color.setHex(patterns?(friendly?allyEdge:dangerEdge):base);
+        fx.mesh.material.color.setHex(patterns&&!echo?(friendly?allyEdge:dangerEdge):base);
         if(scale===applied)return;
         if(fx.owned)fx.mesh.geometry.dispose();
         fx.mesh.geometry=geometryFor(scale);

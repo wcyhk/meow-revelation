@@ -61,10 +61,23 @@ delete game.link;
 
 const afar=foe(4);
 game.enemies=[afar];
-assert.deepEqual(helper.apply(idle),{...idle,spell:true,spellAim:{drag:null}},
+assert.deepEqual(helper.apply(idle),{...idle,spell:true,spellAim:{drag:null,resolved:{dx:1,dz:0,center:{x:4,z:0}}}},
   'An enemy outside basic reach and inside the resolved radial skill receives a standalone cast');
 game.skillAim=()=>({dx:0,dz:-1,center:{x:0,z:-6}});
 assert.equal(helper.apply(idle),idle,'A visible but off-footprint enemy does not trigger a skill');
+const untouchable=foe(-2,0,{kind:'boss',phaseChange:{}});
+const outsideTheLamp=foe(0,20);
+game.enemies=[untouchable,afar,outsideTheLamp];
+const planned={dx:1,dz:0,center:{x:afar.x,z:afar.z}};
+game.skillAim=(drag,eligible)=>{
+  assert.equal(drag,null);
+  assert.equal(eligible(untouchable),false);
+  assert.equal(eligible(outsideTheLamp),false);
+  assert.equal(eligible(afar),true);
+  return planned;
+};
+assert.equal(helper.apply(idle).spellAim.resolved,planned,'The buffered cast uses the same aim as the damage footprint');
+game.enemies=[afar];
 game.link={contacts:[{unit:foe(1,0,{hp:0})}]};
 game.skillAim=()=>({dx:1,dz:0,center:{x:4,z:0}});
 assert.equal(helper.apply(idle),idle,'Standalone skill cannot accidentally consume a stale link');
@@ -81,7 +94,7 @@ delete game.weapon.awakening;
 game.weapon={id:'qilin'};
 game.spellTuning='variant';
 game.enemies=[foe(4.2)];
-assert.deepEqual(helper.apply(idle),{...idle,spell:true,spellAim:{drag:null}},
+assert.deepEqual(helper.apply(idle),{...idle,spell:true,spellAim:{drag:null,resolved:{dx:1,dz:0,center:{x:4,z:0}}}},
   'A picked alternate skill uses its actual set of hit marks');
 game.spellTuning='original';
 

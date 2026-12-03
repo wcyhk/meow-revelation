@@ -104,8 +104,9 @@ export class RunStore {
   }
   async recover(tabId){
     // A cold launch cannot resume a battle. Preserve its last completed floor.
-    for(const row of await this.all())if(row.result_status==='active'&&row.tab_id===tabId)await this.mutate(row.id,run=>({...run,
-      result_status:'abandoned',revision:run.revision+1,sync_state:run.actor_id.startsWith('user:')?'pending':'guest'}));
+    const owned=run=>run?.result_status==='active'&&run.tab_id===tabId;
+    for(const row of await this.all())if(owned(row))await this.mutate(row.id,run=>owned(run)?{...run,
+      result_status:'abandoned',revision:run.revision+1,sync_state:run.actor_id.startsWith('user:')?'pending':'guest'}:null);
   }
   close(){this.db?.close();}
 }

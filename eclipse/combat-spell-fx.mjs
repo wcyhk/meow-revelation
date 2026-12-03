@@ -95,6 +95,10 @@ export class CombatSpellFx {
 
   prepareShared(){
     for(const id of commonSkillEffects)this.load(id);
+    return this.prepareImpactFrame();
+  }
+
+  prepareImpactFrame(){
     return Promise.resolve(this.load('impact-frame')).then(create=>{
       if(create&&!this.disposed)this.impact.prepare(create,this.renderer);
     }).catch(()=>{});

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {handlingMove,reclaimHealth,prepareReprisal,recoilOil} from '../eclipse/weapon-handling.mjs';
 import {openingRelics,skinTechnique} from '../eclipse/relic-tactics.mjs';
 import {validJourney,JourneyCheckpoints} from '../eclipse/journey-checkpoints.mjs';
+import {slotStores} from '../eclipse/local-expedition-slots.mjs';
 const base={shape:'arc',width:1.5,reach:1,wind:.24,step:.12,force:1.1};
 const hero={x:1,z:2,vx:4,vz:0,combo:1,moveSpeed:5,maxHp:100,hp:76,lanternOut:0,braceOil:1,braceDown:{time:.3}};
 const spear={weapon:{id:'qilin',form:'spear'},isBlocked:()=>true};
@@ -31,4 +32,22 @@ assert.ok(validJourney({...save,spellTuning:'focused',pausedSchools:['fire']}));
 assert.equal(validJourney({...save,spellTuning:'bad'}),false);
 assert.equal(checkpoints.save({...save,floor:20}),true);
 assert.deepEqual(checkpoints.recovery(),save);
+const interruptedMemory=new Map([[key,JSON.stringify({version:2,latest:save,chapterTwo:null})]]);
+let blocked=true;
+const limited={
+  getItem:name=>interruptedMemory.get(name)??null,
+  setItem(name,value){if(blocked)throw new Error('Storage quota exceeded');interruptedMemory.set(name,value);},
+};
+const interrupted=slotStores(limited,'main').checkpoints;
+assert.equal(interrupted.save({...save,floor:20}),false);
+assert.equal(interrupted.storagePending,true);
+slotStores(limited,'two');
+const returned=slotStores(limited,'main').checkpoints;
+assert.equal(returned.data.latest.floor,20,'An interrupted save survives switching away from the slot');
+assert.equal(returned.storagePending,true);
+blocked=false;
+returned.refresh();
+assert.equal(returned.storagePending,false);
+assert.equal(new JourneyCheckpoints(limited).data.latest.floor,20,'Refreshing retries the new checkpoint');
+
 console.log('Weapon handling, rank perks, reserved draw, casting trade-off, and readable pre-update backup passed.');

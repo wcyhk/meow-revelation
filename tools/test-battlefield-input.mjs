@@ -78,6 +78,20 @@ assert.equal(cancel.strikeCancelled,true);
 assert.equal(cancel.strikeHeld,false);
 assert.equal(cancel.attackPresses,0);
 
+field('down',1,90,460,1400);
+field('down',2,220,390,1440);
+field('move',1,133,460,1450);
+field('up',2,220,390,1500);
+assert.equal(input.read().attackPresses,1,'An early second tap attacks as soon as the first finger moves');
+field('up',1,133,460,1690);
+input.read();
+
+field('down',1,90,460,1700);
+field('down',2,220,390,1740);
+field('up',2,220,390,1770);
+assert.equal(input.read().attackPresses,0,'A second tap during an idle press does not become a separate attack');
+field('cancel',1,90,460,1780);
+
 input.keys.add('KeyJ');
 input.queueAttack();
 assert.equal(input.read().attackPresses,1);

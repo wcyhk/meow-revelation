@@ -34,6 +34,15 @@ await store.begin({...start,id:active});await store.begin({...start,id:other,tab
 await store.recover('tab-a');
 assert.equal((await store.all()).find(r=>r.id===active).result_status,'abandoned');
 assert.equal((await store.all()).find(r=>r.id===other).result_status,'active','another tab’s battle must not be ended');
+const all=store.all.bind(store);
+store.all=async()=>{
+  const snapshot=await all();
+  await store.checkpoint(other,{floor:10,elapsed_ms:90000,status:'failed'});
+  return snapshot;
+};
+await store.recover('other-tab');
+store.all=all;
+assert.equal((await store.all()).find(r=>r.id===other).result_status,'failed','A concurrently finished run keeps its result');
 store.close();
 const reopened=new RunStore({indexedDB,name:dbName});await reopened.ready;
 assert.equal((await reopened.all()).length,3,'offline history survives a cold launch');

@@ -857,6 +857,12 @@ export class WeaponViewer {
     this.hint.textContent='';
     const summary=weaponSummary(this.weapon);
     this.detail.textContent=kind==='combo'?summary.attack:summary.effect;
+    if(kind==='skill'&&this.weapon.id==='cannon'){
+      void view.combatSpellFx.prepareImpactFrame().then(()=>{
+        if(this.open&&this.view===view)this.startPlayback();
+      });
+      return;
+    }
     this.startPlayback();
   }
 
@@ -907,7 +913,8 @@ export class WeaponViewer {
     view.combatSpellFx.render(this.renderer,this.scene,battleCamera);
     view.motion.budget=0;
     view.elementBudget=0;
-    if(!this.playbackDone||idle||view.combatSpellFx.active.length||view.combatSpellFx.post?.active)this.raf=requestAnimationFrame(this.animate);
+    const {active,impact}=view.combatSpellFx;
+    if(!this.playbackDone||idle||active.length||impact.pending||impact.effect?.active)this.raf=requestAnimationFrame(this.animate);
   }
 
   clearScene(){

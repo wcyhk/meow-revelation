@@ -3,6 +3,28 @@ import {onlineConfig} from './online-config.mjs';
 import {RunStore,eligible} from './challenge-records.mjs';
 import {authFailure} from './auth-callback.mjs';
 
+const tabKey='meow.run.tab';
+const ownedTabPrefix='meow-owned-';
+const newTabId=()=>ownedTabPrefix+crypto.randomUUID();
+
+function holdTabLock(locks,id){
+  return new Promise((resolve,reject)=>{
+    locks.request(tabKey+':'+id,{ifAvailable:true},lock=>{
+      if(!lock){resolve(null);return;}
+      return new Promise(release=>resolve(release));
+    }).catch(reject);
+  });
+}
+
+function previousRunTab(){
+  try{
+    // A fresh tab can receive a copy of sessionStorage from its opener.
+    if(performance.getEntriesByType('navigation')[0]?.type!=='reload')return null;
+    const id=sessionStorage.getItem(tabKey);
+    return id?.startsWith(ownedTabPrefix)?id:null;
+  }catch{return null;}
+}
+
 export class OnlinePlayer extends EventTarget {
   constructor({config=onlineConfig,store=new RunStore(),client}={}){
     super();this.config=config;this.store=store;this.user=null;this.name='';this.pending=0;this.message='';
@@ -12,7 +34,13 @@ export class OnlinePlayer extends EventTarget {
     this.authKey=this.configured?'meow.auth.'+new URL(config.url).hostname:'';
     this.client=client??(this.configured?createClient(config.url,config.publishableKey,{auth:{flowType:'pkce',
       storageKey:this.authKey,detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}}):null);
-    try{this.tabId=sessionStorage.getItem('meow.run.tab')??crypto.randomUUID();sessionStorage.setItem('meow.run.tab',this.tabId);}catch{this.tabId=crypto.randomUUID();}
+    addEventListener('pagehide',()=>{
+      this.tabRelease?.();
+      this.tabRelease=null;
+    });
+    addEventListener('pageshow',event=>{
+      if(event.persisted&&this.tabId?.startsWith(ownedTabPrefix))void this.claimTab(this.tabId);
+    });
     this.writes=Promise.resolve();
     this.ready=this.initialize().catch(error=>{this.storageError=true;this.message='呢個瀏覽器暫時未能保存挑戰紀錄。';this.changed();});
     this.client?.auth.onAuthStateChange((event,session)=>{
@@ -24,8 +52,32 @@ export class OnlinePlayer extends EventTarget {
     this.retry=setInterval(()=>{if(!document.hidden&&this.pending)this.sync();},30000);
   }
   changed(){this.dispatchEvent(new Event('change'));}
+  async claimTab(previous){
+    let id=previous??newTabId();
+    try{
+      const locks=navigator.locks;
+      if(locks){
+        let release=await holdTabLock(locks,id);
+        if(!release){
+          id=newTabId();
+          release=await holdTabLock(locks,id);
+        }
+        if(release){
+          this.tabRelease=release;
+          this.tabId=id;
+          try{sessionStorage.setItem(tabKey,id);}catch{}
+          return id===previous;
+        }
+      }
+    }catch{ /* Recording still works without exclusive reload ownership. */ }
+    this.tabId=crypto.randomUUID();
+    return false;
+  }
   async initialize(){
-    await this.store.ready;this.guestId=await this.store.guest();await this.store.recover(this.tabId);
+    await this.store.ready;
+    const recover=await this.claimTab(previousRunTab());
+    this.guestId=await this.store.guest();
+    if(recover)await this.store.recover(this.tabId);
     if(this.client){
       // Restore the local owner immediately. Expired credentials must not delay
       // saving a new offline challenge while the SDK tries to refresh online.

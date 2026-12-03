@@ -30,6 +30,13 @@ for(const mobile of [true,false]){
   assert.equal(uniforms(warnings.active[0].indicator).uOutline.value,0,'a reused allied ring must lose its outline');
   warnings.show('circle',1,2,3,1,0,0,undefined,undefined,undefined,false,true);
   assert.equal(uniforms(warnings.active[1].indicator).uOutline.value,1,'a neutral counter cue retains its outline');
+  warnings.show('line',1,2,3,1,0,.6,0xaee5ff);
+  const echo=uniforms(warnings.active[2].indicator);
+  assert.equal(echo.uColor.value.getHex(),0xaee5ff,'color-vision mode retains the Warden echo color');
+  assert.equal(echo.uPattern.value,1,'the Warden echo remains patterned as a threat');
+  warnings.setAppearance({scale:1,patterns:false});
+  assert.equal(echo.uColor.value.getHex(),0xaee5ff);
+  assert.equal(echo.uPattern.value,0);
   warnings.clear();
 }
 
@@ -48,6 +55,9 @@ assert.equal(view.effects.length,4,'an oversized ally ring retains both edges');
 assert.equal(view.effects[1].mesh.material.uniforms.pattern.value,2);
 view.warning('aura',0,0,1,1);
 assert.equal(view.effects.length,5,'aura markers retain their shape and outline');
+view.warning('ring',0,0,22,1,0,3,undefined,undefined,undefined,0xaee5ff);
+assert.equal(view.effects[5].mesh.material.uniforms.ink.value.getHex(),0xaee5ff,'oversized Warden cues retain their ice-blue fill');
+assert.equal(view.effects[5].mesh.material.uniforms.pattern.value,1);
 
 const boss={kind:'boss',hp:10,x:1,z:-3,spec:{tint:0xff715c,effect:'fire'}};
 const victim={x:2,z:0};

@@ -103,9 +103,9 @@ export class CombatAssist {
     }
     if(!hasVisibleTarget||link||hero.spellCool>0||!skillAllowed(game,false))return input;
 
-    const aim=game.skillAim();
+    const aim=game.skillAim(null,visible);
     const footprint=game.expeditionKit?.footprint?.(hero,weapon,aim)??skillFootprint(game,aim);
     return targets.some(unit=>visible(unit)&&inFootprint(footprint,unit))
-      ?{...input,spell:true,spellAim:{drag:null}}:input;
+      ?{...input,spell:true,spellAim:{drag:null,resolved:aim}}:input;
   }
 }

@@ -661,9 +661,11 @@ export class Scenery {
     if(ready&&valid())await this.warmBossAttacks(specs,valid,stage);
   }
 
-  warmBossAttacks(specs,valid,stage){
-    return this.combatSpellFx.warmBossEffects(bossWarmEffects(specs,stage?.floor),this.feedback.subdued,
-      (root,current)=>this.warmMesh(root,current),valid);
+  async warmBossAttacks(specs,valid,stage){
+    const floor=stage?.floor;
+    const warm=(root,current)=>this.warmMesh(root,current);
+    await this.combatSpellFx.warmBossEffects(bossWarmEffects(specs,floor),this.feedback.subdued,warm,valid);
+    if(floor===95&&valid())await this.combatSpellFx.warmBossOverlaps(this.feedback.subdued,warm,valid);
   }
 
   setStage(stage,fixtures) {
@@ -697,7 +699,7 @@ export class Scenery {
     this.clue.visible = false;
     this.ward.visible = false;
     this.attackWarnings.clear();
-    this.combatSpellFx.clear();
+    this.combatSpellFx.clear(stage.floor);
     for (const fx of this.effects) this.release(fx);
     this.effects.length = 0;
     this.renderEffectBatches();

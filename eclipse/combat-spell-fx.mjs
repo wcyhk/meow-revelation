@@ -15,6 +15,12 @@ const darkchain='darkchain-detonation';
 const chainRain='golden-chain-rain';
 const energyVortex='energy-vortex';
 const reusableBossWarmups=new Set([starblade,'soul-siphon',darkchain,'pulse-beam',chainRain]);
+const tribunalOverlaps=[
+  {id:starblade,bossOnly:true},
+  {id:'soul-siphon',bossOnly:true},
+  {id:'magma-fissure',mobile:2,desktop:2},
+  {id:'wind-vortex',mobile:1,desktop:1},
+];
 const commonSkillEffects=['prism-parry','shockwave','ice-shatter','arc-ray','energy-burst',
   'burning-ground','quicksand-seal',energyVortex];
 const accents={
@@ -87,6 +93,7 @@ export class CombatSpellFx {
     this.alternateTornado=null;
     this.bossReserve=new Map();
     this.warmedBossEffects=new Map();
+    this.bossOverlaps=new Map();
     this.trimmed=[];
     this.impact=new BattleImpactFrame();
   }
@@ -240,6 +247,52 @@ export class CombatSpellFx {
     }
   }
 
+  async warmBossOverlaps(subdued,warm,valid){
+    const cache=this.bossOverlaps;
+    const current=()=>valid()&&cache===this.bossOverlaps;
+    for(const {id,bossOnly,mobile=3,desktop=4} of tribunalOverlaps){
+      if(!current())return;
+      if(cache.has(id))continue;
+      const create=await this.load(id);
+      if(!current())return;
+      if(!create)continue;
+      const capacity=this.mobile?mobile:desktop;
+      const template=this.warmedBossEffects.get(id);
+      const probe=new T.Group();
+      const created=[];
+      try{
+        // Additional live copies get their buffers uploaded during preparation.
+        // The reserve covers acquiring the next effect before evicting an old one.
+        for(let i=Number(Boolean(template));i<capacity;i++){
+          await new Promise(resolve=>typeof requestAnimationFrame==='function'?requestAnimationFrame(resolve):setTimeout(resolve,0));
+          if(!current())return;
+          const effect=this.make(id,create,2.6,undefined,subdued);
+          created.push(effect);
+          warmSpellPose(id,effect,.55);
+          probe.add(effect.group);
+        }
+        if(created.length&&!await warm(probe,current))continue;
+        if(!current()||cache.has(id)||this.warmedBossEffects.get(id)!==template)continue;
+        if(template)this.warmedBossEffects.delete(id);
+        const ready=created.splice(0);
+        if(template)ready.unshift(template);
+        const defaultColor=ready[0]?.settings?.color;
+        for(const effect of ready){
+          effect.group.removeFromParent();
+          effect.reset();
+        }
+        cache.set(id,{ready,capacity,bossOnly,defaultColor});
+      }finally{
+        for(const effect of created)effect.dispose();
+      }
+    }
+  }
+
+  clearBossOverlaps(){
+    for(const {ready} of this.bossOverlaps.values())for(const effect of ready)effect.dispose();
+    this.bossOverlaps=new Map();
+  }
+
   options(id,radius,tint,subdued){
     const color=tint===undefined?{}:{color:`#${tint.toString(16).padStart(6,'0')}`};
     const size=this.effectSize(radius);
@@ -332,12 +385,19 @@ export class CombatSpellFx {
     const end=new T.Vector3(options.target?.x??point.x,options.target?.y??.60,options.target?.z??point.z);
     const key=this.cacheKey(id,radius,tint,subdued);
     const alternatePool=!boss&&id===flameUltimate?this.alternateTornado:null;
+    const overlap=this.bossOverlaps.get(id);
+    const overlapPool=overlap&&(boss||!overlap.bossOnly)?overlap:null;
     let effect;
     try{
       const accent=accents[id];
       const ready=boss?this.bossReserve.get(key):this.reserve.get(id);
       const canResizeVortex=!boss&&id===energyVortex&&ready?.fx.setOptions&&tint!==undefined;
-      if(ready?.key===key||canResizeVortex){
+      if(overlapPool?.ready.length){
+        effect=overlapPool.ready.pop();
+        const settings=this.options(id,radius,tint,subdued);
+        if(tint===undefined&&overlapPool.defaultColor)settings.color=overlapPool.defaultColor;
+        effect.setOptions(settings);
+      }else if(ready?.key===key||canResizeVortex){
         effect=ready.fx;
         if(boss)this.bossReserve.delete(key);else this.reserve.delete(id);
         if(ready.key!==key)effect.setOptions(this.options(id,radius,tint,subdued));
@@ -403,7 +463,7 @@ export class CombatSpellFx {
       }
       this.scene.add(effect.group);
       if(track)track.shown=true;
-      this.active.push({id,key,effect,follow,boss,alternatePool,active:options.active,remaining:track?.remaining??(flight+(boss?duration:accent?.duration??duration)),
+      this.active.push({id,key,effect,follow,boss,alternatePool,overlapPool,active:options.active,remaining:track?.remaining??(flight+(boss?duration:accent?.duration??duration)),
         age:0,flight,track,start,end,ending:false});
       return true;
     }catch{
@@ -413,11 +473,17 @@ export class CombatSpellFx {
   }
 
   release(index) {
-    const [{id,key,effect,boss,track,alternatePool}]=this.active.splice(index,1);
+    const [{id,key,effect,boss,track,alternatePool,overlapPool}]=this.active.splice(index,1);
     if(track)track.shown=false;
     effect.group.removeFromParent();
     effect.detachWeapon?.();
-    if(alternatePool&&alternatePool===this.alternateTornado&&alternatePool.ready.length<tornadoBeats){
+    if(overlapPool&&overlapPool===this.bossOverlaps.get(id)){
+      if(overlapPool.ready.length===overlapPool.capacity)effect.dispose();
+      else{
+        effect.reset();
+        overlapPool.ready.push(effect);
+      }
+    }else if(alternatePool&&alternatePool===this.alternateTornado&&alternatePool.ready.length<tornadoBeats){
       effect.reset();
       alternatePool.ready.push(effect);
     }else if(boss&&effect.reset&&!this.bossReserve.has(key)){
@@ -508,10 +574,11 @@ export class CombatSpellFx {
     }
   }
 
-  clear() {
+  clear(floor) {
     this.epoch++;
     this.impact.reset();
     while(this.active.length)this.release(this.active.length-1);
+    if(floor!==95)this.clearBossOverlaps();
   }
 
   dispose() {

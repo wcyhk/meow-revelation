@@ -4590,6 +4590,7 @@ export class Game {
       this.clearThreats();this.clearActors();this.view.setBossArena(null);this.bossArena=null;
     }
     this.view.clearEncounterReserve();
+    this.view.combatSpellFx.clear();
     this.restorePracticeDifficulty();
     this.practiceRun=null;
     this.ui.hud.querySelector('#combo-drill')?.remove();

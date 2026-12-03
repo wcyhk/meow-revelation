@@ -186,4 +186,34 @@ ripple.prepare('flameblade',arms.find(arm=>arm.id==='flameblade'));
 assert.equal(disposals,3,'Switching relics releases the alternate effect pool');
 ripple.dispose();
 
+const tribunal=new CombatSpellFx(new T.Scene(),true,null,null);
+const tribunalIds=[starblade,'soul-siphon','magma-fissure','wind-vortex'];
+let tribunalCreates=0,tribunalDisposes=0;
+for(const id of tribunalIds)tribunal.modules.set(id,()=>({
+  group:new T.Group(),settings:{color:'#d55a42'},
+  instance:++tribunalCreates,
+  setOptions(options){this.settings=options;},
+  update(){},
+  reset(){},
+  dispose(){tribunalDisposes++;},
+}));
+await tribunal.warmBossEffects(tribunalIds,false,()=>true,()=>true);
+await tribunal.warmBossOverlaps(false,()=>true,()=>true);
+assert.equal(tribunalCreates,9);
+tribunal.clear(95);
+for(const radius of [4.01,4.71,3.85,4.50]){
+  assert.ok(tribunal.play(starblade,{x:1,z:2},radius,1.15,0xff7959,null,false,{boss:true,primary:true}));
+  assert.equal(tribunal.active.at(-1).effect.settings.size,tribunal.effectSize(radius));
+}
+for(const radius of [.7896,1.02,1.333]){
+  assert.ok(tribunal.play('magma-fissure',{x:1,z:2},radius,.7,0xaf5a49,null,false,{primary:true}));
+  tribunal.update(.25);
+}
+assert.equal(tribunalCreates,10,'Only a third overlapping ordinary effect exceeds its bounded two-slot pool');
+assert.equal(tribunal.active.filter(entry=>entry.boss).length,2,'The mobile boss effects keep their original display budget');
+tribunal.clear(96);
+assert.equal(tribunal.bossOverlaps.size,0);
+assert.equal(tribunalDisposes,10,'Leaving the tribunal disposes all its prepared instances');
+tribunal.dispose();
+
 console.log('Native contact effects and the priority boss finisher keep their asset, position and timing.');

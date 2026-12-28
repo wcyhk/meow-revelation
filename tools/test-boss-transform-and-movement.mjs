@@ -63,7 +63,7 @@ assert.ok(wardenShotMix({...warden,phaseChange:{...wardenChange,progress:.5}},fa
 // Verify game.mjs wires both movement compensation and transformation lock into live loops.
 const gameSource=readFileSync(new URL('../eclipse/game.mjs',import.meta.url),'utf8');
 assert.match(gameSource,/if\(this\.practiceRun\?\.rehearsal\|\|this\.isBossTransforming\(\)\)return false;/,'hit() blocks all damage while a boss transforms');
-assert.match(gameSource,/if\(this\.isBossTransforming\(\)\)\{\s*input=idleInput;\s*lockHeroDuringTransform\(h,this\.buffered,\.25\);/,'step() freezes player input and buffers while a boss transforms');
+assert.match(gameSource,/const coach=this\.practiceRun\?\.coach;\s*if\(this\.isBossTransforming\(\)\)\{\s*input=idleInput;\s*lockHeroDuringTransform\(h,this\.buffered,\.25\);/,'step() binds coach before the transform branch and freezes player input while a boss transforms');
 assert.match(gameSource,/h\.vz \+= \(input\.z\*speed\*verticalMoveScale-h\.vz\)\*drag;/,'walking applies verticalMoveScale to Z axis');
 assert.match(gameSource,/this\.moveUnit\(h,h\.rollX\*h\.rollSpeed\*dt,h\.rollZ\*h\.rollSpeed\*verticalMoveScale\*dt,\.38\);/,'dodge roll applies verticalMoveScale to Z axis');
 assert.match(gameSource,/this\.enemies\.find\(unit=>unit\.phaseChange\?\.cinematic\)/,'steady-mode corner shot only activates for cinematic transitions');

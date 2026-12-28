@@ -3418,6 +3418,7 @@ export class Game {
       return;
     }
     const h=this.hero;
+    const coach=this.practiceRun?.coach;
     if(this.isBossTransforming()){
       input=idleInput;
       lockHeroDuringTransform(h,this.buffered,.25);
@@ -3428,7 +3429,6 @@ export class Game {
       input=this.combatAssist?.apply(input,{form})??input;
       this.buffered.dodge = input.dodge ? .39 : this.buffered.dodge-dt;
       if(input.dodge) this.buffered.dodgeDirection=input.dodgeDirection??null;
-      const coach=this.practiceRun?.coach;
       if(input.spell)coach?.tap(this.readyLink(),!!input.spellAim?.drag,this.t);
       const finishing=h.link?.pending||(h.combo===2&&h.comboLeft>0&&h.atk<.14&&(input.strike||this.buffered.strike>0));
       this.buffered.spell = input.spell ? (form?.51:finishing?.96:.35) : this.buffered.spell-(this.hitstop>0?0:dt);

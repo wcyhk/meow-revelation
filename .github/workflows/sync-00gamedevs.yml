@@ -59,6 +59,7 @@ jobs:
           node tools/test-combat-assist.mjs
           node tools/test-boss-armor-impact.mjs
           node tools/test-adaptive-score.mjs
+          node tools/test-audio-ux.mjs
           node tools/test-boss-ground-motion.mjs
           node tools/test-playthrough-localization.mjs
           node tools/test-weapon-handling.mjs

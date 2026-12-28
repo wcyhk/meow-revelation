@@ -4,6 +4,8 @@ import {playWardenVoice} from './warden-voices.mjs';
 import {playRelicVoice} from './relic-voices.mjs?v=forged-arsenal-1';
 import {readComfort} from './comfort-settings.mjs';
 
+const MASTER_GAIN=.62;
+const UI_THROTTLE_MS=45;
 const attackVoices={
   tiger:{noise:2160,pitch:219,shape:'triangle'},
   dragon:{noise:3010,pitch:291,shape:'sawtooth'},
@@ -27,6 +29,8 @@ export class Audio {
     this.danger = false;
     this.dread = 0;
     this.lastImpact = Object.create(null);
+    this.musicCue = 'cover';
+    this.lastUiAt = -Infinity;
     this.mixSettings=readComfort();
   }
 
@@ -51,7 +55,12 @@ export class Audio {
     const context = this.context = new Context();
     const master = this.master = context.createGain();
     const limiter = context.createDynamicsCompressor();
-    master.gain.value = this.muted ? 0 : .43;
+    if(limiter.threshold)limiter.threshold.value=-10;
+    if(limiter.knee)limiter.knee.value=12;
+    if(limiter.ratio)limiter.ratio.value=4;
+    if(limiter.attack)limiter.attack.value=.004;
+    if(limiter.release)limiter.release.value=.14;
+    master.gain.value = this.muted ? 0 : MASTER_GAIN;
     master.connect(limiter);
     const mono=this.monoBus=context.createGain();
     mono.channelCount=1;
@@ -60,7 +69,20 @@ export class Audio {
     for(const [name,key] of [['musicBus','music'],['impactBus','impact'],['warningBus','warning']]){
       const bus=this[name]=context.createGain();
       bus.gain.value=this.mixSettings[key]/100;
-      bus.connect(master);
+      if(name==='musicBus'&&typeof context.createBiquadFilter==='function'){
+        const low=context.createBiquadFilter();
+        low.type='lowshelf';
+        low.frequency.value=110;
+        low.gain.value=3.2;
+        const presence=context.createBiquadFilter();
+        presence.type='peaking';
+        presence.frequency.value=2800;
+        presence.Q.value=.9;
+        presence.gain.value=2.2;
+        bus.connect(low).connect(presence).connect(master);
+      }else{
+        bus.connect(master);
+      }
     }
     this.configureMix(this.mixSettings);
     this.noise = context.createBuffer(1, Math.ceil(context.sampleRate * .32), context.sampleRate);
@@ -74,23 +96,28 @@ export class Audio {
 
   toggle() {
     this.muted = !this.muted;
-    if (this.context) this.master.gain.setTargetAtTime(this.muted ? 0 : .43,this.context.currentTime,.04);
+    if (this.context) this.master.gain.setTargetAtTime(this.muted ? 0 : MASTER_GAIN,this.context.currentTime,.04);
     this.update();
     return this.muted;
   }
 
   configureMix(settings){
     this.mixSettings=settings;
-    if(!this.context||!this.limiter)return;
+    if(!this.context||!this.limiter){
+      this.update();
+      return;
+    }
     const {currentTime,destination}=this.context;
     for(const [bus,key] of [[this.musicBus,'music'],[this.impactBus,'impact'],[this.warningBus,'warning']])
       bus.gain.setTargetAtTime(settings[key]/100,currentTime,.04);
-    if(this.monoActive===settings.mono)return;
-    this.monoActive=settings.mono;
-    this.limiter.disconnect();
-    this.monoBus.disconnect();
-    if(settings.mono)this.limiter.connect(this.monoBus).connect(destination);
-    else this.limiter.connect(destination);
+    if(this.monoActive!==settings.mono){
+      this.monoActive=settings.mono;
+      this.limiter.disconnect();
+      this.monoBus.disconnect();
+      if(settings.mono)this.limiter.connect(this.monoBus).connect(destination);
+      else this.limiter.connect(destination);
+    }
+    this.update();
   }
 
   behindStone(emit){
@@ -460,8 +487,72 @@ export class Audio {
     playRelicVoice(this,id,'hit',linked);
   }
 
-  setMusicScene(state,enemies,time) {
-    const cue=state==='play'?battleMusicCue(enemies,time):'reward';
+  tryAutoStart() {
+    this.start().catch(()=>{});
+  }
+
+  installUnlock(target=globalThis) {
+    if(!target?.addEventListener||this.unlockAbort)return;
+    const events=['pointerdown','keydown','touchstart'];
+    const controller=this.unlockAbort=new AbortController();
+    const unlock=()=>{
+      this.start().then(()=>{
+        if(this.context?.state==='running'&&!this.score.connecting&&(this.score.context||this.score.failed)){
+          controller.abort();
+          this.unlockAbort=null;
+        }
+      }).catch(()=>{});
+    };
+    for(const type of events)target.addEventListener(type,unlock,{capture:true,passive:true,signal:controller.signal});
+  }
+
+  emitUi(variant='click') {
+    if(!this.context||this.muted||(this.mixSettings?.impact??100)<=0)return;
+    const nowMs=globalThis.performance?.now?.()??Date.now();
+    if(nowMs-this.lastUiAt<UI_THROTTLE_MS)return;
+    this.lastUiAt=nowMs;
+    const now=this.context.currentTime;
+    const wasMuffled=this.muffled;
+    const prevBus=this.cueBus;
+    this.muffled=false;
+    this.cueBus=this.impactBus??this.master;
+    try{
+      if(variant==='primary'){
+        this.note(520,690,now,.095,.13,'triangle',.008);
+        this.note(1040,1180,now+.032,.085,.075,'sine',.006);
+        this.rasp(now,.028,.045,3400);
+      }else if(variant==='back'){
+        this.note(440,285,now,.085,.105,'triangle',.008);
+        this.note(290,210,now+.015,.07,.055,'sine',.006);
+      }else if(variant==='toggle'){
+        this.note(640,820,now,.055,.095,'sine',.006);
+        this.rasp(now,.018,.03,4200);
+      }else{
+        this.note(430,540,now,.062,.10,'triangle',.007);
+        this.rasp(now,.022,.04,2800);
+      }
+    }finally{
+      this.muffled=wasMuffled;
+      this.cueBus=prevBus;
+    }
+  }
+
+  playUi(variant='click',retry=false) {
+    if(this.muted||(this.mixSettings?.impact??100)<=0)return;
+    if(!this.context||this.context.state!=='running'){
+      if(retry)return;
+      const asked=globalThis.performance?.now?.()??Date.now();
+      this.start().then(()=>{
+        const elapsed=(globalThis.performance?.now?.()??Date.now())-asked;
+        if(elapsed<=180&&this.context?.state==='running')this.emitUi(variant);
+      }).catch(()=>{});
+      return;
+    }
+    this.emitUi(variant);
+  }
+
+  setMusicScene(state,enemies,time,{inRun=false}={}) {
+    const cue=state==='play'?battleMusicCue(enemies,time):inRun?'reward':'cover';
     if(cue===this.musicCue)return;
     this.musicCue=cue;
     this.update();
@@ -469,7 +560,7 @@ export class Audio {
 
   update() {
     this.soundtrack?.sync();
-    const active=this.active&&!globalThis.document?.hidden&&!this.soundtrack?.selected;
+    const active=this.active&&!this.muted&&!globalThis.document?.hidden&&!this.soundtrack?.selected;
     this.score.mix(active,this.musicCue??(this.danger?'boss':'explore'),this.counterDuck);
   }
 }

@@ -76,7 +76,16 @@ export class Soundtrack {
 
   get available() {return !!this.media&&!this.blocked;}
 
-  get selected() {return this.available&&(!this.bundled||this.audio.score.failed);}
+  get selected() {
+    if(!this.available)return false;
+    if(this.audio.musicCue==='cover')return false;
+    if(!this.bundled||this.audio.score.failed)return true;
+    return (this.audio.mixSettings?.musicStyle??'metal')==='metal';
+  }
+
+  get audible() {
+    return this.selected&&!!this.media&&!this.media.paused&&(this.level??0)>0;
+  }
 
   bind(button) {
     const status=document.createElement('small');
@@ -198,7 +207,8 @@ export class Soundtrack {
       this.level=0;
       this.source.connect(this.gain).connect(this.audio.musicBus??this.audio.master);
     }
-    const level=active?(this.audio.counterDuck?.34:.78):0;
+    const base=this.audio.musicCue==='reward'?.72:.94;
+    const level=active?(this.audio.counterDuck?.38:base):0;
     if(this.level!==level){
       const falling=level<this.level;
       this.level=level;

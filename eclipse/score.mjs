@@ -4,14 +4,15 @@ const stems=['requiem-grove','requiem-pressure','requiem-warden','requiem-crown'
 
 // Grove pulse, syncopated percussion, low brass and high choir share one clock.
 const arrangements={
-  explore: [.82,.04,.00,.00],
-  elite:   [.83,.46,.18,.00],
-  boss:    [.82,.58,.49,.06],
-  duel:    [.81,.73,.65,.15],
-  silver:  [.62,.37,.37,.51],
-  crimson: [.78,.73,.72,.29],
-  eclipse: [.66,.81,.68,.86],
-  reward:  [.49,.04,.00,.10],
+  cover:   [.76,.28,.22,.34],
+  explore: [.92,.44,.22,.08],
+  elite:   [.94,.70,.46,.16],
+  boss:    [.95,.86,.78,.30],
+  duel:    [.96,.94,.88,.44],
+  silver:  [.78,.58,.54,.66],
+  crimson: [.94,.88,.86,.40],
+  eclipse: [.86,.96,.88,.98],
+  reward:  [.68,.18,.12,.22],
 };
 const wardenForms=['silver','crimson','eclipse'];
 
@@ -86,7 +87,7 @@ export class PulseScore {
   mix(active,cue,counterDuck=false) {
     if(!this.context)return;
     const now=this.context.currentTime;
-    const level=active?(counterDuck?.32:.84):0;
+    const level=active?(counterDuck?.38:1.0):0;
     if(level!==this.level){
       this.level=level;
       this.bus.gain.setTargetAtTime(level,now,counterDuck?.02:.07);
@@ -94,8 +95,9 @@ export class PulseScore {
     if(cue===this.cue)return;
     this.cue=cue;
     const volumes=arrangements[cue]??arrangements.explore;
+    const fade=cue==='reward'||cue==='cover'?.24:.12;
     for(let index=0;index<this.tracks.length;index++){
-      this.tracks[index]?.gain.gain.setTargetAtTime(volumes[index],now,cue==='reward'?.24:.14);
+      this.tracks[index]?.gain.gain.setTargetAtTime(volumes[index],now,fade);
     }
   }
 }

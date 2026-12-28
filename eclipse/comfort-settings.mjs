@@ -1,19 +1,20 @@
 import {local} from './journey-copy.mjs';
 
 const key='meow.comfort.v1';
-const defaults=Object.freeze({text:100,reading:'instant',auto:false,music:100,impact:100,warning:100,mono:false,steady:false,battery:false,outdoor:false,
+const defaults=Object.freeze({text:100,reading:'instant',auto:false,musicStyle:'metal',music:100,impact:100,warning:100,mono:false,steady:false,battery:false,outdoor:false,
   captions:false,hapticContact:true,hapticGuard:true,hapticWarning:false,damageReadout:false});
 const boolean=['auto','mono','steady','battery','outdoor','captions','hapticContact','hapticGuard','hapticWarning','damageReadout'];
 const volume=['music','impact','warning'];
 const sections={
   display:['steady','battery','outdoor','damageReadout'],
-  sound:['music','impact','warning','mono','captions','hapticContact','hapticGuard','hapticWarning'],
+  sound:['musicStyle','music','impact','warning','mono','captions','hapticContact','hapticGuard','hapticWarning'],
   reading:['text','reading','auto'],
 };
 export function normalizeComfort(data){
   const value={...defaults};
   if([85,100,115,130,150].includes(data?.text))value.text=data.text;
   if(['instant','slow','standard','fast'].includes(data?.reading))value.reading=data.reading;
+  if(['metal','adaptive'].includes(data?.musicStyle))value.musicStyle=data.musicStyle;
   for(const name of boolean)if(typeof data?.[name]==='boolean')value[name]=data[name];
   for(const name of volume)if(Number.isFinite(data?.[name]))value[name]=Math.max(0,Math.min(100,data[name]));
   return value;
@@ -28,6 +29,7 @@ const copies={
   text:()=>local('對話字體大小','对话字体大小','Dialogue text size','会話の文字サイズ'),
   reading:()=>local('逐字速度','逐字速度','Text reveal speed','文字送り速度'),
   auto:()=>local('自動翻頁（遇到選項會停）','自动翻页（遇到选项会暂停）','Auto-advance until a choice','選択肢まで自動送り'),
+  musicStyle:()=>local('戰鬥配樂風格','战斗配乐风格','Battle music style','戦闘BGMスタイル'),
   music:()=>local('背景樂','背景音乐','Music','BGM'),
   impact:()=>local('打擊及一般音效','打击及一般音效','Combat and effects','攻撃・効果音'),
   warning:()=>local('危險預警音效','危险预警音效','Danger cues','危険予告音'),
@@ -42,6 +44,7 @@ const copies={
   outdoor:()=>local('戶外強光顯示','户外强光显示','Bright surroundings mode','屋外向け表示'),
 };
 const readingNames=()=>[local('即時','即时','Instant','即時'),local('慢','慢','Slow','ゆっくり'),local('正常','正常','Normal','標準'),local('快','快','Fast','速い')];
+const musicStyleNames=()=>[local('交響金屬（熱血）','交响金属（热血）','Symphonic metal (intense)','シンフォニックメタル（熱い）'),local('動態魔森配樂','动态魔森配乐','Adaptive forest score','ダイナミック森スコア')];
 export const readingDelay=value=>({instant:0,slow:51,standard:32,fast:18}[value]??0);
 
 export class ComfortSettings {
@@ -75,12 +78,12 @@ export class ComfortSettings {
       const row=document.createElement('label');
       const caption=document.createElement('span');
       caption.textContent=label();
-      const select=name==='text'||name==='reading';
+      const select=name==='text'||name==='reading'||name==='musicStyle';
       const field=document.createElement(select?'select':'input');
       field.dataset.comfort=name;
       if(select){
-        const values=name==='text'?[85,100,115,130,150]:['instant','slow','standard','fast'];
-        const titles=readingNames();
+        const values=name==='text'?[85,100,115,130,150]:name==='musicStyle'?['metal','adaptive']:['instant','slow','standard','fast'];
+        const titles=name==='musicStyle'?musicStyleNames():readingNames();
         for(const [idx,entry] of values.entries()){
           const option=document.createElement('option');
           option.value=String(entry);
@@ -94,7 +97,7 @@ export class ComfortSettings {
         field.type='checkbox';field.checked=this.current[name];
       }
       const event=volume.includes(name)?'input':'change';
-      field.addEventListener(event,()=>this.update(name,field.type==='checkbox'?field.checked:name==='reading'?field.value:Number(field.value)));
+      field.addEventListener(event,()=>this.update(name,field.type==='checkbox'?field.checked:(name==='reading'||name==='musicStyle')?field.value:Number(field.value)));
       row.append(caption,field);
       if(volume.includes(name)){
         const result=document.createElement('output');

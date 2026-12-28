@@ -63,6 +63,7 @@ import {heroFrames} from './actor-art.mjs?v=ascendant-1';
 import {Audio} from './audio.mjs?v=forest-foundry-1';
 import {Input} from './input.mjs?v=forest-foundry-1';
 import {Soundtrack} from './soundtrack.mjs?v=forest-foundry-1';
+import {installUiAudio} from './ui-audio.mjs';
 import {arms} from './armory.mjs?v=emberlight-1';
 import {ending,storyPrimer} from './campaign.mjs?v=story-repair-1';
 import {enemySpec, patterns, stages} from './expedition.mjs?v=expedition-complete-1';
@@ -138,6 +139,7 @@ const blessingById=new Map([...blessings,...arms.flatMap(weapon=>weapon.blessing
   .map(blessing=>[blessing.id,blessing]));
 const afterPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 const rewardMusicStates=new Set(['blessing','twin-reward','twin-inventory','twin-swap','pursuit-reward','route-choice','transition','world-interlude']);
+const pauseMusicStates=new Set(['pause','journal','run-blessings']);
 const testTraining=Object.fromEntries(training.map(({id,costs})=>[id,costs.length]));
 
 function phaseBanner(spec,phase,terrain,aftershock){
@@ -313,6 +315,8 @@ export class Game {
     this.updateEntryBalance();
     this.ui.pause.addEventListener('click',()=>this.togglePause());
     this.soundtrack=audio.soundtrack=new Soundtrack(audio);
+    this.uiAudio=installUiAudio(audio);
+    audio.installUnlock(window);
     this.comfort=new ComfortSettings(settings=>{
       this.view.comfort=settings;
       this.view.renderer.toneMappingExposure=settings.outdoor?1.54:1.14;
@@ -588,7 +592,7 @@ export class Game {
     if(!['cover','practice-loadout'].includes(this.state)&&!this.practiceRun)return;
     const canResume=this.practiceCanResume=['play','pause'].includes(this.state);
     this.state='practice-loadout';
-    this.audio.active=false;
+    this.syncMusicState();
     const describe=entry=>bossDossier(entry,this.difficulty);
     const tryWeapon=weapon=>{this.setPracticeWeapon(weapon);this.startPractice();};
     const daily=dailyTrial(bossDossiers,arms);
@@ -908,7 +912,7 @@ export class Game {
   finishMonsterDuel() {
     if(this.practiceRun){this.finishPractice(true);return;}
     this.state='duel-win';
-    this.audio.active=false;
+    this.syncMusicState();
     this.clearThreats();
     this.rituals.length=0;
     this.ui.announce.classList.remove('visible');
@@ -923,7 +927,7 @@ export class Game {
     if(!run||run.finished)return;
     run.finished=true;
     this.state='practice-result';
-    this.audio.active=false;
+    this.syncMusicState();
     this.clearThreats();
     this.rituals.length=0;
     this.ui.announce.classList.remove('visible');
@@ -960,7 +964,7 @@ export class Game {
   prepare(milestone=false,shared=null) {
     this.audio.start().catch(() => {});
     this.state='armory';
-    this.audio.active=milestone;
+    this.syncMusicState();
     const comparison=milestone&&this.weapon?{equipped:this.weapon,floor:this.stage.floor,
       relics:this.relics,training:this.training,fusionPin:this.fusionPin}:null;
     if(this.testRun||(!milestone&&this.testMode&&!shared)){
@@ -1211,14 +1215,14 @@ export class Game {
     this.equip(weapon,saved?.pendingHunt);
     this.learned=new Set(Object.keys(schools).filter(school=>schoolProgress(this.ranks,school).distinct>=3));
     this.hero.hp=Math.min(this.hero.maxHp,saved?.hp??this.hero.maxHp);
-    this.audio.active = true;
     this.ui.cover.hidden = true;
     this.ui.hud.hidden = false;
     this.ui.hud.toggleAttribute('data-rehearsal',!!this.practiceRun?.rehearsal);
     this.ui['practice-edit'].hidden=!this.practiceRun||!!this.practiceRun.daily||!!this.practiceRun.rehearsal||!!this.practiceRun.coach;
     this.paintDamage(this.practiceRun?.coach?null:this.practiceRun?.damage);
-    if(saved)return this.continueAfterReward(this.level);
+    if(saved){this.syncMusicState();return this.continueAfterReward(this.level);}
     this.state = 'play';
+    this.syncMusicState();
     this.closeModal();
     if(this.duelMonster||this.practiceRun?.rehearsal)this.startMonsterDuel();
     else this.enter(this.level);
@@ -1265,7 +1269,7 @@ export class Game {
     this.expeditionKit?.replace(this.weapon,weapon);
     this.equip(weapon);
     this.state='play';
-    this.audio.active=true;
+    this.syncMusicState();
     this.audio.play('blessing');
     this.advanceAfterReward();
   }
@@ -1577,6 +1581,7 @@ export class Game {
   showJournal() {
     if (this.state!=='play'||this.practiceRun?.rehearsal) return;
     this.state='journal';
+    this.syncMusicState();
     const journal=document.createElement('div');
     journal.className='journal-entries';
     const entries=[...storyPrimer.map(([title,record])=>({title,record,chapter:'旅程提要'})),...this.journal];
@@ -3651,9 +3656,7 @@ export class Game {
     if(!this.hero)return;
     this.frameNotebook.note(now,frameDelta,this);
     if(this.state!=='play')this.battleReadability.hide();
-    this.audio.setMusicScene(this.state,this.enemies,this.t);
-    this.audio.active=this.state==='play'||rewardMusicStates.has(this.state)
-      ||this.state==='armory'&&this.ui.cover.hidden;
+    this.syncMusicState();
     if(this.storyDepth.render(this.view.renderer,dt,this.view.feedback.subdued))return;
     if(this.storyPreparation?.pending&&this.storyPreparation.current())return;
     if(this.state==='transition'&&this.presentingRoom)return;
@@ -3748,10 +3751,18 @@ export class Game {
     this.input.reset();
   }
 
+  syncMusicState() {
+    const inRun=this.state==='play'
+      ||rewardMusicStates.has(this.state)
+      ||(this.state==='armory'&&this.ui.cover.hidden&&!!this.hero);
+    this.audio.setMusicScene(this.state,this.enemies,this.t,{inRun});
+    this.audio.active=!pauseMusicStates.has(this.state)&&this.state!=='falling'&&this.state!=='fracture';
+  }
+
   showRunBlessings() {
     if(this.state!=='play')return;
     this.state='run-blessings';
-    this.audio.active=false;
+    this.syncMusicState();
     const content=document.createElement('div');
     content.append(expeditionAdvice(this),passiveControls(this),blessingLedger(this.relics,this.weapon,this.hero,this.training,this.stage.floor));
     this.openModal({kind:'run-blessings',mark:'✧',kicker:'本次旅程',title:'已獲祝福',copy:'',content,
@@ -4347,14 +4358,14 @@ export class Game {
       if(this.state==='practice-loadout'&&!this.practiceCanResume)return;
       const fromBlessings=this.state==='run-blessings';
       this.state='play';
-      this.audio.active=true;
+      this.syncMusicState();
       this.closeModal();
       if(fromBlessings)this.ui['relic-icons'].focus({preventScroll:true});
       return;
     }
     if (this.state!=='play') return;
     this.state='pause';
-    this.audio.active=false;
+    this.syncMusicState();
     const rehearsal=this.practiceRun?.rehearsal;
     const coach=this.practiceRun?.coach;
     const buttons=rehearsal?[makeButton('繼續練習',()=>this.togglePause(),'primary'),
@@ -4466,7 +4477,7 @@ export class Game {
         hero.snared=hero.vx=hero.vz=0;
         this.damageFlash=this.hitstop=0;
         this.state='play';
-        this.audio.active=true;
+        this.syncMusicState();
         this.view.libraryCast('revival-bloom','area',hero,2.3,0x9bffd2,'light',{duration:1.2});
         this.audio.play('branch-revive');
         this.announce('守燈貓','燈火重燃','已回復一半生命 · 本局廣告復活已用',2.1);
@@ -4479,8 +4490,8 @@ export class Game {
     if (['cover','fracture','gm','won'].includes(this.state)) return;
     if(this.practiceRun){this.finishPractice(won);return;}
     this.recordChallenge(won?'completed':'failed');
-    this.audio.active=false;
     if (!won) {
+      this.audio.active=false;
       this.worldExpedition?.rememberDown(reason);
       this.state='fracture';
       this.failure={remaining:.94,reason,blow:reason?null:this.hero?.downingBlow};
@@ -4492,6 +4503,7 @@ export class Game {
       return;
     }
     this.state='won';
+    this.syncMusicState();
     this.expeditionSharing?.saveWin();
     const unlocked=!this.testRun&&!this.storyRun&&!this.sharedChallenge&&!this.relayMode&&!this.weeklyRules?.rule&&this.progress.win(this.difficulty.id,Math.round(this.elapsed*1000));
     const finale=endingFor(this.branchCombat.branch,this.branchCombat.skills);
@@ -4556,6 +4568,7 @@ export class Game {
     }
     this.ui['time-fracture'].hidden=true;
     this.state='gm';
+    this.syncMusicState();
     const {reason,blow}=this.failure;
     this.failure.remaining=blow?.rehearsal?25:10;
     const event=reason==='lantern'?'祭燈熄咗。':reason==='leave'?'呢段挑戰到此為止。':'呢一輪時間碎咗。';
@@ -4613,7 +4626,7 @@ export class Game {
     this.ui['practice-edit'].hidden=true;
     this.paintDamage(null);
     this.duelMonster=null;
-    this.audio.active=false;
+    this.syncMusicState();
     this.failure=null;
     this.combatCloseup=null;
     this.branchCombat.end();
@@ -5118,6 +5131,8 @@ try {
   game=new Game(world,new Audio());
   $('load-note').textContent=textForLocale('正在載入戰鬥配樂⋯⋯');
   await game.soundtrack.ready;
+  game.syncMusicState();
+  game.audio.tryAutoStart();
   $('load-note').textContent='';
   $('begin').disabled=false;
   $('begin').setAttribute('aria-busy','false');

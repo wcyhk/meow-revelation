@@ -29,8 +29,15 @@ for(const mode of Object.values(difficulties)){
           || !reserves.some(entry=>!entry.omen&&!enemies[entry.kind].ranged));
         if(omen)assert.equal(reserves.at(-1).omen,omen);
       }
+      assert.ok(kinds.length<=stage.positions.length,'enough spawn positions on floor '+stage.floor);
       checked++;
     }
+    if(stage.boss&&!stage.chapterBoss)assert.ok(stage.waves.length>=2,'miniboss has vanguard wave on floor '+stage.floor);
+    if(stage.boss)assert.ok(stage.waves.at(-1).length>=3,'boss wave has escorts on floor '+stage.floor);
   }
+  const normals=stages.filter(stage=>!stage.boss&&!stage.objective).map(stage=>modeStage(stage,mode));
+  const avgEnemies=normals.reduce((sum,stage)=>sum+stage.waves.flat().length,0)/normals.length;
+  const minAvg=mode.id==='vigil'?16:mode.id==='blood'?22:26;
+  assert.ok(avgEnemies>=minAvg,`${mode.id} average normal room enemies ${avgEnemies.toFixed(1)} >= ${minAvg}`);
 }
-console.log(checked+' waves across all 100 floors and all difficulty levels preserve rosters, slots and elite assignments.');
+console.log(checked+' waves across all 100 floors and all difficulty levels preserve rosters, slots, positions, increased counts and elite assignments.');

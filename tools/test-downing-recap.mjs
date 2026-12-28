@@ -3,10 +3,10 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const copy={
-  'zh-Hant':['倒地原因','月蝕連斬','場地危險','頭目直衝','流火裂痕'],
-  'zh-Hans':['倒地原因','月蚀连斩','场地危险','首领直冲','流火裂痕'],
-  en:['Downed by','Eclipse Slash Chain','an arena hazard','Pillar Charge','Burning Fissure'],
-  ja:['倒された原因','月蝕連斬','フィールドの危険','柱への突進','炎の裂け目'],
+  'zh-Hant':['倒地原因','場地危險'],
+  'zh-Hans':['倒地原因','场地危险'],
+  en:['Downed by','an arena hazard'],
+  ja:['倒された原因','フィールドの危険'],
 };
 
 const locale=process.argv[2];
@@ -20,8 +20,12 @@ if(!locale){
   const {downingBlow,downingBlowText}=await import('../eclipse/downing-recap.mjs');
   const {rehearsalEscape}=await import('../eclipse/dodge-rehearsal.mjs');
   const {withinThreat}=await import('../eclipse/threats.mjs?v=world-3d-1');
+  const {spellEffectName}=await import('../eclipse/spell-library.mjs');
   const {t}=await import('../eclipse/locale.mjs');
-  const [heading,slash,hazard,charge,cinders]=copy[locale];
+  const [heading,hazard]=copy[locale];
+  const slash=spellEffectName('thousand-slashes');
+  const charge=spellEffectName('plasma-bolt');
+  const cinders=spellEffectName('magma-fissure');
   const boss={spec:{name:'王冠守夜者',moveLabels:{moonSlash:'月蝕連斬'}}};
   const describe=(attacker,move)=>downingBlowText(downingBlow(attacker,move));
   const result=describe(boss,'moonSlash');

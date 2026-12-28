@@ -1,5 +1,6 @@
 import {monsterCatalogue} from './monster-catalogue.mjs?v=boss-foundry-1';
 import {bestiaryTint} from './lantern-creatures.mjs';
+import {bossMoveName} from './boss-vfx.mjs';
 
 const patterns={
   serpent:['lance','roots','gravity','sweep'],hydra:['jaws','prison','summon','cross'],
@@ -14,9 +15,10 @@ const patterns={
 };
 const effects={amber:'stone',gold:'light',ember:'fire',blood:'blood',jade:'wind',moss:'root',teal:'water',frost:'ice',bone:'light',violet:'void',void:'void',venom:'root'};
 const finishers={fire:'cinders',blood:'jaws',wind:'spiral',root:'roots',water:'gravity',ice:'icicles',stone:'burst',light:'coins',lightning:'cross',void:'eclipse'};
-export const bossMoveNames={lance:'穿契長刺',roots:'根印封路',gravity:'倒時牽引',sweep:'橫掃契刃',jaws:'噬願雙印',prison:'四封鎖函',summon:'喚出紙衛',
-  cross:'交叉斷線',cleave:'重裁',burst:'銅印震地',pounce:'直線追燈',toll:'破鐘震波',barrage:'扇面封信',blink:'移影伏擊',
-  feathers:'裁紙箭陣',spiral:'繞燈彈幕',marked:'追名咒印',eclipse:'熄燈爆裂',ring:'環封震擊',coins:'迴旋刻度',web:'縫線羅網',gravefan:'契扇回剪',icicles:'霜函墜落',cinders:'燼封裂痕'};
+export const bossMoveNames=Object.fromEntries([
+  'lance','roots','gravity','sweep','jaws','prison','summon','cross','cleave','burst','pounce','toll',
+  'barrage','blink','feathers','spiral','marked','eclipse','ring','coins','web','gravefan','icicles','cinders',
+].map(key=>[key,bossMoveName(key)]));
 export const giantBosses=monsterCatalogue.filter(entry=>entry.elite);
 export {monsterCatalogue};
 export function visitorFor(stage,seed){

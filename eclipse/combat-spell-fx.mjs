@@ -1,13 +1,30 @@
 import * as T from '../three.min.mjs';
 import {relicVfx,relicVfxRadius} from './relic-vfx.mjs';
 import {ultimateRites} from './ultimate-recipes.mjs?v=nightfall-1';
-import {chiroForRelic,spellAsset,spellAssets,spellLoaders} from './spell-library.mjs';
+import {spellAsset,spellAssets,spellLoaders} from './spell-library.mjs';
 import {nativeRelicEffects} from './native-weapon-effects.mjs';
 import {BattleImpactFrame} from './combat-library-effects.mjs';
 import {relicVariants} from './relic-variants.mjs';
 
 const travel=new T.Vector3();
 const projectileTip=new T.Vector3();
+const bossColor=new T.Color();
+const bossHsl={h:0,s:0,l:0};
+
+export function bossSpellTint(tint){
+  if(tint===undefined||tint===null)return 0xff2e63;
+  bossColor.setHex(tint);
+  bossColor.getHSL(bossHsl);
+  // Map all boss tints into a distinct crimson-magenta enemy palette (hue 0.86..0.99)
+  // so players immediately distinguish boss spells from friendly relic casts while
+  // preserving subtle hue variation across different bosses/elements.
+  const h=.86+((bossHsl.h*.13)%.13);
+  const s=Math.max(.78,Math.min(.96,bossHsl.s*.9+.18));
+  const l=Math.max(.46,Math.min(.62,bossHsl.l*.85+.08));
+  bossColor.setHSL(h,s,l);
+  return bossColor.getHex();
+}
+
 const flameUltimate='lightning-fire-tornado';
 const tornadoBeats=3;
 const starblade='starblade-cataclysm';
@@ -46,7 +63,7 @@ const accents={
 const primeEffects=new Set(['fireball','dark-lightning','doomsday-meteor','hellfire-pillar','ice-shield-study',
   'meteor-strike',starblade,'sustained-arc','hyperdimensional-meteor-arrow','energy-blade-flying-slash',
   darkchain,'interactive-ground-fog','smoke-column','anime-flame-shield','flame-magic-bolt',
-  'ice-lance-study','dark-pillar-burst',flameUltimate,...Object.values(chiroForRelic)]);
+  'ice-lance-study','dark-pillar-burst',flameUltimate,'fire-god-sword']);
 const whileIdle=callback=>typeof requestIdleCallback==='function'?requestIdleCallback(callback):setTimeout(callback,0);
 
 function keepLocalMaterial(material){
@@ -111,7 +128,6 @@ export class CombatSpellFx {
     if(!config)return;
     const effects=[config[0],config[2],weaponId==='flameblade'?flameUltimate:null].filter(Boolean)
       .map(id=>spellAsset(id,'area',weapon?.element??weapon?.effect));
-    if(chiroForRelic[weaponId])effects.push(chiroForRelic[weaponId]);
     if(weaponId==='emperor-rod')effects.push('astral-gate');
     effects.push(...nativeRelicEffects(weaponId));
     for(const shape of ['line','projectile'])effects.push(spellAsset(config[0],shape,weapon?.element??weapon?.effect));
@@ -374,6 +390,7 @@ export class CombatSpellFx {
   play(id,point,radius,duration,tint,follow,subdued=false,options={}) {
     if(!id||(options.active&&!options.active()))return false;
     const boss=options.boss===true;
+    const renderTint=boss?bossSpellTint(tint):tint;
     const limit=boss?(this.mobile?2:3):(this.mobile?2:4);
     let count=0,oldest=-1;
     for(let index=0;index<this.active.length;index++){
@@ -391,7 +408,7 @@ export class CombatSpellFx {
     if(projectile&&!flight&&!track)return false;
     const start=new T.Vector3(point.x,point.y??.055,point.z);
     const end=new T.Vector3(options.target?.x??point.x,options.target?.y??.60,options.target?.z??point.z);
-    const key=this.cacheKey(id,radius,tint,subdued);
+    const key=this.cacheKey(id,radius,renderTint,subdued);
     const alternatePool=!boss&&id===flameUltimate?this.alternateTornado:null;
     const overlap=this.bossOverlaps.get(id);
     const overlapPool=overlap&&(boss||!overlap.bossOnly)?overlap:null;
@@ -399,20 +416,20 @@ export class CombatSpellFx {
     try{
       const accent=accents[id];
       const ready=boss?this.bossReserve.get(key):this.reserve.get(id);
-      const canResizeVortex=!boss&&id===energyVortex&&ready?.fx.setOptions&&tint!==undefined;
+      const canResizeVortex=!boss&&id===energyVortex&&ready?.fx.setOptions&&renderTint!==undefined;
       if(overlapPool?.ready.length){
         effect=overlapPool.ready.pop();
-        const settings=this.options(id,radius,tint,subdued);
-        if(tint===undefined&&overlapPool.defaultColor)settings.color=overlapPool.defaultColor;
+        const settings=this.options(id,radius,renderTint,subdued);
+        if(renderTint===undefined&&overlapPool.defaultColor)settings.color=overlapPool.defaultColor;
         effect.setOptions(settings);
       }else if(ready?.key===key||canResizeVortex){
         effect=ready.fx;
         if(boss)this.bossReserve.delete(key);else this.reserve.delete(id);
-        if(ready.key!==key)effect.setOptions(this.options(id,radius,tint,subdued));
+        if(ready.key!==key)effect.setOptions(this.options(id,radius,renderTint,subdued));
       }
       else if(alternatePool?.ready.length){
         effect=alternatePool.ready.pop();
-        effect.setOptions(this.options(id,radius,tint,subdued));
+        effect.setOptions(this.options(id,radius,renderTint,subdued));
       }else {
         // These spells can restore their authored start pose with setOptions and
         // reset. Reuse the GPU-warmed buffers and attach the real attack path below.
@@ -420,9 +437,9 @@ export class CombatSpellFx {
         if(warmed?.setOptions&&warmed.reset){
           effect=warmed;
           this.warmedBossEffects.delete(id);
-          effect.setOptions(this.options(id,radius,tint,subdued));
+          effect.setOptions(this.options(id,radius,renderTint,subdued));
           effect.reset();
-        }else effect=this.make(id,create,radius,tint,subdued);
+        }else effect=this.make(id,create,radius,renderTint,subdued);
       }
       if(count>=limit)this.release(oldest);
       if(id==='interactive-ground-fog'){

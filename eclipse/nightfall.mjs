@@ -15,21 +15,30 @@ export const afflictions=[
 
 export function modeStage(stage,mode) {
   const tier=mode.reinforcements??0;
+  const normalCap=12+tier*2;
+  const bossCap=7+tier;
   const waves=stage.waves?.map((wave,index)=>{
     const bossWave=wave.includes('boss');
-    const extra=bossWave?(stage.floor>=25&&stage.floor<100?1+Number(tier===2):0)
-      :stage.floor===1?0:1+tier+Number(stage.floor>=20);
-    const count=Math.min(extra,Math.max(0,8+Number(tier===2)-wave.length));
+    const extra=bossWave?(stage.floor===100?tier:1+tier)
+      :stage.floor===1?tier:2+tier*2+Number(stage.floor>=15);
+    const count=Math.min(extra,Math.max(0,(bossWave?bossCap:normalCap)-wave.length));
     const pool=stage.zone.foes;
     return count?[...wave,...Array.from({length:count},(_,i)=>pool[(stage.floor+index+i)%pool.length])]:wave;
   });
   const positions=stage.positions??[];
   const required=waves?.reduce((max,wave)=>Math.max(max,wave.length),positions.length)??positions.length;
   const side=stage.chapter%2?-1:1;
-  const flank=[[-7.3,-4.6],[7.3,-4.6],[0,-7.3]];
+  const flank=[
+    [-7.3,-4.6],[7.3,-4.6],[0,-7.3],[-8.2,-1.4],[8.2,-1.4],[-6.8,3.6],
+    [6.8,3.6],[-3.6,-6.8],[3.6,-6.8],[-8.4,1.6],[8.4,1.6],[0,-5.8],
+  ];
+  const extras=Array.from({length:Math.max(0,required-positions.length)},(_,i)=>{
+    const [x,z]=flank[i%flank.length];
+    return {x:x*side,z};
+  });
   return {...stage,difficulty:mode,dread:Math.min(1.35,stage.dread+mode.depth),
     pressure:stage.pressure*mode.hp,pace:stage.pace*mode.pace,damage:stage.damage*mode.damage,waves,
-    positions:[...positions,...flank.slice(0,required-positions.length).map(([x,z])=>({x:x*side,z}))]};
+    positions:[...positions,...extras]};
 }
 
 export function eliteOmen(stage,wave,seed,hasGuards) {

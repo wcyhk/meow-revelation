@@ -92,7 +92,7 @@ export function planObjective(chapter,room) {
     :[{x:-7.8*side,z:-5.6},{x:7.8*side,z:-5.0},{x:-9.4*side,z:3.8},{x:9.4*side,z:4.7}];
   return {type:'defend',title:'守護祭燈',hint:hints[variant],variant,altar:{x,z},entrances,
     props:layouts[variant].map(([px,pz,radius,style])=>monument(px*side+x*.48,pz+z*.29,radius,style,side*.21)),
-    duration:15+chapter*.85+variant*1.7,maxLight:88+chapter*13,interval:4.61+variant*.40};
+    duration:15+chapter*.85+variant*1.7,maxLight:88+chapter*13,interval:3.7+variant*.32};
 }
 
 export class RoomObjective {
@@ -190,13 +190,13 @@ export class RoomObjective {
     const {entrances,variant}=this.plan;
     const {chapter}=game.stage;
     const tier=game.stage.difficulty?.reinforcements??0;
-    const cap=8+Number(tier>0);
-    const count=Math.max(0,Math.min(cap-game.enemies.length,3+Number(this.raid===0||chapter>=5)+Number(tier>0)));
+    const cap=14+tier*2;
+    const count=Math.max(0,Math.min(cap-game.enemies.length,5+Number(this.raid===0||chapter>=4)+tier*2));
     return Array.from({length:count},(_,i)=>{
       const sector=(this.raid+i*(variant===2?3:1))%entrances.length;
       const point=entrances[sector];
-      const flank=i>=entrances.length;
-      return {sector,x:point.x-(flank?Math.sign(point.x)*1.38:0),z:point.z+(flank?.72:0)};
+      const rank=Math.floor(i/entrances.length);
+      return {sector,x:point.x-rank*Math.sign(point.x)*1.18,z:point.z+rank*.76};
     });
   }
 

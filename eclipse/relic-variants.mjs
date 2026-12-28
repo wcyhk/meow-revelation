@@ -1,5 +1,7 @@
 import {local} from './journey-copy.mjs';
-import {spellAsset,spellAssets} from './spell-library.mjs';
+import {designHash,originalRelics} from './lantern-designs.mjs';
+import {relicVfx} from './relic-vfx.mjs';
+import {spellAsset,spellAssets,spellEffectName} from './spell-library.mjs';
 
 // [relic, pattern, catalogue effect, reach, size, tempo, weight, secondary]
 const profiles=[
@@ -29,7 +31,7 @@ const profiles=[
   ['snow-axe','stitch','ice-shatter',.90,1.20,.20,1.17,'chill'],
   ['sky-dragon-staff','cross','sacred-relic-descent',1.07,1.01,.13,1.08,'ward'],
   ['treasure-staff','inward','astral-gate',.52,.98,.23,1.02,'pull'],
-  ['red-corporal','mortars','ice-shard',1.06,.98,.13,1.03,'chill'],
+  ['red-corporal','mortars','precision-sword-rain',1.06,.98,.13,1.03,'chill'],
   ['blue-corporal','gate','ground-freeze-study',.93,1.08,.24,1.11,'chill'],
   ['blood-axe','return','shadow-glaive',.89,1.20,.19,1.17,'drain'],
   ['wave-wheel','orbit','energy-vortex',.65,.81,.11,.99,'expose'],
@@ -117,13 +119,103 @@ export const relicVariants=new Map(profiles.map(([id,pattern,asset,reach,size,te
   id,{pattern,asset,reach,size,tempo,weight,bonus},
 ]));
 
-export function relicVariantName(weapon){
-  return local(...patterns[relicVariants.get(weapon.id).pattern]);
+const schoolThemes={
+  fire:['fire','blood'],ice:['ice'],storm:['lightning','wind'],wind:['wind'],
+  water:['water','ice'],sand:['earth'],nature:['poison','earth'],poison:['poison','earth'],
+  light:['light'],dark:['void','blood'],shadow:['void','blood'],arcane:['void','light','lightning'],
+  astral:['void','light','lightning'],
+};
+const beamPatterns=['triad','fork','gate','cross'];
+const projectilePatterns=['trail','stitch','mortars'];
+const areaPatterns=['triangle','converge','echo','ripple','orbit','mortars'];
+const bonusChoices=['expose','push','pull','chill','drain','stun','haste'];
+
+function autoVariantEligible(effect,baseAssets){
+  if(baseAssets.has(effect.id)||effect.type!=='scene-object'||effect.category==='screen')return false;
+  if(effect.id.startsWith('spell-indicator-')||effect.methods.includes('attachWeapon'))return false;
+  if(effect.category==='beam')return effect.methods.includes('setEndpoints')||effect.methods.includes('setSweepPath');
+  if(effect.category==='projectile')return effect.playback==='continuous'&&effect.methods.includes('setDirection');
+  return true;
 }
 
-export function relicVariantCopy(weapon){
-  const profile=relicVariants.get(weapon.id);
-  return local('變式','变式','Alternate','変式')+' · '+relicVariantName(weapon)+
+function autoVariantProfile(effect){
+  const hash=designHash(effect.id);
+  const id=effect.id;
+  let pattern,bonus;
+  if(effect.category==='beam'){
+    pattern=beamPatterns[hash%beamPatterns.length];
+    bonus=hash%2?'expose':'push';
+  }else if(effect.category==='projectile'){
+    pattern=projectilePatterns[hash%projectilePatterns.length];
+    bonus=effect.schools?.includes('ice')?'chill':bonusChoices[hash%bonusChoices.length];
+  }else if(effect.category==='shield'){
+    pattern='shell';
+    bonus='ward';
+  }else if(effect.category==='vortex'){
+    pattern=hash%2?'inward':'converge';
+    bonus='pull';
+  }else if(effect.category==='burst'){
+    pattern=['echo','triangle','converge'][hash%3];
+    bonus=bonusChoices[hash%bonusChoices.length];
+  }else if(/rose|heal|reviv/.test(id)){
+    pattern='echo';
+    bonus='drain';
+  }else if(/slash|sword/.test(id)&&!/rain/.test(id)){
+    pattern=['crescent','mortars','triangle'][hash%3];
+    bonus=hash%2?'push':'expose';
+  }else if(/rain|lances|meteor/.test(id)){
+    pattern=hash%2?'mortars':'triangle';
+    bonus='stun';
+  }else{
+    pattern=areaPatterns[hash%areaPatterns.length];
+    bonus=effect.schools?.includes('ice')?'chill':bonusChoices[hash%bonusChoices.length];
+  }
+  const reach=.88+(hash%19)*.01;
+  const size=.96+(hash%17)*.01;
+  const tempo=.14+(hash%7)*.012;
+  const weight=1.02+(hash%13)*.01;
+  return {pattern,asset:id,reach,size,tempo,weight,bonus,auto:true};
+}
+
+function buildDynamicVariantPools(){
+  const pools=new Map([...relicVariants.entries()].map(([id,profile])=>[id,[profile]]));
+  const baseAssets=new Set([...relicVariants.values()].map(profile=>profile.asset));
+  const relics=[...originalRelics.values()];
+  const assigned=new Set();
+  for(const effect of spellAssets.values()){
+    if(!autoVariantEligible(effect,baseAssets))continue;
+    const profile=autoVariantProfile(effect);
+    const themes=new Set((effect.schools??[]).flatMap(school=>schoolThemes[school]??[]));
+    const matching=relics.filter(relic=>themes.has(relic.theme)&&relicVfx[relic.id]?.[0]!==effect.id);
+    const candidates=matching.length>=2?matching:relics.filter(relic=>relicVfx[relic.id]?.[0]!==effect.id);
+    const start=designHash(effect.id)%candidates.length;
+    const picked=[];
+    for(let offset=0;offset<candidates.length&&picked.length<2;offset++){
+      const candidate=candidates[(start+offset*7)%candidates.length];
+      if(!picked.includes(candidate))picked.push(candidate);
+    }
+    for(const relic of picked)pools.get(relic.id).push(profile);
+    if(picked.length)assigned.add(effect.id);
+  }
+  return {pools,assigned};
+}
+
+const {pools:variantPools,assigned:autoAssignedAssets}=buildDynamicVariantPools();
+
+export function relicVariantPool(weaponId){
+  return variantPools.get(weaponId)??[];
+}
+
+export function autoVariantAssets(){
+  return new Set(autoAssignedAssets);
+}
+
+export function relicVariantName(weapon,profile=relicVariants.get(weapon.id)){
+  return spellEffectName(profile.asset);
+}
+
+export function relicVariantCopy(weapon,profile=relicVariants.get(weapon.id)){
+  return local('變式','变式','Alternate','変式')+' · '+relicVariantName(weapon,profile)+
     ' · '+local(...bonuses[profile.bonus]);
 }
 
@@ -131,6 +223,7 @@ export class RelicSkillDraw {
   constructor(random=Math.random) {
     this.random=random;
     this.decks=new Map();
+    this.variantIndex=new Map();
   }
 
   deck(id) {
@@ -143,12 +236,30 @@ export class RelicSkillDraw {
     return deck;
   }
 
-  peek(id){return this.deck(id)[0];}
-  take(id){return this.deck(id).shift();}
+  variantFor(id){
+    const pool=relicVariantPool(id);
+    const index=this.variantIndex.get(id)??0;
+    return pool[index%pool.length]??relicVariants.get(id);
+  }
+
+  peek(id){
+    return this.deck(id)[0]?this.variantFor(id):null;
+  }
+
+  take(id){
+    const useAlternate=this.deck(id).shift();
+    if(!useAlternate)return null;
+    const pool=relicVariantPool(id);
+    const index=this.variantIndex.get(id)??0;
+    this.variantIndex.set(id,index+1);
+    return pool[index%pool.length]??relicVariants.get(id);
+  }
 }
 
 export function alternateRelic(game,useAlternate=game.relicSkillDraw?.peek(game.weapon.id)??(game.spellTuning==='variant')){
-  return useAlternate?relicVariants.get(game.weapon.id):null;
+  if(!useAlternate)return null;
+  if(typeof useAlternate==='object')return useAlternate;
+  return relicVariants.get(game.weapon.id);
 }
 
 function castMarks(game,origin,aim,profile){
@@ -288,11 +399,13 @@ const linePatterns=new Set(['shears','fork','return','cross','triad','gate','orb
 const flightTime=profile=>spellAssets.get(profile.asset).category==='projectile'?.13:0;
 
 export function relicVariantAssets(weapon){
-  const profile=relicVariants.get(weapon.id);
-  const original=spellAssets.get(profile.asset);
-  const ids=new Set([spellAsset(profile.asset,'area',weapon.element)]);
-  if(linePatterns.has(profile.pattern))ids.add(spellAsset(profile.asset,'line',weapon.element));
-  if(original.category==='projectile')ids.add(spellAsset(profile.asset,'projectile',weapon.element));
+  const ids=new Set();
+  for(const profile of relicVariantPool(weapon.id)){
+    const original=spellAssets.get(profile.asset);
+    ids.add(spellAsset(profile.asset,'area',weapon.element));
+    if(linePatterns.has(profile.pattern))ids.add(spellAsset(profile.asset,'line',weapon.element));
+    if(original.category==='projectile')ids.add(spellAsset(profile.asset,'projectile',weapon.element));
+  }
   return [...ids];
 }
 

@@ -45,7 +45,8 @@ export function stageForRoute(stage,branches,seed,supplyChoice=false){
   if(path==='lantern'){
     if(!stage.objective){
       if(!supplyChoice)return stageProps;
-      const extra=stage.room===1?[[stage.zone.foes[0],stage.zone.foes[1]]]:[];
+      const foes=stage.zone.foes;
+      const extra=stage.room===1?[Array.from({length:5},(_,i)=>foes[(i*2)%foes.length])]:[];
       return {...stageProps,chapterTravel:'supply',waves:[...stage.waves,...extra]};
     }
     const maxLight=Math.round(stage.objective.maxLight*.90);
@@ -62,11 +63,16 @@ export function stageForRoute(stage,branches,seed,supplyChoice=false){
   if(openings&&waves.length){
     const [lead,...rest]=waves;
     const foes=stage.zone.foes,ambush=(stage.chapter+stage.room+2)%foes.length;
+    const maxWave=12+(stage.difficulty?.reinforcements??0)*2;
     waves=supplyChoice?[lead.slice(0,Math.max(2,lead.length-2)),...rest]:
-      lead.length<9?[[...lead,foes[ambush]],...rest]:[lead,[foes[ambush],foes[(ambush+1)%foes.length]],...rest];
+      lead.length<maxWave
+        ?[[...lead,...Array.from({length:Math.min(2,maxWave-lead.length)},(_,i)=>foes[(ambush+i)%foes.length])],...rest]
+        :[lead,[foes[ambush],foes[(ambush+1)%foes.length]],...rest];
   }
-  const positions=openings&&waves[0]?.length>stage.positions.length
-    ? [...stage.positions,{x:side*8.1,z:1.90}]:stage.positions;
+  const required=waves.reduce((max,wave)=>Math.max(max,wave.length),stage.positions.length);
+  const positions=required>stage.positions.length
+    ?[...stage.positions,...Array.from({length:required-stage.positions.length},(_,i)=>({x:side*(7.6-i*.4),z:1.90-(i%3)*1.6}))]
+    :stage.positions;
   return {...stageProps,waves,positions,hazard:stage.hazard==='cross'?'pounce':'cross',
     ...(openings&&supplyChoice?{chapterTravel:'expedient'}:{}),
     ...(isVisitor?{routeVisitor:entry,routePrize:'reroll'}:{})};

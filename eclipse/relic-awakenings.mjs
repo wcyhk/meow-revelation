@@ -8,7 +8,6 @@ import {hunterSignature} from './relic-hunt.mjs?v=skill-finish-1';
 import {moonSlashPattern} from './warden-moon-slash.mjs';
 import {moonPincerPreview} from './warden-moon-assist.mjs';
 import {wardenReinforcementMove,wardenReinforcementSpecs,wardenSummonPattern} from './warden-reinforcements.mjs?v=skill-finish-1';
-import {abyssalSporeBloom,prismCathedral,sandDjinn} from './spell-library.mjs';
 
 const TAU=Math.PI*2;
 const point=(o,a,d)=>({x:o.x+Math.cos(a)*d,z:o.z+Math.sin(a)*d});
@@ -377,7 +376,7 @@ export function castAwakening(game,context){
         const a=nodes[i],b=nodes[(i+1)%3];
         line(a,b,.78,.49,.52);
       });
-      schedule(.84,()=>burst(center,radius*1.08,1.92,1.2,prismCathedral));
+      schedule(.84,()=>burst(center,radius*1.08,1.92,1.2,'sacred-relic-descent'));
       break;
     }
     case 'capacitor': {
@@ -424,7 +423,7 @@ export function castAwakening(game,context){
       hero.relicGiantUntil=game.t+5;
       fx('crown',hero,{size:1.8,life:.85,y:3.75,lift:.92,spin:3});
       for(let i=0;i<8;i++)fx('stone',point(hero,i*TAU/8,1.16),{size:.47,y:.46,lift:.80,life:.65,spin:3});
-      burst(hero,3.15,1.65,2.35,sandDjinn);
+      burst(hero,3.15,1.65,2.35,'shockwave');
       break;
     case 'sweep': {
       playRelicBladeTrail(game,.64);
@@ -521,7 +520,7 @@ export function castAwakening(game,context){
         }
         if(victim)seed={x:victim.x,z:victim.z};
         fx('toxin',seed,{size:i===0?1.3:.71,y:.84,life:.40,lift:.72,spin:4});
-        burst(seed,i===0?1.62:1.12,.66,.28,i===0?abyssalSporeBloom:undefined);
+        burst(seed,i===0?1.62:1.12,.66,.28,i===0?'venom-pool':undefined);
       });
       break;
     }

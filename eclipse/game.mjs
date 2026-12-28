@@ -4,6 +4,7 @@ import {glossaryPanel} from './glossary-panel.mjs';
 import {guidedPractice} from './guided-practice.mjs';
 import {practiceEntry} from './practice-link.mjs';
 import {format, language, t as textForLocale} from './locale.mjs';
+import {bossMoveName,bossMoveNameMap} from './boss-vfx.mjs';
 import {bossMoveNames,monsterBattle,monsterCatalogue} from './monster-bestiary.mjs?v=boss-foundry-1';
 import {EncounterPlan} from './encounter-plan.mjs';
 import {BossTargeting,bossTargetHeading,isHostileBoss} from './boss-targeting.mjs';
@@ -111,6 +112,7 @@ import {blessingDetails,blessingSummary,briefingLines,colorExplanation,effectDet
   weaponDetailRows,weaponSummary,weaponTheme,weaponThemeInk} from './journey-copy.mjs';
 import {dismissWardenReinforcements,isWardenSummoner,resolveWardenSummon,rewardWardenReinforcement,
   wardenBoon,wardenReinforcementSpecs,wardenSummonPattern,wardenSummonReady} from './warden-reinforcements.mjs';
+import {beginBossTransform,idleInput,isBossTransforming,lockHeroDuringTransform,verticalMoveScale} from './boss-transform.mjs';
 
 const $ = id => document.getElementById(id);
 const TAU = Math.PI * 2;
@@ -571,7 +573,7 @@ export class Game {
 
   previewPracticeBoss(entry) {
     const dossier=bossDossier(entry,this.difficulty);
-    const names={...patterns,...bossMoveNames,...dossier.spec.moveLabels};
+    const names=bossMoveNameMap(dossier.spec);
     this.weaponViewer.dialog.querySelector('.boss-video-guide')?.remove();
     this.weaponViewer.showBoss(dossier,names,
       (view,dossier,action,signal)=>makeBossPractice(view,dossier,action,signal,this.audio));
@@ -1708,8 +1710,9 @@ export class Game {
   }
 
   spawnWaveEntry({kind,slot,omen}){
+    const positions=this.stage.positions;
     const {x,z}=kind==='boss'?{x:0,z:-3.2}:
-      this.worldExpedition?.exploration.wavePosition(slot)??this.stage.positions[slot];
+      this.worldExpedition?.exploration.wavePosition(slot)??positions[slot%positions.length];
     return this.spawn(kind,x+random(-.46,.46),z+random(-.46,.46),omen);
   }
 
@@ -1924,10 +1927,10 @@ export class Game {
     }
     if (h.rolling>0) {
       const previous=h.rush?{x:h.x,z:h.z}:null;
-      this.moveUnit(h,h.rollX*h.rollSpeed*dt,h.rollZ*h.rollSpeed*dt,.38);
+      this.moveUnit(h,h.rollX*h.rollSpeed*dt,h.rollZ*h.rollSpeed*verticalMoveScale*dt,.38);
       if (previous) rushHit(this,previous);
       h.rolling -= dt;
-      h.vx = h.rollX * 4; h.vz = h.rollZ * 4;
+      h.vx = h.rollX * 4; h.vz = h.rollZ * 4 * verticalMoveScale;
       const rehearsal=this.practiceRun?.rehearsal;
       if (h.rolling<=0) {
         if(h.rollOrigin&&!rehearsal)giftRoll(this,h.rollOrigin);
@@ -1946,7 +1949,7 @@ export class Game {
       const speed = h.moveSpeed*haste*handling*(h.snared>0?.57:1)*(input.guardSpeed??1);
       const drag = blend(movement>.07?18:22,dt);
       h.vx += (input.x*speed-h.vx)*drag;
-      h.vz += (input.z*speed-h.vz)*drag;
+      h.vz += (input.z*speed*verticalMoveScale-h.vz)*drag;
       this.moveUnit(h,h.vx*dt,h.vz*dt,.38);
       const canFight=!this.discovery;
       while (h.slash?.timing&&h.attackAge>=h.slash.timing.hits[h.slash.next].at) this.landSlash();
@@ -2226,7 +2229,7 @@ export class Game {
     h.link=null;
     const sustained=['boss','form','berserk','mirror','convert','summon'].includes(weapon.awakening?.kind);
     const cue=hunter?null:{weapon,aim:visualAim,source:link?'link':'skill',variant:!!variant,
-      name:variant?relicVariantName(weapon):weapon.skill,
+      name:variant?relicVariantName(weapon,variant):weapon.skill,
       until:this.t+(sustained||weapon.spell?.action==='minion'?8:4.6)};
     h.skillContact=cue;
     const release=(heading,look)=>{
@@ -2466,7 +2469,7 @@ export class Game {
   }
 
   hit(unit,amount,origin,knock,tint=this.weapon.tone,weight,report,source,school,strike) {
-    if(this.practiceRun?.rehearsal)return false;
+    if(this.practiceRun?.rehearsal||this.isBossTransforming())return false;
     const crossfire=source==='crossfire';
     const boon=source==='counter'||crossfire?0:wardenBoon(this.hero,this.t);
     const remembered=this.hero.combatMemory&&(this.expeditionSummary?.counters??0)>=3&&this.t-(unit.counterStagger??-Infinity)<1.3;
@@ -2570,32 +2573,31 @@ export class Game {
     return true;
   }
 
+  isBossTransforming() {
+    return isBossTransforming(this.enemies);
+  }
+
   advanceBossPhase(unit) {
     const primary=this.bossArena?.boss===unit;
     unit.bossPhase++;
-    unit.phaseGuard=.91;
     unit.step=Math.max(unit.step,unit.bossPhase);
-    const duration=primary?unit.spec.phaseTransition?.[unit.bossPhase-1]:0;
-    if(duration){
-      const phase=unit.bossPhase;
-      unit.phaseChange={phase,duration,elapsed:0,progress:0};
-      unit.phaseGuard=duration+.91;
-      if(unit.attack)unit.attack.interrupted=true;
-      unit.attack=unit.motion=unit.reaction=null;
-      unit.kx=unit.kz=unit.move=0;
-      this.hazards=this.hazards.filter(hazard=>{
-        if(hazard.owner!==unit)return true;
-        if(hazard.windup)hazard.windup.interrupted=true;
-        if(hazard.visual)this.view.removeProjectile(hazard.visual);
-        return false;
-      });
-      this.bossArena.transform(phase);
-      this.objective(phase===1?'銀輪正在碎裂':'血冠正在崩裂');
-      this.audio.impact('heavy','armor');
-      return;
-    }
+    const change=beginBossTransform(unit,primary,this.hero,this.buffered);
+    this.hazards=this.hazards.filter(hazard=>{
+      if(hazard.owner!==unit)return true;
+      if(hazard.windup)hazard.windup.interrupted=true;
+      if(hazard.visual)this.view.removeProjectile(hazard.visual);
+      return false;
+    });
     if(primary)this.bossArena.transform(unit.bossPhase);
-    this.releaseBossPhase(unit,primary);
+    if(change.cinematic){
+      this.objective(change.phase===1?'銀輪正在碎裂':'血冠正在崩裂');
+      this.audio.impact('heavy','armor');
+    }else{
+      this.view.bossCue(unit,'phase');
+      const terrain=primary?this.bossArena?.plan:null;
+      this.announce(...phaseBanner(unit.spec,unit.bossPhase,terrain,primary&&this.bossArena?.aftershock),2.0);
+      this.audio.boss(unit.spec.effect,true);
+    }
   }
 
   tickBossTransform(unit,dt) {
@@ -2604,29 +2606,34 @@ export class Game {
     const previous=change.progress;
     change.elapsed+=dt;
     change.progress=Math.min(1,change.elapsed/change.duration);
-    const fracture=change.phase===2?.24:.12;
-    if(previous<fracture&&change.progress>=fracture){
-      this.audio.impact('break','armor');
-      this.view.feedback.kick(.11,.28,Math.PI*.63);
+    if(change.cinematic){
+      const fracture=change.phase===2?.24:.12;
+      if(previous<fracture&&change.progress>=fracture){
+        this.audio.impact('break','armor');
+        this.view.feedback.kick(.11,.28,Math.PI*.63);
+      }
     }
     if(change.progress>=1){
+      const primary=this.bossArena?.boss===unit;
       unit.phaseChange=null;
-      unit.phaseGuard=.91;
-      this.bossArena.showMechanisms();
-      this.releaseBossPhase(unit,true);
+      unit.phaseGuard=change.cinematic?.91:.35;
+      if(primary)this.bossArena.showMechanisms();
+      this.releaseBossPhase(unit,primary,!change.cinematic);
     }
     return true;
   }
 
-  releaseBossPhase(unit,primary) {
+  releaseBossPhase(unit,primary,alreadyAnnounced=false) {
     separateFlame(this,unit);
     resolveEncounterElement(this,unit);
     const finisher=unit.bossPhase===2?unit.spec.lastFinishing??unit.spec.finishing:unit.spec.finishing;
     this.beginEnemyAttack(unit,finisher??unit.spec.attacks[0]);
-    this.view.bossCue(unit,'phase');
-    const terrain=primary?this.bossArena?.plan:null;
-    this.announce(...phaseBanner(unit.spec,unit.bossPhase,terrain,primary&&this.bossArena?.aftershock),2.0);
-    this.audio.boss(unit.spec.effect,true);
+    if(!alreadyAnnounced){
+      this.view.bossCue(unit,'phase');
+      const terrain=primary?this.bossArena?.plan:null;
+      this.announce(...phaseBanner(unit.spec,unit.bossPhase,terrain,primary&&this.bossArena?.aftershock),2.0);
+      this.audio.boss(unit.spec.effect,true);
+    }
   }
 
   deathOmen(unit) {
@@ -3405,19 +3412,24 @@ export class Game {
       this.stepDodgeRehearsal(this.practiceRun.rehearsal,dt,input);
       return;
     }
-    input=this.worldExpedition?.limitInput(input,this.buffered)??input;
-    const form=activeAwakening(this);
-    input=this.advancedCombat?.input(dt,input,form)??input;
-    input=this.combatAssist?.apply(input,{form})??input;
-    this.buffered.dodge = input.dodge ? .39 : this.buffered.dodge-dt;
-    if(input.dodge) this.buffered.dodgeDirection=input.dodgeDirection??null;
     const h=this.hero;
-    const coach=this.practiceRun?.coach;
-    if(input.spell)coach?.tap(this.readyLink(),!!input.spellAim?.drag,this.t);
-    const finishing=h.link?.pending||(h.combo===2&&h.comboLeft>0&&h.atk<.14&&(input.strike||this.buffered.strike>0));
-    this.buffered.spell = input.spell ? (form?.51:finishing?.96:.35) : this.buffered.spell-(this.hitstop>0?0:dt);
-    if(input.spell)this.buffered.spellAim=input.spellAim??null;
-    this.buffered.strike = input.strike ? Math.max(form?.51:.23,h.atk+.09) : this.buffered.strike-dt;
+    if(this.isBossTransforming()){
+      input=idleInput;
+      lockHeroDuringTransform(h,this.buffered,.25);
+    }else{
+      input=this.worldExpedition?.limitInput(input,this.buffered)??input;
+      const form=activeAwakening(this);
+      input=this.advancedCombat?.input(dt,input,form)??input;
+      input=this.combatAssist?.apply(input,{form})??input;
+      this.buffered.dodge = input.dodge ? .39 : this.buffered.dodge-dt;
+      if(input.dodge) this.buffered.dodgeDirection=input.dodgeDirection??null;
+      const coach=this.practiceRun?.coach;
+      if(input.spell)coach?.tap(this.readyLink(),!!input.spellAim?.drag,this.t);
+      const finishing=h.link?.pending||(h.combo===2&&h.comboLeft>0&&h.atk<.14&&(input.strike||this.buffered.strike>0));
+      this.buffered.spell = input.spell ? (form?.51:finishing?.96:.35) : this.buffered.spell-(this.hitstop>0?0:dt);
+      if(input.spell)this.buffered.spellAim=input.spellAim??null;
+      this.buffered.strike = input.strike ? Math.max(form?.51:.23,h.atk+.09) : this.buffered.strike-dt;
+    }
     if (this.hitstop>0) {
       this.fieldLantern?.tick(dt,{presses:input.attackPresses});
       this.hitstop-=dt;
@@ -3487,9 +3499,8 @@ export class Game {
     const form=activeAwakening(this);
     const nextMove=form?.deck.moves[form.deck.index%form.deck.moves.length];
     const unit=form&&(form.host??form.figure.unit);
-    const moveName=nextMove&&(unit.spec.moveLabels?.[nextMove]??bossMoveNames[nextMove]??patterns[nextMove]
-      ??(nextMove===moonSlashPattern?'月蝕連斬':nextMove===moonPincerPreview?'月蝕合圍':nextMove===wardenSummonPattern?'斷冠召影'
-        :nextMove==='relic-signature'?unit.spec.relicWeapon?.skill??'神器追討':nextMove));
+    const moveName=nextMove&&(bossMoveName(nextMove,unit.spec,unit.bossPhase??0)
+      ||unit.spec.moveLabels?.[nextMove]||bossMoveNames[nextMove]||patterns[nextMove]||nextMove);
     if(form)support=format('《0》 · 《1》 秒 · 下一招 《2》',textForLocale(unit.spec.name),
       Math.ceil(form.until-this.t),textForLocale(moveName??''));
     const badge=this.ui['field-support'];
@@ -3680,7 +3691,7 @@ export class Game {
     this.view.previewAim(!aim?null:form?awakeningMoveFootprint(this,aim)
       :this.expeditionKit?.footprint(this.hero,this.weapon,aim)??skillFootprint(this,aim),form?(form.host??form.figure.unit).spec.tint:this.weapon.tone);
     const shot=paused?null:this.combatCloseup;
-    const corner=this.comfort.current.steady&&!paused?(shot?.subject??this.enemies.find(unit=>unit.phaseChange)):null;
+    const corner=this.comfort.current.steady&&!paused?(shot?.subject??this.enemies.find(unit=>unit.phaseChange?.cinematic)):null;
     this.cornerShot.hidden=!corner;
     if(corner){
       const frame=corner.spec?.frame??heroFrames.recoil;
@@ -4703,7 +4714,7 @@ function makeWeaponPractice(view,weapon,kind,sound) {
       }
       if(hero.rolling>0){
         const from={x:hero.x,z:hero.z};
-        practice.moveUnit(hero,hero.rollX*hero.rollSpeed*dt,hero.rollZ*hero.rollSpeed*dt,.38);
+        practice.moveUnit(hero,hero.rollX*hero.rollSpeed*dt,hero.rollZ*hero.rollSpeed*verticalMoveScale*dt,.38);
         if(hero.rush)rushHit(practice,from);
         hero.rolling=Math.max(0,hero.rolling-dt);
         if(!hero.rolling)hero.rush=null;
@@ -4962,7 +4973,7 @@ function makeBossPractice(view,dossier,action,signal,sound) {
     controls.rollVector=null;
     const speed=h.moveSpeed*(h.snared>0?.57:1);
     h.vx=h.rolling>0?h.dx*h.rollSpeed:x/length*speed;
-    h.vz=h.rolling>0?h.dz*h.rollSpeed:z/length*speed;
+    h.vz=(h.rolling>0?h.dz*h.rollSpeed:z/length*speed)*verticalMoveScale;
     practice.moveUnit(h,h.vx*dt,h.vz*dt,.38);
     h.x=clamp(h.x,-10.5,10.5);
     h.z=clamp(h.z,-6.8,9.7);

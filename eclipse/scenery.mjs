@@ -41,7 +41,7 @@ import {bossCueProfile,bossEffect,bossEffectsFor,bossWarmEffects} from './boss-v
 import {AttackWarnings} from './attack-warnings.mjs?v=mobile-combat-ui-1';
 import {defaultWarningAppearance,warningAppearance,warningPatternGLSL,
   dangerColor,dangerEdge,allyColor,allyEdge,echoWarningInk,echoWarningEdge} from './hud-warning-style.mjs';
-import {CombatSpellFx} from './combat-spell-fx.mjs?v=library-alignment-1';
+import {CombatSpellFx,bossSpellTint} from './combat-spell-fx.mjs?v=library-alignment-1';
 import {relicVfx,relicVfxRadius} from './relic-vfx.mjs';
 import {spellAsset,threatSpellGeometry} from './spell-library.mjs';
 
@@ -1919,7 +1919,7 @@ export class Scenery {
     const radius=phase==='defeat'?2.55:2.7+(this.stage.dread??0)*.66;
     const {id,tint,effect,duration}=bossCueProfile(spec,phase,unit.bossPhase);
     this.shroud=phase==='entrance'?.72:phase==='defeat'?.36:.61;
-    this.spellLighting.emit(unit,{action:phase,element:effect,tint,radius,power:phase==='phase'?.94:.66});
+    this.spellLighting.emit(unit,{action:phase,element:effect,tint:bossSpellTint(tint),radius,power:phase==='phase'?.94:.66});
     this.libraryCast(id,'area',unit,radius,tint,effect,{boss:true,primary:phase==='phase',duration});
     this.shake=Math.max(this.shake,phase==='entrance'?.21:.32);
   }
@@ -2042,11 +2042,13 @@ export class Scenery {
   }
 
   threatImpact(hazard) {
-    const {kind,radius,tint,effect}=hazard;
+    const {kind,radius,tint,effect,owner}=hazard;
     const phase=wardenThreatPhase(hazard);
     this.bossSpell(hazard);
     const look=phase===null?null:wardenStrikeLook(phase);
-    this.spellLighting.emit(hazard,{action:kind,element:look?.light??effect,tint:look?.tint??tint,radius,
+    const lightTint=look?.tint??tint;
+    this.spellLighting.emit(hazard,{action:kind,element:look?.light??effect,
+      tint:owner?.kind==='boss'?bossSpellTint(lightTint):lightTint,radius,
       power:look?.power??.68,sourceHeight:true});
   }
 
@@ -2081,18 +2083,19 @@ export class Scenery {
 
   makeProjectile(x,z,tint,effect,pattern,flight) {
     const disc=pattern==='coins';
+    const drawTint=flight?.hazard?.owner?.kind==='boss'?bossSpellTint(tint):tint;
     const profile=disc?null:projectileProfiles[pattern==='feathers'?'feather':effect];
     const geometry=disc?this.coinShape:profile?.shape??this.projectileShape;
     const dart=new T.Mesh(geometry,new T.MeshStandardMaterial({
-      color:tint,emissive:tint,emissiveIntensity:disc?.39:.56,metalness:disc?.57:.16,roughness:disc?.33:.44,
+      color:drawTint,emissive:drawTint,emissiveIntensity:disc?.39:.56,metalness:disc?.57:.16,roughness:disc?.33:.44,
     }));
     dart.userData={disc,tail:Boolean(profile)};
     if(profile)dart.scale.set(profile.stretch,profile.width,profile.width);
-    const glow=new T.Sprite(new T.SpriteMaterial({map:this.halo,color:tint,opacity:.83,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+    const glow=new T.Sprite(new T.SpriteMaterial({map:this.halo,color:drawTint,opacity:.83,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
     glow.scale.setScalar(profile?.glow??.89);
     dart.add(glow);
     if (dart.userData.tail) {
-      const trail=new T.Mesh(this.motion.jet,new T.MeshBasicMaterial({color:tint,side:T.DoubleSide,
+      const trail=new T.Mesh(this.motion.jet,new T.MeshBasicMaterial({color:drawTint,side:T.DoubleSide,
         transparent:true,depthWrite:false,opacity:.42,blending:T.AdditiveBlending}));
       trail.position.set(-.54,.03,0);
       trail.scale.set(.61,.65,1.11);

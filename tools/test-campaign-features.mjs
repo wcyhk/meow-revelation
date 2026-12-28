@@ -25,7 +25,7 @@ for(const mode of Object.values(difficulties)){
     assert.ok(watch.some((stage,index)=>stage.props.length>corridor[index].props.length));
     assert.ok(rift.some((stage,index)=>stage.props.length>corridor[index].props.length));
     assert.ok(rift.some((stage,index)=>stage.waves.flat().length>corridor[index].waves.flat().length));
-    assert.ok(rift.every(stage=>stage.waves.every(wave=>wave.length<=9)));
+    assert.ok(rift.every(stage=>stage.waves.every(wave=>wave.length<=12+(mode.reinforcements??0)*2)));
     const fixedBoss=stages[floor+4];
     assert.strictEqual(stageForRoute(fixedBoss,{[floor]:'rift'},seed),fixedBoss);
     assert.deepEqual(rift,corridor.map(stage=>stageForRoute(stage,{[floor]:'rift'},seed)));

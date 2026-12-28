@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {arms} from '../eclipse/armory.mjs';
 import {catalogue} from '../eclipse/locale-catalogue.mjs';
 import {castRelic,updateRelicCompanions} from '../eclipse/relic-cast.mjs';
-import {bansheeRequiem,spellAsset,spellAssets} from '../eclipse/spell-library.mjs';
+import {relicVfx} from '../eclipse/relic-vfx.mjs';
+import {spellAsset,spellAssets,spellEffectName} from '../eclipse/spell-library.mjs';
 
 const layout={x:3,z:0};
 const unit=(x,z,kind='imp',hp=900)=>({x,z,kind,hp,age:1,spec:{hp},kx:0,kz:0});
@@ -142,7 +143,7 @@ const bats=fixture('bat-cane');
 bats.game.view.relicArea=(weapon,where,radius,{asset})=>bats.game.view.libraryCast(asset,'area',where,radius,weapon.tone,weapon.element);
 bats.cast();bats.stepTo(.85);
 assert.equal(bats.visuals.filter(id=>id==='shadow-glaive').length,3,'each flock has a catalogue projectile');
-assert.equal(bats.visuals.filter(id=>id===bansheeRequiem).length,1,'the original Chiro impact finishes the flock');
+assert.equal(bats.visuals.filter(id=>id==='energy-vortex').length,1,'the 00GameDevs vortex impact finishes the flock');
 assert.ok(bats.hits.some(({target})=>target===bats.boss),'the flock keeps dealing damage');
 
 const tripwire=fixture('han-spear'),liveWires=[];
@@ -168,8 +169,13 @@ for(const wall of [{weapon:'xuanming',markers:1,parts:5,asset:'ice-shield-study'
   for(const m of markers)assert.ok(m.shape==='line'&&m.length>2*m.width&&m.duration>0);
 }
 
-assert.equal(new Set(arms.map(arm=>arm.skill)).size,73,'all registered relics have separately named skills');
-for(const {game} of [reflection,terrain,reel,...['oni-bow','turtle-bow','zhurong-axe','snake','western-rifle'].map(fixture)]){
-  for(const key of ['skill','detail'])assert.equal(catalogue[game.weapon[key]].filter(Boolean).length,3,game.weapon.id+' translated '+key);
+for(const arm of arms){
+  const assetId=relicVfx[arm.id]?.[0];
+  assert.equal(arm.skill,spellEffectName(assetId),arm.id+' skill name matches 00GameDevs library');
+  const meta=spellAssets.get(assetId);
+  assert.ok(meta?.name?.zh&&meta?.name?.en,arm.id+' library effect has zh and en names');
 }
-console.log('Relic phantasms: reflect and fallback, terrain scaling, roll trigger, five familiars, distinct library cues and four-language copy passed.');
+for(const {game} of [reflection,terrain,reel,...['oni-bow','turtle-bow','zhurong-axe','snake','western-rifle'].map(fixture)]){
+  assert.equal(catalogue[game.weapon.detail].filter(Boolean).length,3,game.weapon.id+' translated detail');
+}
+console.log('Relic phantasms: reflect and fallback, terrain scaling, roll trigger, five familiars, distinct library cues and unified library names passed.');

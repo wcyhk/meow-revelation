@@ -1,5 +1,3 @@
-import {chiroForRelic} from './spell-library.mjs';
-
 // Each primary effect belongs to one relic. Lane effects use the cast direction;
 // land effects start at the first real impact, or at the aimed spot on a miss.
 export const relicVfx = {
@@ -54,8 +52,7 @@ export const practiceHighlights=['nether-bow','seven-blade','earth-beads'];
 
 export function practiceRelicForEffect(effect){
   const entries=Object.entries(relicVfx);
-  return Object.entries(chiroForRelic).find(([,asset])=>asset===effect)?.[0]
-    ??entries.find(([,config])=>config[0]===effect)?.[0]
+  return entries.find(([,config])=>config[0]===effect)?.[0]
     ??entries.find(([,config])=>config[2]===effect)?.[0];
 }
 

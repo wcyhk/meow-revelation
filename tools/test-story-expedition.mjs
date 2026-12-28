@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import {ending} from '../eclipse/campaign.mjs?v=story-repair-1';
-import {enemySpec,stages} from '../eclipse/expedition.mjs?v=execution-guards-1';
-import {JourneyCheckpoints} from '../eclipse/journey-checkpoints.mjs?v=journey-expansion-1';
-import {epilogueLines,expeditionDialogue,replayChapter,rescueListeningAt,StoryLedger,storyWitness} from '../eclipse/story-expedition.mjs';
-import {ZoneRules,zoneInlay,zoneRules} from '../eclipse/zone-rules.mjs';
+globalThis.location=new URL('http://localhost/?lang=zh-Hant');
+const {ending}=await import('../eclipse/campaign.mjs?v=story-repair-1');
+const {enemySpec,stages}=await import('../eclipse/expedition.mjs?v=execution-guards-1');
+const {JourneyCheckpoints}=await import('../eclipse/journey-checkpoints.mjs?v=journey-expansion-1');
+const {epilogueLines,expeditionDialogue,replayChapter,rescueListeningAt,StoryLedger,storyWitness}=await import('../eclipse/story-expedition.mjs');
+const {ZoneRules,zoneInlay,zoneRules}=await import('../eclipse/zone-rules.mjs');
 
 const hero={x:0,z:0,vx:0,vz:0,ward:0,spellCool:3,rollSpeed:13.6,rollCool:1.2,rolling:0};
 const effects=[],sound=[];
@@ -131,4 +132,5 @@ assert.equal(checkpoints.save(entry),true);
 assert.deepEqual(new JourneyCheckpoints(storage).data.latest.storyWitness,witness);
 assert.equal(checkpoints.save({...entry,storyWitness:{rescued:['bad-id'],lanterns:[]}}),false);
 assert.equal(checkpoints.save({...entry,storyWitness:undefined}),true);
+delete globalThis.location;
 console.log('10 zone rules, movement-only echo, optional rescues, guild continuity, read-only replay, ending variation and old/new saves passed.');

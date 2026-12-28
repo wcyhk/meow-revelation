@@ -1,3 +1,5 @@
+import {bossMoveName} from './boss-vfx.mjs';
+
 export const enemies = {
   imp: {name:'裂石妖',frame:3,height:1.71,hp:34,speed:3.3,reach:1.65,radius:1.48,time:.58,hurt:10,mass:.70,attacks:['burst','pounce'],effect:'stone',tint:0xffbb82},
   cultist: {name:'提燈祭徒',frame:4,height:2.02,hp:42,speed:2.1,reach:6.5,radius:1.42,time:1.02,hurt:11,mass:.95,attacks:['marked','barrage'],ranged:4.3,effect:'fire',tint:0xffb267},
@@ -49,17 +51,23 @@ export const wardens = [
 ];
 
 export const chapterAttacks = [
-  {effect:'feather',form:'赤羽吞月',finishing:'feathers',moveLabels:{feathers:'楓刃飛札'},attacks:['feathers','pounce','marked','cross']},
-  {effect:'water',form:'溺骨出水',finishing:'ring',moveLabels:{ring:'雙蓮回潮'},attacks:['ring','gravity','barrage','cross']},
-  {effect:'ice',form:'鐘聲無面',finishing:'cross',lastFinishing:'lance',moveLabels:{cross:'裂冰十字',lance:'鐘槍破霜'},attacks:['icicles','cross','lance','ring']},
-  {effect:'fire',form:'熔骨火魔',finishing:'cinders',lastFinishing:'sweep',moveLabels:{cinders:'雙爐熔道',sweep:'鑄焰橫斬'},attacks:['cinders','sweep','burst','summon']},
-  {effect:'web',form:'白面千絲',finishing:'web',lastFinishing:'prison',moveLabels:{web:'封碑落絲',prison:'葬紗四角'},attacks:['web','prison','summon','spiral']},
-  {effect:'gold',form:'空甲噬骨',finishing:'coins',lastFinishing:'ring',moveLabels:{coins:'千鑰飛錢',ring:'金庫外鎖'},attacks:['coins','ring','summon','sweep']},
-  {effect:'blood',form:'吞日空殼',finishing:'eclipse',lastFinishing:'lance',moveLabels:{eclipse:'日輪合蝕',lance:'日晷穿影'},attacks:['pounce','lance','gravity','eclipse']},
-  {effect:'root',form:'枯骨蔓生',finishing:'spiral',lastFinishing:'roots',moveLabels:{spiral:'孢潮迴旋',roots:'寄根穿地'},attacks:['roots','spiral','gravity','summon']},
-  {effect:'void',form:'百眼展翼',finishing:'eclipse',lastFinishing:'gravefan',moveLabels:{eclipse:'黑翼蔽月',gravefan:'碎窗蝶翎'},attacks:['eclipse','blink','feathers','prison','gravefan']},
+  {effect:'feather',form:'赤羽吞月',finishing:'feathers',moveLabels:{feathers:bossMoveName('feathers',{effect:'feather'})},attacks:['feathers','pounce','marked','cross']},
+  {effect:'water',form:'溺骨出水',finishing:'ring',moveLabels:{ring:bossMoveName('ring',{effect:'water'})},attacks:['ring','gravity','barrage','cross']},
+  {effect:'ice',form:'鐘聲無面',finishing:'cross',lastFinishing:'lance',moveLabels:{cross:bossMoveName('cross',{effect:'ice'}),lance:bossMoveName('lance',{effect:'ice'})},attacks:['icicles','cross','lance','ring']},
+  {effect:'fire',form:'熔骨火魔',finishing:'cinders',lastFinishing:'sweep',moveLabels:{cinders:bossMoveName('cinders',{effect:'fire'}),sweep:bossMoveName('sweep',{effect:'fire'})},attacks:['cinders','sweep','burst','summon']},
+  {effect:'web',form:'白面千絲',finishing:'web',lastFinishing:'prison',moveLabels:{web:bossMoveName('web',{effect:'web'}),prison:bossMoveName('prison',{effect:'web'})},attacks:['web','prison','summon','spiral']},
+  {effect:'gold',form:'空甲噬骨',finishing:'coins',lastFinishing:'ring',moveLabels:{coins:bossMoveName('coins',{effect:'gold'}),ring:bossMoveName('ring',{effect:'gold'})},attacks:['coins','ring','summon','sweep']},
+  {effect:'blood',form:'吞日空殼',finishing:'eclipse',lastFinishing:'lance',moveLabels:{eclipse:bossMoveName('eclipse',{effect:'blood'}),lance:bossMoveName('lance',{effect:'blood'})},attacks:['pounce','lance','gravity','eclipse']},
+  {effect:'root',form:'枯骨蔓生',finishing:'spiral',lastFinishing:'roots',moveLabels:{spiral:bossMoveName('spiral',{effect:'root'}),roots:bossMoveName('roots',{effect:'root'})},attacks:['roots','spiral','gravity','summon']},
+  {effect:'void',form:'百眼展翼',finishing:'eclipse',lastFinishing:'gravefan',moveLabels:{eclipse:bossMoveName('eclipse',{effect:'void'}),gravefan:bossMoveName('gravefan',{effect:'void'})},attacks:['eclipse','blink','feathers','prison','gravefan']},
   {effect:'blood',form:'血冠裂面',finishing:'eclipse',lastFinishing:'moonSlash',phaseTransition:[2.1,2.65],finalWarden:true,
     entrance:{tint:0xc0e4ff,effect:'gold'},
-    moveLabels:{eclipse:'萬名之蝕',cinders:'血冠裂地',moonSlash:'月蝕連斬',moonPincer:'月蝕合圍',wardenSummon:'殘影召喚'},
+    moveLabels:{
+      eclipse:bossMoveName('eclipse',{effect:'blood',finalWarden:true},0),
+      cinders:bossMoveName('cinders',{effect:'blood',finalWarden:true},0),
+      moonSlash:bossMoveName('moonSlash',{effect:'blood',finalWarden:true},2),
+      moonPincer:bossMoveName('moonPincer',{effect:'blood',finalWarden:true},2),
+      wardenSummon:bossMoveName('wardenSummon',{effect:'blood',finalWarden:true},2),
+    },
     attacks:['eclipse','cleave','spiral','summon','sweep','lance','jaws','toll','cinders']},
 ];

@@ -50,52 +50,27 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
-// 霜晶飛矢 / Frostcrystal Dart
-// Three.js 0.187.0 / WebGL2 / SRGBColorSpace / NoToneMapping
-// 將 group 加入場景，在既有遊戲循環呼叫 update(deltaSeconds)，結束時 dispose()。
-// 建立後起始 → 持續；由遊戲碰撞呼叫 hit(worldPosition?, worldNormal?)，或 stop() 自然收尾。
-// hit() 預設從彈體前端觸發；指定世界座標時將前端對準接觸點，根物件中心可能偏移。
-// 持續 update 至 finished 後 dispose()；phase 提供階段。reset() 保留目前位置。
-// 單次效果自行結束；不包含碰撞判斷或網站自動展示排程。
-// size 控制核心或草葉尺寸；speed 控制視覺動畫速度；detail 控制裝飾或筆觸強度。
-// quantity 僅用於支援款的主體總數／每輪數量；density 控制裝飾粒子或植被密度。
-// spread 僅用於支援款的散布範圍，預設值見 defaultOptions；不改主體大小、數量或演出時間。
-// 無外部貼圖；Fireball 的 render 包含光暈合成，其他素材依各自說明。不同渲染設定可能影響外觀。
-
+// 霜晶飛矢 / Frostcrystal Dart — Three.js r187 / WebGL1 & WebGL2 (Zero-FBO Single-Pass).
+// Add fx.group at ground level (+Y up), call fx.update(deltaSeconds), and render normally with renderer.render(scene,camera).
+// Optional during loading: await fx.prewarm(renderer,camera,scene) for zero first-cast shader compile hitch.
+// Optional 3D combat aiming: fx.aim(origin, target, { scaleToDistance: true, groundY: 0 }) aligns flight and keeps ground decals flat on groundY.
+// Zero-allocation pooling: fx.recycle(nextOptions) resets in place for rapid casting.
+// Deterministic 4.8-second 4-act timeline at speed 1: 6-fold cryo-forge sigil & lance formation (0-0.85s), hypersonic glacial flight with helical frost ribbons & ground rime wake (0.85-2.15s), piercing impact burst with 18-spire crystal crown & curved frost-fracture obsidian crater (2.15-3.35s), and diamond-dust sublimation dissolve (3.35-4.80s).
+// Supports quality:'high'|'medium'|'low', color (crystal & ground frost primary, default #4ee8ff), secondaryColor (aurora & rim accent, default #8b5cf6), intensity, crystalSharpness, trailIntensity, impactScale, density, and glowIntensity.
+// seek(seconds) samples visual time deterministically; reset() replays; dispose() releases owned GPU resources. Procedural DataTextures only; zero offscreen FBOs, no camera shake or external assets.
 import * as THREE from "../../../three.min.mjs";
-import {__vfxModule} from './runtime-425eeb97bf8b8465.mjs';
-const createEffect = __vfxModule.createEffect;
+import {__vfxModule} from './runtime-ded1ef8f553f6bbc.mjs';
+const FROSTCRYSTAL_DART_DEFAULTS = __vfxModule.FROSTCRYSTAL_DART_DEFAULTS;
+const FROSTCRYSTAL_DART_DURATION = __vfxModule.FROSTCRYSTAL_DART_DURATION;
+const FROSTCRYSTAL_DART_TIMING = __vfxModule.FROSTCRYSTAL_DART_TIMING;
+const clearFrostcrystalDartCache = __vfxModule.clearFrostcrystalDartCache;
+const createFrostcrystalDartEffect = __vfxModule.createFrostcrystalDartEffect;
+const deriveFrostcrystalDartPalette = __vfxModule.deriveFrostcrystalDartPalette;
+const evalDartHeadX = __vfxModule.evalDartHeadX;
+const evalFlightProgress = __vfxModule.evalFlightProgress;
+const normalizeFrostcrystalDartOptions = __vfxModule.normalizeFrostcrystalDartOptions;
+const renderFrostcrystalEffects = __vfxModule.renderFrostcrystalEffects;
 
-
-const preset = {
-  "id": "ice-shard",
-  "lifecycle": {
-    "start": 0.35,
-    "end": 0.8
-  },
-  "name": "霜晶飛矢",
-  "english": "Frostcrystal Dart",
-  "category": "projectile",
-  "color": "#b3dcff",
-  "description": "一簇尖冰向前飛，身後掉落旋轉的小冰塊與細霜。",
-  "tags": "冰 魔法 射擊 冰晶彈 Ice shard",
-  "maxParticles": 512,
-  "kind": 0,
-  "variant": 2,
-  "duration": 5,
-  "burst": false,
-  "seed": 27561,
-  "schools": [
-    "ice"
-  ]
-};
-export const defaultOptions = {
-  "speed": 1,
-  "detail": 1,
-  "color": "#b3dcff",
-  "size": 1,
-  "density": 0.5
-};
-export default function createVFX(options = {}) {
-  return createEffect(preset, { ...defaultOptions, ...options });
-}
+export {FROSTCRYSTAL_DART_TIMING,FROSTCRYSTAL_DART_DEFAULTS,deriveFrostcrystalDartPalette,normalizeFrostcrystalDartOptions,clearFrostcrystalDartCache};
+export const defaultOptions={"color":"#4ee8ff","secondaryColor":"#8b5cf6","size":1,"speed":1,"intensity":1.05,"crystalSharpness":1.15,"trailIntensity":1,"impactScale":1,"density":1,"glowIntensity":1,"quality":"high"};
+export default function createVFX(options={}){return createFrostcrystalDartEffect({"id":"ice-shard","seed":27561,"lifecycle":{"start":0.85,"end":1.45}},{...defaultOptions,...options});}

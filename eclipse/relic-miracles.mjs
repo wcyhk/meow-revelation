@@ -1,7 +1,6 @@
 import {awakeningFx,relicWallFootprint} from './relic-awakening-fx.mjs?v=forged-arsenal-1';
 import {strongestSummonTarget,summonEnemy,summonGap as distance} from './summon-combat.mjs';
 import {playNativeShot} from './native-weapon-effects.mjs';
-import {bansheeRequiem,chronoFracture} from './spell-library.mjs';
 
 const PI=Math.PI;
 const angle=(a,b)=>Math.atan2(b.z-a.z,b.x-a.x);
@@ -149,7 +148,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
         const from=position(hero);
         if(placeHero(anchor))hero.hp=Math.min(hero.maxHp,hero.hp+Math.max(0,hp-hero.hp)*.5);
         trace('glass',from,anchor,.25,1.1,1);
-        circle(anchor,2.45,2.24,1.46,chronoFracture);
+        circle(anchor,2.45,2.24,1.46,'arcane-matrix');
       });
       break;
     }
@@ -215,7 +214,7 @@ export function castMiracle(game,{origin,center,bearing,range,strike,burst,sched
           {target:lift(center,.55),travelSeconds});
         schedule(travelSeconds,()=>line(center,start,1.02,.97,-1.34,undefined,false));
       }));
-      schedule(.66,()=>circle(center,2.56,1.68,.50,bansheeRequiem));
+      schedule(.66,()=>circle(center,2.56,1.68,.50,'energy-vortex'));
       break;
     case 'paused-shots':
       fx('hourglass',center,{y:.22,size:2.26,life:1.57,spin:1.18});

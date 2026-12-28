@@ -3,7 +3,7 @@ import * as T from '../three.min.mjs';
 import {arms} from '../eclipse/armory.mjs';
 import {invokeArm} from '../eclipse/combat.mjs';
 import {CombatSpellFx} from '../eclipse/combat-spell-fx.mjs';
-import {auroraLeviathan,chiroForRelic,cryoDendriteNova,solarLotus,spellAsset,spellAssets,spellLoaders,threatSpellGeometry} from '../eclipse/spell-library.mjs';
+import {spellAsset,spellAssets,spellEffectName,spellLoaders,threatSpellGeometry} from '../eclipse/spell-library.mjs';
 import {relicVfx} from '../eclipse/relic-vfx.mjs';
 import {updateRelicCompanions} from '../eclipse/relic-cast.mjs';
 
@@ -43,9 +43,9 @@ const showFallback=new CombatSpellFx(new T.Scene(),true);
 const attempted=[];
 showFallback.load=id=>{attempted.push(id);return Promise.resolve(null);};
 showFallback.modules.set('tidal-surge',()=>({group:new T.Group(),update(){},dispose(){}}));
-assert.ok(showFallback.cue(auroraLeviathan,{x:1,z:-2},2,.84,undefined,null,false));
-assert.deepEqual(attempted,[auroraLeviathan]);
-assert.equal(showFallback.active[0].id,'tidal-surge','A missing Chiro texture uses the 00 water effect');
+assert.ok(showFallback.cue('tidal-surge',{x:1,z:-2},2,.84,undefined,null,false));
+assert.deepEqual(attempted,[]);
+assert.equal(showFallback.active[0].id,'tidal-surge');
 showFallback.dispose();
 
 const arc=new T.Vector3(-3.25,.54,1.74),end=new T.Vector3(2.4,.54,-4.23);
@@ -96,7 +96,8 @@ function run(weapon,dx,dz){
     if(options.target)assert.ok(real(options.target),weapon.id+' finite target');
     const metadata=spellAssets.get(asset);
     assert.equal(metadata?.type,'scene-object',weapon.id+' uses an exported library effect');
-    assert.ok(['00gamedevs','chiro-vfx'].includes(metadata.source)&&spellLoaders[asset],weapon.id+' has an approved source');
+    assert.equal(metadata?.source,'00gamedevs',weapon.id+' uses pure 00GameDevs source');
+    assert.ok(spellLoaders[asset],weapon.id+' has an active loader');
     if(shape==='line')assert.ok(metadata.methods.includes('setEndpoints')||metadata.methods.includes('setSweepPath'));
     if(shape==='projectile')assert.ok(metadata.methods.includes('setDirection'));
     runtime.push({asset,shape,where,radius,options,time:game.t});
@@ -143,14 +144,9 @@ function run(weapon,dx,dz){
     while(sorted[0]?.at<=game.t)sorted.shift().callback();
     updateRelicCompanions(game,.033);
   }
+  assert.equal(weapon.skill,spellEffectName(relicVfx[weapon.id][0]),weapon.id+' skill name matches 00GameDevs library');
   assert.ok(runtime.length,weapon.id+' must produce its library-based visual through a real cast');
-  if(chiroForRelic[weapon.id]){
-    const native=runtime.filter(cue=>cue.asset===chiroForRelic[weapon.id]);
-    assert.equal(native.length,1,weapon.id+' casts its own Chiro effect');
-    assert.ok(damage.some(hit=>Math.hypot(hit.at.x-native[0].where.x,hit.at.z-native[0].where.z)<1e-5),
-      weapon.id+' renders its Chiro effect at the actual strike');
-  }
-  const signature={qilin:auroraLeviathan,flameblade:solarLotus,frostlute:cryoDendriteNova}[weapon.id];
+  const signature={qilin:'tidal-surge',flameblade:'fire-god-sword',frostlute:'ice-shatter'}[weapon.id];
   if(signature){
     assert.equal(runtime.filter(cue=>cue.asset===signature).length,1);
     assert.equal(runtime.at(-1).asset,signature);

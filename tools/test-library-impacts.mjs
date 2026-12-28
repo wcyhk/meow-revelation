@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import * as T from '../three.min.mjs';
 import {arms} from '../eclipse/armory.mjs';
 import {BattleImpactFrame} from '../eclipse/combat-library-effects.mjs';
-import {CombatSpellFx} from '../eclipse/combat-spell-fx.mjs';
+import {CombatSpellFx,bossSpellTint} from '../eclipse/combat-spell-fx.mjs';
 import {spellAsset,spellLoaders} from '../eclipse/spell-library.mjs';
 
 globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
@@ -120,7 +120,7 @@ assert.equal(slash.group,warmedGroup,'The incoming cleave draws its preloaded me
 assert.equal(creations,1);
 assert.equal(slash.options.density,.16);
 assert.equal(slash.options.size,burst.effectSize(4.55));
-assert.equal(slash.options.color,'#ff7959');
+assert.equal(slash.options.color,`#${bossSpellTint(0xff7959).toString(16).padStart(6,'0')}`);
 assert.deepEqual(slash.path,[[0,0,0],[3,0,4]]);
 burst.dispose();
 
@@ -257,7 +257,8 @@ for(let replay=0;replay<3;replay++){
     assert.ok(tribunalHits.play(id,{x,y:.25,z:1},radius,.9,tint,null,false,{...options,primary:true}));
     const {effect}=tribunalHits.active.at(-1);
     assert.equal(effect.settings.size,tribunalHits.effectSize(radius));
-    assert.equal(effect.settings.color,'#'+tint.toString(16));
+    const expectedTint=options.boss?bossSpellTint(tint):tint;
+    assert.equal(effect.settings.color,'#'+expectedTint.toString(16).padStart(6,'0'));
     if(options.target)assert.deepEqual(effect.endpoints,[[x,.25,1],[4,.63,-3]]);
   }
   tribunalHits.update(4);

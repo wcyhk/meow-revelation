@@ -1,4 +1,5 @@
 import {t as textForLocale} from './locale.mjs';
+import {bossMoveName,bossMoveNameMap} from './boss-vfx.mjs';
 import * as T from '../three.min.mjs';
 import {armLighting,borrowForge,recycleForge,retainedForge} from './armory.mjs?v=emberlight-1';
 import {MotionArt} from './motion-art.mjs?v=forged-arsenal-1';
@@ -313,7 +314,7 @@ export class WeaponViewer {
     this.dossier=dossier;
     this.boss=spec;
     this.weapon=null;
-    this.moveNames={...names,...spec.moveLabels};
+    this.moveNames={...names,...bossMoveNameMap(spec)};
     const model=spec.bestiary??spec.model;
     this.motionNames=model?{
       entrance:'出場',travel:['dragon','bird','wasp'].includes(model.family)?'飛行':'移動',hit:'受擊',defeat:'倒地',
@@ -773,7 +774,7 @@ export class WeaponViewer {
     for(const control of this.pincerRoster.children)control.setAttribute('aria-pressed',String(control.dataset.echo===String(settings.floor)));
     for(const control of this.pincerModes.children)control.setAttribute('aria-pressed',String(control.dataset.exercise===settings.mode));
     const echo=this.pincerChoices.find(choice=>choice.sourceFloor===settings.floor);
-    this.pincerMove.textContent=textForLocale(echo.moveLabels[echo.reinforcementMove]);
+    this.pincerMove.textContent=textForLocale(bossMoveName(echo.reinforcementMove,echo)||echo.moveLabels[echo.reinforcementMove]);
     this.practice?.configure(settings);
     this.resumePlayback();
   }

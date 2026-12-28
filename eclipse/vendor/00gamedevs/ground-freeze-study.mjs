@@ -52,17 +52,17 @@ THE SOFTWARE.
 */
 // 地面冰封 / Ground Ice Eruption — Three.js r187, WebGL2.
 // Add fx.group, update(deltaSeconds), then fx.render(renderer,scene,camera).
+// Optional cold-start elimination: await fx.prewarm(renderer,camera,scene).
 // render REPLACES renderer.render; call once per scene/frame, including all ice instances.
-// SRGBColorSpace + NoToneMapping; opaque full-frame output. No host composer required.
-// Bloom uses four lazy render targets and keeps opaque mesh occlusion. Transparent
-// environment surfaces do not occlude bloom; stacked postprocessing/alpha output not supported.
+// Supports default canvas or host WebGLRenderTarget / EffectComposer pipelines (SRGBColorSpace + NoToneMapping).
+// Bloom uses three half-res lazy render targets with opaque mesh occlusion and idle-frame fast-path.
 // XZ ground / +Y up. Lance flies +X into (2.6,1.5,0); shield hits are an authored demo script.
 // No collision, damage, input, automatic loop, terrain editing or external texture fetch.
 // Color, bloom, shiny, size and speed preserve time. reset replays the same fixed seed.
 // dispose releases only effect-owned resources and lazy bloom targets; later calls are inert.
 import * as THREE from "../../../three.min.mjs";
 import * as __vfxDependency1 from "./pass.mjs";
-import {__vfxModule} from './runtime-b5b1addcbc82ae91.mjs';
+import {__vfxModule} from './runtime-c74fe4eb74e7b004.mjs';
 const createIceMagic = __vfxModule.createIceMagic;
 
 export const defaultOptions={"size":1,"speed":1,"bloom":1.1,"shiny":1,"color":"#d4e8ed"};

@@ -1,0 +1,95 @@
+name: Sync 00GameDevs VFX library
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Sync upstream 00GameDevs catalog
+        id: sync
+        run: |
+          node tools/sync-00gamedevs.mjs | tee /tmp/sync-log.txt
+      - name: Detect library changes
+        id: diff
+        run: |
+          if [ -n "$(git status --porcelain -- eclipse/vendor/00gamedevs)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Stage library and rebuild offline manifest
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git add -A eclipse/vendor/00gamedevs
+          node tools/build-offline.mjs
+          git add offline-assets.js
+      - name: Verify combat, localization and save contracts
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          node tools/test-library-alignment.mjs
+          node tools/test-relic-variants.mjs
+          node tools/test-relic-phantasms.mjs
+          node tools/test-boss-vfx.mjs
+          node tools/test-boss-transform-and-movement.mjs
+          node tools/test-branch-skill-effects.mjs
+          node tools/test-native-weapon-effects.mjs
+          node tools/test-library-impacts.mjs
+          node tools/test-attack-warning-fill.mjs
+          node tools/test-battlefield-input.mjs
+          node tools/test-combat-expansion.mjs
+          node tools/test-combat-assist.mjs
+          node tools/test-boss-armor-impact.mjs
+          node tools/test-adaptive-score.mjs
+          node tools/test-boss-ground-motion.mjs
+          node tools/test-playthrough-localization.mjs
+          node tools/test-weapon-handling.mjs
+          node tools/test-forest-campaign.mjs
+      - name: Assemble and verify the public game
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          node tools/package-pages.mjs . "$RUNNER_TEMP/meow-pages"
+          node tools/check-original-release.mjs "$RUNNER_TEMP/meow-pages"
+      - name: Commit and push synced library
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          SUMMARY="$(grep '^SYNCED ' /tmp/sync-log.txt | head -n 1 || echo 'Sync 00GameDevs VFX library')"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "chore: sync 00GameDevs VFX library" -m "$SUMMARY"
+          git push origin HEAD:main
+      - name: Upload Pages artifact
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/meow-pages
+
+  deploy:
+    needs: sync
+    if: needs.sync.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the game
+        id: deployment
+        uses: actions/deploy-pages@v4

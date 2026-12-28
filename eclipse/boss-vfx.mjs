@@ -1,6 +1,6 @@
 import {relicVfx} from './relic-vfx.mjs';
 import {feintAttacks} from './boss-feint.mjs';
-import {auroraLeviathan,orbitalLance,spellAsset} from './spell-library.mjs';
+import {spellAsset,spellEffectName} from './spell-library.mjs';
 
 const aim=(id,duration=1.15)=>({id,placement:'aim',duration});
 const line=(id,duration=1.05)=>({id,placement:'line',duration});
@@ -46,13 +46,13 @@ const moves={
 
 const elements={
   ice:{cross:line('ice-pillar-skill')},
-  water:{ring:aim(auroraLeviathan,1.62)},
+  water:{ring:aim('tidal-surge',1.45)},
   gold:{lance:line('charged-beam')},
 };
 
 const warden=[
   {cleave:line('azure-sweep'),eclipse:aim('celestial-arrow-rain',1.45),lance:line('radiant-beam')},
-  {cleave:line('comic-ink-arcs'),eclipse:aim(orbitalLance,1.45),sweep:line('flame-surge')},
+  {cleave:line('comic-ink-arcs'),eclipse:aim('starblade-explosion',1.45),sweep:line('flame-surge')},
   {cleave:line('energy-blade-flying-slash'),eclipse:aim('binding-curse',1.45)},
 ];
 
@@ -123,6 +123,20 @@ export function bossEffect(pattern,phase=0,spec=null,shape){
   const iceCross=shape==='line'&&pattern==='cross'&&spec?.effect==='ice'?'continuous-beam':null;
   const asset=wardenLane??iceCross??impactAssets[pattern]?.[shape]??profile.id;
   return {...profile,id:spellAsset(asset,shape,spec?.effect)};
+}
+
+export function bossMoveName(pattern,spec=null,phase=0){
+  if(!pattern)return '';
+  if(pattern==='relic-signature')return spec?.relicWeapon?.skill??spellEffectName('astral-gate');
+  const profile=bossEffect(pattern,phase,spec);
+  return profile?spellEffectName(profile.id):'';
+}
+
+export function bossMoveNameMap(spec=null,phase=0){
+  const allPatterns=[...Object.keys(moves),'relic-signature'];
+  return Object.fromEntries(
+    allPatterns.map(pattern=>[pattern,bossMoveName(pattern,spec,phase)]).filter(([,name])=>Boolean(name)),
+  );
 }
 
 const entranceAssets={

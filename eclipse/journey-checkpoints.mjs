@@ -1,3 +1,5 @@
+import {bossMoveName} from './boss-vfx.mjs';
+
 export const chapterBreak=50;
 export const isCheckpoint=floor=>Number.isInteger(floor)&&floor>=10&&floor<100&&floor%10===0;
 const key='meow.journey-checkpoints.v1';
@@ -144,5 +146,5 @@ export function chapterStage(stage,reprise){
   if(!reprise||stage.floor!==100)return stage;
   return {...stage,guardian:{...stage.guardian,name:'斷誓王冠',signature:'亡約回響',effect:'void',tint:0xd3bbff,
     chapterTrial:true,attacks:['gravefan','gravity','toll','lance','prison','blink','eclipse','cinders'],
-    finishing:'gravefan',moveLabels:{...stage.guardian.moveLabels,gravefan:'亡約回響'}}};
+    finishing:'gravefan',moveLabels:{...stage.guardian.moveLabels,gravefan:bossMoveName('gravefan',{effect:'void'})}}};
 }

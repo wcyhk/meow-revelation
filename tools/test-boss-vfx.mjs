@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {arms} from '../eclipse/armory.mjs';
-import {bossCueProfile,bossEffect,bossEffectsFor,bossEffectShapes,bossWarmEffects} from '../eclipse/boss-vfx.mjs';
+import * as T from '../three.min.mjs';
+import {bossCueProfile,bossEffect,bossEffectsFor,bossEffectShapes,bossMoveName,bossWarmEffects} from '../eclipse/boss-vfx.mjs';
+import {CombatSpellFx,bossSpellTint} from '../eclipse/combat-spell-fx.mjs';
 import {enemySpec,patterns,stages} from '../eclipse/expedition.mjs';
 import {chapterStage} from '../eclipse/journey-checkpoints.mjs';
 import {twinSpec} from '../eclipse/lantern-route.mjs';
@@ -11,7 +13,7 @@ import {moonPincerPreview} from '../eclipse/warden-moon-assist.mjs';
 import {moonSlashPattern} from '../eclipse/warden-moon-slash.mjs';
 import {wardenReinforcementSpecs,wardenSummonPattern} from '../eclipse/warden-reinforcements.mjs';
 import {telegraph} from '../eclipse/threats.mjs';
-import {auroraLeviathan,orbitalLance,spellAsset,spellAssets,spellLoaders} from '../eclipse/spell-library.mjs';
+import {spellAsset,spellAssets,spellEffectName,spellLoaders} from '../eclipse/spell-library.mjs';
 
 const placements=new Set(['aim','line','self','projectile']);
 function verify(pattern,phase,spec={}){
@@ -20,11 +22,10 @@ function verify(pattern,phase,spec={}){
   assert(profile,label+' needs a spell effect');
   const asset=spellAssets.get(profile.id);
   assert(asset?.type==='scene-object',label+' needs a scene-object asset');
-  assert(['00gamedevs','chiro-vfx'].includes(asset.source)&&typeof spellLoaders[profile.id]==='function',
-    label+' needs a loader from an approved library');
+  assert.equal(asset.source,'00gamedevs',label+' needs a pure 00GameDevs library asset');
+  assert.equal(typeof spellLoaders[profile.id],'function',label+' needs a loader from 00GameDevs');
   assert(placements.has(profile.placement),label+' needs known placement');
-  const maxDuration=profile.id===auroraLeviathan?1.62:1.5;
-  assert(profile.duration>0&&profile.duration<=maxDuration,label+' needs a short effect');
+  assert(profile.duration>0&&profile.duration<=1.5,label+' needs a short effect');
   if(profile.placement==='projectile'){
     assert.equal(asset.category,'projectile',label);
     assert.equal(asset.playback,'continuous',label);
@@ -77,22 +78,17 @@ for(const pattern of ['cleave','eclipse']){
 }
 assert.equal(bossEffect('moonSlash',2,warden,'line').id,'starblade-cataclysm');
 assert.equal(bossEffect('wardenSummon',2,warden,'area').id,'astral-gate');
-assert.equal(bossEffect('eclipse',1,warden,'area').id,orbitalLance);
+assert.equal(bossEffect('eclipse',1,warden,'area').id,'starblade-explosion');
 assert.equal(bossEffect('eclipse',1,warden,'line').id,'charged-beam');
-assert.ok(bossEffectsFor(warden).includes(orbitalLance));
+assert.ok(bossEffectsFor(warden).includes('starblade-explosion'));
 assert.equal(bossEffect('cross',0,{effect:'ice'},'line').id,'continuous-beam');
 assert.equal(bossEffect('spiral',0,reinforcement[2],'projectile').id,'spiral-gale');
 const waterBoss={effect:'water',attacks:['ring','cross','feathers']};
-const aurora=spellAssets.get(auroraLeviathan);
-assert.equal(aurora.source,'chiro-vfx');
-assert.equal(aurora.fallback,'tidal-surge');
-assert.equal(spellAssets.get(aurora.fallback).source,'00gamedevs');
-assert.equal(spellAsset(aurora.fallback,'area','water'),aurora.fallback);
-assert.equal(bossEffect('ring',0,waterBoss,'area').id,auroraLeviathan);
-assert(bossEffectsFor(waterBoss).includes(auroraLeviathan),'the water boss ring preloads Aurora Leviathan');
+assert.equal(bossEffect('ring',0,waterBoss,'area').id,'tidal-surge');
+assert(bossEffectsFor(waterBoss).includes('tidal-surge'),'the water boss ring preloads tidal-surge');
 assert.equal(bossEffect('ring',0,{effect:'fire'},'area').id,'astral-convergence');
 for(const [shape,expected] of [['line','continuous-beam'],['projectile','plasma-bolt']]){
-  const id=spellAsset(auroraLeviathan,shape,'water');
+  const id=spellAsset('tidal-surge',shape,'water');
   assert.equal(id,expected);
   assert.equal(spellAssets.get(id).source,'00gamedevs');
 }
@@ -116,4 +112,29 @@ for(const id of ['darkchain-detonation','starblade-cataclysm','soul-siphon','pul
   assert(warmed.has(id)&&spellLoaders[id],`The twins warm ${id} before the first attack or tablet shatter`);
 }
 assert(!bossWarmEffects(judges).has('golden-chain-rain'),'story lookahead only prepares opening attacks');
-console.log(`${regular.length} regular patterns, ${bosses.length} boss variants, ${hunters.length} hunters and all Warden phases covered.`);
+
+for(const pattern of Object.keys(patterns)){
+  assert.equal(bossMoveName(pattern),spellEffectName(bossEffect(pattern).id),pattern+' matches 00GameDevs name');
+}
+assert.equal(bossMoveName('unknown'),'');
+assert.equal(bossMoveName('ring',{effect:'water'}),spellEffectName('tidal-surge'));
+assert.equal(bossMoveName('eclipse',{effect:'blood',finalWarden:true},1),spellEffectName('starblade-explosion'));
+
+const probe=new T.Color(),hsl={h:0,s:0,l:0};
+for(const playerTint of [0xff7956,0x91eadf,0xf4d38a,0xa3e7b5,0x86d7ff,undefined]){
+  const enemyTint=bossSpellTint(playerTint);
+  if(playerTint!==undefined)assert.notEqual(enemyTint,playerTint,'boss tint differs from player tint');
+  probe.setHex(enemyTint).getHSL(hsl);
+  assert.ok(hsl.h>=.85&&hsl.h<=1.0,`boss tint hue ${hsl.h} stays in crimson-magenta range`);
+}
+
+const fx=new CombatSpellFx(new T.Scene(),false);
+const seenColors=[];
+fx.modules.set('shockwave',opts=>{seenColors.push(opts.color);return {group:new T.Group(),update(){},dispose(){}};});
+fx.play('shockwave',{x:0,z:0},2,1,0x86d7ff,null,false,{boss:false});
+fx.play('shockwave',{x:0,z:0},2,1,0x86d7ff,null,false,{boss:true});
+assert.equal(seenColors[0],'#86d7ff','player keeps relic tint');
+assert.equal(seenColors[1],`#${bossSpellTint(0x86d7ff).toString(16).padStart(6,'0')}`,'boss uses enemy tint');
+fx.dispose();
+
+console.log(`${regular.length} regular patterns, ${bosses.length} boss variants, ${hunters.length} hunters, all Warden phases, unified names and enemy tints covered.`);

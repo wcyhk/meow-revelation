@@ -8,7 +8,7 @@ const shotOffset=new T.Vector3(),shotForward=new T.Vector3();
 
 export function wardenShotMix(boss,subdued){
   const change=boss?.phaseChange;
-  if(!change||subdued)return 0;
+  if(!change||!boss.spec?.phaseTransition||subdued)return 0;
   if(change.phase===2)return revealCurve(change.progress,0,.14)*(1-revealCurve(change.progress,.37,.69));
   return revealCurve(change.progress,0,.16)*(1-revealCurve(change.progress,.70,.98));
 }

@@ -3,6 +3,7 @@ import {planObjective} from './objectives.mjs?v=bestiary-1';
 import {forestModel} from './forest-models.mjs?v=world-3d-1';
 import {isTwinFloor} from './lantern-route.mjs?v=twin-rig-2';
 import {chapterAttacks, enemies, regionalEnemies, wardens} from './bestiary.mjs?v=nightfall-1';
+import {bossMoveName} from './boss-vfx.mjs';
 
 const districts = [
   {
@@ -173,16 +174,26 @@ function makeRoom(zone, chapter, room, name) {
   }));
   const waves = [];
   if (boss) {
-    if (!chapterBoss&&chapter>=2) waves.push([zone.foes[0],zone.foes[2]]);
-    waves.push(chapter<2?['boss']:['boss',zone.foes[room%zone.foes.length],zone.foes[(room+2)%zone.foes.length]]);
+    if (!chapterBoss) {
+      const vanguard=4+Number(chapter>=3)+Number(chapter>=6);
+      waves.push(Array.from({length:vanguard},(_,i)=>zone.foes[(room+chapter+i*2)%zone.foes.length]));
+    } else if (chapter>=1) {
+      const vanguard=4+Number(chapter>=5);
+      waves.push(Array.from({length:vanguard},(_,i)=>zone.foes[(room+chapter+i*2)%zone.foes.length]));
+    }
+    const escorts=chapter<2?2:chapter<5?3:4;
+    waves.push(['boss',...Array.from({length:escorts},(_,i)=>zone.foes[(room+i*2)%zone.foes.length])]);
   } else if (!objective) {
-    const waveCount = room===5||room===7||room===8||(chapter>5&&room===3) ? 2 : 1;
-    for (let wave=0;wave<waveCount;wave++) {
-      const count=Math.min(6,3+(room+wave+chapter)%3+Number(chapter>=6));
-      const foes = Array.from({length:count},(_,index)=>zone.foes[(index*3+room+wave*2+Math.floor(draw()*3))%zone.foes.length]);
-      foes[0]=zone.foes[(room+chapter+wave)%zone.foes.length];
-      if (floor===1) foes.splice(0,foes.length,'imp','imp','cultist');
-      waves.push(foes);
+    if (floor===1) {
+      waves.push(['imp','imp','cultist','imp','stalker'],['imp','cultist','wax','imp','stalker']);
+    } else {
+      const waveCount = room===5||room===7||room===8||(chapter>=4&&room===3) ? 3 : 2;
+      for (let wave=0;wave<waveCount;wave++) {
+        const count=Math.min(10,6+(room+wave+chapter)%3+Number(chapter>=4)+Number(chapter>=7));
+        const foes = Array.from({length:count},(_,index)=>zone.foes[(index*3+room+wave*2+Math.floor(draw()*3))%zone.foes.length]);
+        foes[0]=zone.foes[(room+chapter+wave)%zone.foes.length];
+        waves.push(foes);
+      }
     }
   }
   const clue = room===0 ? {
@@ -208,15 +219,11 @@ export const stages = districts.flatMap((district,chapter)=>{
   return zone.route.split('｜').map((name,room)=>makeRoom(zone,chapter,room,name));
 });
 
-export const patterns = {
-  burst:'震地衝擊', pounce:'直線突襲', marked:'追身咒印', cross:'交叉封鎖',
-  ring:'內外雙環', barrage:'扇面飛矢', sweep:'三路橫掃', prison:'四角圍陣',
-  spiral:'迴旋彈幕', eclipse:'月蝕連環', summon:'守衛增援',
-  cleave:'弧面連斬', icicles:'落冰連陣', cinders:'流火裂痕', web:'縛足蛛網',
-  rally:'戰鼓鼓舞', feathers:'飛羽箭陣', roots:'盤根地棘', coins:'旋刃銅錢',
-  blink:'移影伏擊', gravity:'潮汐牽引', lance:'貫穿長刺',
-  jaws:'索魂雙顎',toll:'倒鐘內環',gravefan:'墓扇回剪',
-};
+export const patterns = Object.fromEntries([
+  'burst','pounce','marked','cross','ring','barrage','sweep','prison','spiral','eclipse','summon',
+  'cleave','icicles','cinders','web','rally','feathers','roots','coins','blink','gravity','lance',
+  'jaws','toll','gravefan',
+].map(key=>[key,bossMoveName(key)]));
 
 export function enemySpec(stage, kind) {
   if (kind==='boss') {

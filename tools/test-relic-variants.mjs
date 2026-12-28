@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {arms} from '../eclipse/armory.mjs';
 import {invokeArm,invokeLinkedArm,skillFootprint} from '../eclipse/combat.mjs';
-import {RelicSkillDraw,alternateRelic,relicVariantAssets,relicVariantCopy,relicVariants,variantHit} from '../eclipse/relic-variants.mjs';
-import {spellAsset} from '../eclipse/spell-library.mjs';
+import {RelicSkillDraw,alternateRelic,autoVariantAssets,relicVariantAssets,relicVariantCopy,relicVariantName,relicVariantPool,relicVariants,variantHit} from '../eclipse/relic-variants.mjs';
+import {spellAsset,spellAssets,spellEffectName} from '../eclipse/spell-library.mjs';
+import {ultimateRites} from '../eclipse/ultimate-recipes.mjs';
 
 assert.deepEqual([...relicVariants.keys()].sort(),arms.map(weapon=>weapon.id).sort());
 const geometrySignatures=new Set();
@@ -47,6 +48,7 @@ for(const weapon of arms){
   const heading={dx:.6,dz:-.8,center:{x:game.hero.x+2.4,z:game.hero.z-3.2}};
   const {areas}=skillFootprint(game,heading);
   const copy=relicVariantCopy(weapon);
+  assert.equal(relicVariantName(weapon),spellEffectName(relicVariants.get(weapon.id).asset),weapon.id);
   assert.match(copy,/ · .* · /u,weapon.id);
   assert.ok(areas.length>=2&&areas.length<=4,weapon.id);
   geometrySignatures.add(JSON.stringify(areas.map(({scale,...geometry})=>geometry)));
@@ -97,6 +99,42 @@ assert.equal(alternateRelic(game,draw.take(second.id)),null);
 game.weapon=first;
 assert.equal(alternateRelic(game,draw.take(first.id)),null,'both skills appear within each pair, even across weapon swaps');
 assert.equal(alternateRelic(game,draw.take(first.id)),null,'the order of the next pair is randomly chosen again');
-assert.equal(alternateRelic(game,draw.take(first.id)),relicVariants.get(first.id));
+const firstPool=relicVariantPool(first.id);
+const expectedNext=firstPool[1%firstPool.length];
+assert.equal(alternateRelic(game,draw.take(first.id)),expectedNext,'subsequent pairs rotate through auto-added variants');
 assert.equal(rolls,3);
-console.log(`73 alternate casts and linked casts, ${textures.size} distinct primary library assets, and matching aim / hit areas`);
+
+const baseAssets=new Set([...relicVariants.values()].map(profile=>profile.asset));
+const expectedAuto=[...spellAssets.values()].filter(effect=>{
+  if(baseAssets.has(effect.id)||effect.type!=='scene-object'||effect.category==='screen')return false;
+  if(effect.id.startsWith('spell-indicator-')||effect.methods.includes('attachWeapon'))return false;
+  if(effect.category==='beam')return effect.methods.includes('setEndpoints')||effect.methods.includes('setSweepPath');
+  if(effect.category==='projectile')return effect.playback==='continuous'&&effect.methods.includes('setDirection');
+  return true;
+}).map(effect=>effect.id).sort();
+const assignedAuto=[...autoVariantAssets()].sort();
+assert.deepEqual(assignedAuto,expectedAuto,'every eligible new 00GameDevs effect enters the variant rotation pool');
+assert.ok(!assignedAuto.includes('impact-frame-2'),'screen effects stay out of terrain variant pools');
+
+const testedAuto=new Set();
+for(const weapon of arms){
+  const loaded=relicVariantAssets(weapon);
+  for(const profile of relicVariantPool(weapon.id)){
+    if(!profile.auto||testedAuto.has(profile.asset))continue;
+    testedAuto.add(profile.asset);
+    const {game:autoGame,contacts,visuals,play}=fixture(weapon);
+    const heading={dx:.6,dz:-.8,center:{x:autoGame.hero.x+2.4,z:autoGame.hero.z-3.2}};
+    invokeArm(autoGame,{},heading,profile);
+    play();
+    assert.ok(contacts.length>0,`auto variant ${profile.asset} on ${weapon.id} deals hits`);
+    assert.ok(visuals.some(({id})=>id===profile.asset),`auto variant ${profile.asset} casts itself on ${weapon.id}`);
+    assert.ok(loaded.includes(profile.asset),`${weapon.id} preloads auto variant ${profile.asset}`);
+    assert.equal(relicVariantName(weapon,profile),spellEffectName(profile.asset));
+  }
+}
+assert.deepEqual([...testedAuto].sort(),expectedAuto);
+
+for(const [id,rite] of Object.entries(ultimateRites)){
+  assert.equal(rite.name,spellEffectName(rite.asset),`ultimate ${id} matches 00GameDevs name`);
+}
+console.log(`73 alternate casts and linked casts, ${textures.size} distinct primary assets, ${testedAuto.size} auto-integrated new effects, and ${Object.keys(ultimateRites).length} unified ultimates passed.`);

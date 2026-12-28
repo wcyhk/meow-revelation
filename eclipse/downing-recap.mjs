@@ -1,3 +1,4 @@
+import {bossMoveName} from './boss-vfx.mjs';
 import {patterns} from './expedition.mjs?v=execution-guards-1';
 import {bossMoveNames} from './monster-bestiary.mjs?v=boss-foundry-1';
 import {local} from './journey-copy.mjs';
@@ -44,7 +45,7 @@ const special={
 
 export function downingBlow(attacker,pattern,hazard,position){
   const {spec}=attacker??{};
-  const move=spec?.moveLabels?.[pattern]??(pattern==='relic-signature'?spec?.relicWeapon?.skill:null);
+  const move=bossMoveName(pattern,spec,attacker?.bossPhase??hazard?.bossPhase??0)||null;
   return {attacker:spec?.name??null,enemy:!!attacker,pattern,move,
     bestiary:!!spec?.bestiary,rehearsal:rehearsalHazard(hazard,attacker,pattern,position)};
 }
@@ -58,6 +59,6 @@ export function downingBlowText(blow){
   const fallback=(special[pattern]&&local(...special[pattern]))
     ??labels[pattern]?.[language==='en'?0:language==='ja'?1:-1]
     ??t((bestiary?bossMoveNames[pattern]:null)??patterns[pattern]??'');
-  const skill=translated&&(language!=='en'||!/\p{Script=Han}/u.test(translated))?translated:fallback;
+  const skill=translated||fallback;
   return local('倒地原因 · ','倒地原因 · ','Downed by ','倒された原因 · ')+[source,skill].filter(Boolean).join(' · ');
 }

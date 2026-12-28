@@ -10,7 +10,7 @@ const libraryShapes={
   mirror:'prism-parry',relay:'arc-ray',wire:'pulse-beam',stone:'magma-fissure',
   ice:'ice-shatter',crown:'astral-convergence',trap:'quicksand-seal',prism:'prism-guard',
   frost:'frost-field',rift:'astral-gate',vortex:'energy-vortex',blade:'radiant-beam',
-  wheel:'frost-wheel',fang:'thorn-crown',toxin:'venom-pool',needle:'ice-shard',
+  wheel:'frost-wheel',fang:'thorn-crown',toxin:'venom-pool',needle:'frost-wheel',
   thread:'sustained-arc',glass:'magic-barrier',hourglass:'energy-vortex',sun:'fire-explosion',
   notch:'pulse-beam',feather:'electric-magic-arrow-strike',book:'arcane-matrix',door:'astral-gate',
   pillar:'hellfire-pillar',shadowWing:'shadow-glaive',cartWake:'dust-devil',forgeBrand:'burning-ground',

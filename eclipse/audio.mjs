@@ -4,8 +4,9 @@ import {playWardenVoice} from './warden-voices.mjs';
 import {playRelicVoice} from './relic-voices.mjs?v=forged-arsenal-1';
 import {readComfort} from './comfort-settings.mjs';
 
-const MASTER_GAIN=.62;
-const UI_THROTTLE_MS=45;
+const MASTER_GAIN=.74;
+const UI_THROTTLE_MS=65;
+const UI_BUS_GAIN=1.15;
 const attackVoices={
   tiger:{noise:2160,pitch:219,shape:'triangle'},
   dragon:{noise:3010,pitch:291,shape:'sawtooth'},
@@ -42,55 +43,68 @@ export class Audio {
     this.update();
   }
 
-  async start() {
-    if (this.context) {
-      this.soundtrack?.sync(true);
-      if (this.context.state === 'suspended') await this.context.resume();
-      await this.score.connect(this.context,this.musicBus??this.master);
-      this.update();
-      return;
-    }
-    const Context = window.AudioContext || window.webkitAudioContext;
-    if (!Context) return;
-    const context = this.context = new Context();
-    const master = this.master = context.createGain();
-    const limiter = context.createDynamicsCompressor();
-    if(limiter.threshold)limiter.threshold.value=-10;
-    if(limiter.knee)limiter.knee.value=12;
-    if(limiter.ratio)limiter.ratio.value=4;
-    if(limiter.attack)limiter.attack.value=.004;
-    if(limiter.release)limiter.release.value=.14;
-    master.gain.value = this.muted ? 0 : MASTER_GAIN;
-    master.connect(limiter);
-    const mono=this.monoBus=context.createGain();
-    mono.channelCount=1;
-    mono.channelCountMode='explicit';
-    this.limiter=limiter;
-    for(const [name,key] of [['musicBus','music'],['impactBus','impact'],['warningBus','warning']]){
-      const bus=this[name]=context.createGain();
-      bus.gain.value=this.mixSettings[key]/100;
-      if(name==='musicBus'&&typeof context.createBiquadFilter==='function'){
-        const low=context.createBiquadFilter();
-        low.type='lowshelf';
-        low.frequency.value=110;
-        low.gain.value=3.2;
-        const presence=context.createBiquadFilter();
-        presence.type='peaking';
-        presence.frequency.value=2800;
-        presence.Q.value=.9;
-        presence.gain.value=2.2;
-        bus.connect(low).connect(presence).connect(master);
-      }else{
-        bus.connect(master);
+  ensureContextSync() {
+    if(!this.context){
+      const Context=window.AudioContext||window.webkitAudioContext;
+      if(!Context)return null;
+      const context=this.context=new Context();
+      const master=this.master=context.createGain();
+      const limiter=context.createDynamicsCompressor();
+      if(limiter.threshold)limiter.threshold.value=-8;
+      if(limiter.knee)limiter.knee.value=10;
+      if(limiter.ratio)limiter.ratio.value=4;
+      if(limiter.attack)limiter.attack.value=.003;
+      if(limiter.release)limiter.release.value=.12;
+      master.gain.value=this.muted?0:MASTER_GAIN;
+      master.connect(limiter);
+      const mono=this.monoBus=context.createGain();
+      mono.channelCount=1;
+      mono.channelCountMode='explicit';
+      this.limiter=limiter;
+      for(const [name,key] of [['musicBus','music'],['impactBus','impact'],['warningBus','warning']]){
+        const bus=this[name]=context.createGain();
+        bus.gain.value=this.mixSettings[key]/100;
+        if(name==='musicBus'&&typeof context.createBiquadFilter==='function'){
+          const low=context.createBiquadFilter();
+          low.type='lowshelf';
+          low.frequency.value=110;
+          low.gain.value=3.6;
+          const presence=context.createBiquadFilter();
+          presence.type='peaking';
+          presence.frequency.value=2800;
+          presence.Q.value=.9;
+          presence.gain.value=2.6;
+          bus.connect(low).connect(presence).connect(master);
+        }else{
+          bus.connect(master);
+        }
       }
+      const uiBus=this.uiBus=context.createGain();
+      uiBus.gain.value=(this.mixSettings.impact/100)*UI_BUS_GAIN;
+      uiBus.connect(master);
+      this.configureMix(this.mixSettings);
+      this.noise=context.createBuffer(1,Math.ceil(context.sampleRate*.32),context.sampleRate);
+      const data=this.noise.getChannelData(0);
+      for(let index=0;index<data.length;index++)data[index]=Math.random()*2-1;
     }
-    this.configureMix(this.mixSettings);
-    this.noise = context.createBuffer(1, Math.ceil(context.sampleRate * .32), context.sampleRate);
-    const data = this.noise.getChannelData(0);
-    for (let index=0; index<data.length; index++) data[index] = Math.random() * 2 - 1;
+    if(this.context.state==='suspended'){
+      const resumed=this.context.resume();
+      if(resumed?.catch)resumed.catch(()=>{});
+    }
+    return this.context;
+  }
+
+  async start() {
+    const context=this.ensureContextSync();
+    if(!context)return;
     this.soundtrack?.sync(true);
-    await context.resume();
-    await this.score.connect(context,this.musicBus);
+    if(context.state==='suspended'){
+      try{await context.resume();}catch{}
+    }
+    await Promise.all([
+      this.score.connect(context,this.musicBus??this.master),
+      this.soundtrack?.connect?.(context,this.musicBus??this.master),
+    ]);
     this.update();
   }
 
@@ -110,6 +124,7 @@ export class Audio {
     const {currentTime,destination}=this.context;
     for(const [bus,key] of [[this.musicBus,'music'],[this.impactBus,'impact'],[this.warningBus,'warning']])
       bus.gain.setTargetAtTime(settings[key]/100,currentTime,.04);
+    if(this.uiBus)this.uiBus.gain.setTargetAtTime((settings.impact/100)*UI_BUS_GAIN,currentTime,.04);
     if(this.monoActive!==settings.mono){
       this.monoActive=settings.mono;
       this.limiter.disconnect();
@@ -493,11 +508,14 @@ export class Audio {
 
   installUnlock(target=globalThis) {
     if(!target?.addEventListener||this.unlockAbort)return;
-    const events=['pointerdown','keydown','touchstart'];
+    const events=['touchstart','pointerdown','keydown','click'];
     const controller=this.unlockAbort=new AbortController();
     const unlock=()=>{
+      this.ensureContextSync();
       this.start().then(()=>{
-        if(this.context?.state==='running'&&!this.score.connecting&&(this.score.context||this.score.failed)){
+        const scoreReady=!this.score.connecting&&(this.score.context||this.score.failed);
+        const stReady=!this.soundtrack?.rawBuffer||(!this.soundtrack.connecting&&(this.soundtrack.source||this.soundtrack.blocked));
+        if(this.context?.state==='running'&&scoreReady&&stReady){
           controller.abort();
           this.unlockAbort=null;
         }
@@ -515,21 +533,22 @@ export class Audio {
     const wasMuffled=this.muffled;
     const prevBus=this.cueBus;
     this.muffled=false;
-    this.cueBus=this.impactBus??this.master;
+    this.cueBus=this.uiBus??this.impactBus??this.master;
     try{
       if(variant==='primary'){
-        this.note(520,690,now,.095,.13,'triangle',.008);
-        this.note(1040,1180,now+.032,.085,.075,'sine',.006);
-        this.rasp(now,.028,.045,3400);
+        this.note(560,780,now,.11,.36,'triangle',.006);
+        this.note(1120,1320,now+.028,.10,.24,'sine',.005);
+        this.rasp(now,.030,.16,3600);
       }else if(variant==='back'){
-        this.note(440,285,now,.085,.105,'triangle',.008);
-        this.note(290,210,now+.015,.07,.055,'sine',.006);
+        this.note(480,280,now,.095,.30,'triangle',.006);
+        this.note(320,190,now+.016,.080,.18,'sine',.005);
       }else if(variant==='toggle'){
-        this.note(640,820,now,.055,.095,'sine',.006);
-        this.rasp(now,.018,.03,4200);
+        this.note(720,940,now,.065,.30,'sine',.005);
+        this.rasp(now,.022,.12,4400);
       }else{
-        this.note(430,540,now,.062,.10,'triangle',.007);
-        this.rasp(now,.022,.04,2800);
+        this.note(480,640,now,.070,.32,'triangle',.005);
+        this.note(960,720,now+.012,.048,.16,'sine',.005);
+        this.rasp(now,.025,.15,3000);
       }
     }finally{
       this.muffled=wasMuffled;
@@ -537,18 +556,12 @@ export class Audio {
     }
   }
 
-  playUi(variant='click',retry=false) {
+  playUi(variant='click') {
     if(this.muted||(this.mixSettings?.impact??100)<=0)return;
-    if(!this.context||this.context.state!=='running'){
-      if(retry)return;
-      const asked=globalThis.performance?.now?.()??Date.now();
-      this.start().then(()=>{
-        const elapsed=(globalThis.performance?.now?.()??Date.now())-asked;
-        if(elapsed<=180&&this.context?.state==='running')this.emitUi(variant);
-      }).catch(()=>{});
-      return;
-    }
+    const context=this.ensureContextSync();
+    if(!context)return;
     this.emitUi(variant);
+    if(!this.score.context&&!this.score.connecting)this.start().catch(()=>{});
   }
 
   setMusicScene(state,enemies,time,{inRun=false}={}) {

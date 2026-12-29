@@ -1,0 +1,220 @@
+/* Minimalist HUD, flat one-tap home navigation, and ergonomic dual-button touch combat. */
+
+/* --- Cover: clean flat 3x2 destination grid + top mute toggle --- */
+#cover .cover-mute {
+  min-width:44px;
+  justify-content:center;
+  padding-inline:11px;
+  font-size:16px;
+}
+#cover .cover-mute[aria-pressed=true] {opacity:.52}
+
+#cover .cover-destinations {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+}
+#cover .cover-destinations > button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-height:46px;
+  padding:8px 6px;
+  border:1px solid var(--shelf-rule,#d6b58b38);
+  border-radius:9px;
+  background:#191923d4;
+  color:var(--shelf-ink,#f4e6d0);
+  text-align:center;
+  text-wrap:balance;
+  font:500 13px/1.2 var(--sans);
+  letter-spacing:.02em;
+  cursor:pointer;
+}
+#cover .cover-destinations > button:enabled:is(:hover,:focus-visible) {
+  background:#342a3a;
+  border-color:#e4be8678;
+  color:#fff2dc;
+}
+#cover .cover-destinations > button:disabled {opacity:.45;cursor:default}
+
+@media(max-width:360px) and (orientation:portrait) {
+  #cover .cover-destinations {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* --- Combat HUD: ultra-thin single-row top bar --- */
+#hud .health-hud {
+  top:max(10px,calc(env(safe-area-inset-top) + 6px));
+  left:max(12px,env(safe-area-inset-left));
+  gap:7px;
+  padding:4px 10px 4px 5px;
+  border-radius:999px;
+  background:#11101aad;
+  border:1px solid #d6b58b28;
+  backdrop-filter:blur(6px);
+}
+#hud .health-hud::before {display:none}
+#hud .portrait {width:32px;height:32px;border-width:1px}
+#hud .health-info {gap:2px}
+#hud .hero-name {display:flex;align-items:baseline;gap:6px;font-size:11px;line-height:1.1}
+#hud .health-track {width:clamp(84px,24vw,150px);height:7px}
+#hud .hero-loadout {font-size:10px;line-height:1.1;opacity:.82}
+#hud #field-support {display:none}
+
+/* Slim floating floor pill in center top; kills/time/gold live in Pause menu */
+#hud .route-hud {
+  top:max(12px,calc(env(safe-area-inset-top) + 8px));
+  left:50%;
+  transform:translateX(-50%);
+  padding:4px 11px;
+  border-radius:999px;
+  background:#11101a9e;
+  border:1px solid #d6b58b24;
+  white-space:nowrap;
+}
+#hud .route-hud::before {display:none}
+#hud #route-name,
+#hud #route-dots,
+#hud .run-counters {display:none}
+#hud #route-floor {font-size:11px;line-height:1.2;letter-spacing:.03em;color:#f1d9b4}
+
+/* Only Mute + Pause in top-right; Journal & Map moved into Pause menu */
+#hud .utility {
+  top:max(10px,calc(env(safe-area-inset-top) + 6px));
+  right:max(12px,env(safe-area-inset-right));
+  display:flex;
+  gap:2px;
+  padding:2px;
+  border-radius:999px;
+  background:#11101aad;
+  border:1px solid #d6b58b28;
+  backdrop-filter:blur(6px);
+}
+#hud .utility #journal {display:none}
+#hud .utility button {
+  width:40px;
+  height:40px;
+  min-width:40px;
+  min-height:40px;
+  border-radius:50%;
+  font-size:15px;
+}
+
+/* Remove floating right-side diamond map icon */
+#exploration-map-toggle {display:none !important}
+
+/* Boss bar sits cleanly under the slim top row */
+#hud #boss-hud,
+#hud.touch-controls #boss-hud,
+#hud #mission-status,
+#hud.touch-controls #mission-status {
+  top:max(60px,calc(env(safe-area-inset-top) + 54px));
+}
+
+@media (max-width:650px) and (orientation:portrait) {
+  #hud .health-hud {max-width:52vw}
+  #hud .health-track {width:clamp(68px,22vw,112px)}
+  #hud .route-hud {
+    top:max(56px,calc(env(safe-area-inset-top) + 50px));
+    padding:2px 9px;
+  }
+  #hud #boss-hud,
+  #hud.touch-controls #boss-hud,
+  #hud #mission-status,
+  #hud.touch-controls #mission-status {
+    top:max(84px,calc(env(safe-area-inset-top) + 78px));
+  }
+}
+
+/* Remove persistent bottom instruction text and keyboard hints */
+.touch-controls .touch-guide,
+#hud .touch-guide,
+#hud .keys {display:none !important}
+
+/* Transient objective pill: fades in on change, auto-hides after 2.4s */
+#hud #objective {
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .35s ease;
+  bottom:max(24px,calc(env(safe-area-inset-bottom) + 18px));
+  padding:5px 14px;
+  border-radius:999px;
+  background:#11101ad6;
+  border:1px solid #d6b58b2b;
+  font-size:12px;
+}
+#hud #objective[data-flash="true"] {opacity:.92}
+#hud.touch-controls #objective {
+  bottom:max(108px,calc(env(safe-area-inset-bottom) + 100px));
+}
+
+/* Pause menu run-stats strip */
+.pause-run-stats {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px 12px;
+  padding:8px 12px;
+  margin-bottom:10px;
+  border-radius:8px;
+  background:#14121cd6;
+  border:1px solid #d6b58b2e;
+  font-size:12px;
+  color:#ead7b7;
+  font-variant-numeric:tabular-nums;
+}
+
+/* --- Ergonomic dual-button touch combat (bottom-right arc) --- */
+#hud.touch-controls {
+  --spell-size:66px;
+  --dodge-size:56px;
+  --spell-bottom:max(26px,calc(env(safe-area-inset-bottom) + 18px));
+  --spell-top:calc(var(--spell-bottom) + var(--spell-size));
+}
+#hud.touch-controls .actions {
+  display:flex;
+  position:absolute;
+  z-index:2;
+  right:max(16px,env(safe-area-inset-right));
+  bottom:var(--spell-bottom);
+  flex-direction:row-reverse;
+  align-items:flex-end;
+  gap:14px;
+  pointer-events:none;
+}
+#hud.touch-controls #spell {
+  position:relative;
+  inset:auto;
+  translate:none;
+  flex:none;
+  pointer-events:auto;
+}
+#hud.touch-controls #dodge {
+  display:grid;
+  place-items:center;
+  align-content:center;
+  position:relative;
+  inset:auto;
+  flex:none;
+  width:var(--dodge-size);
+  height:var(--dodge-size);
+  margin-bottom:2px;
+  padding:0;
+  border-radius:50%;
+  border:1.5px solid #e2be8488;
+  background:radial-gradient(circle at 45% 35%,#352a3ae8,#17131ef2 78%);
+  color:#f7e4c3;
+  box-shadow:0 4px 12px #090611b8,inset 0 0 0 2px #1a1522;
+  touch-action:none;
+  pointer-events:auto;
+}
+#hud.touch-controls #dodge > span {font-size:20px;line-height:1}
+#hud.touch-controls #dodge > em {font-style:normal;font-size:10px;line-height:1.1;margin-top:2px;color:#ead4b2}
+#hud.touch-controls #dodge > kbd {display:none}
+#hud.touch-controls #dodge:active {transform:scale(.93);border-color:#ffe3a8}
+#hud.touch-controls[data-touch-preferences] #spell {
+  left:auto;
+  transform:none;
+}
+#hud.touch-controls #inspect {
+  bottom:max(116px,calc(env(safe-area-inset-bottom) + 108px));
+}

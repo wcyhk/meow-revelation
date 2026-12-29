@@ -32,11 +32,13 @@ export function installCoverNavigation(openSettings){
   const settings=document.getElementById('game-settings');
   const journal=document.querySelector('.cover-journal');
   for(const label of document.querySelectorAll('[data-nav-copy]'))label.textContent=navLabel(label.dataset.navCopy);
-  settings.addEventListener('click',openSettings);
-  journal.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{journal.open=false;}));
-  document.getElementById('cover').addEventListener('click',event=>{
-    if(journal.open&&!journal.contains(event.target))journal.open=false;
-  });
+  settings?.addEventListener('click',openSettings);
+  if(journal){
+    journal.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{journal.open=false;}));
+    document.getElementById('cover').addEventListener('click',event=>{
+      if(journal.open&&!journal.contains(event.target))journal.open=false;
+    });
+  }
 }
 
 let nextGroup=0;

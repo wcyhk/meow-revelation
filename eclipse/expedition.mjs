@@ -210,7 +210,7 @@ function makeRoom(zone, chapter, room, name) {
     dread:Math.pow(floor/100,.92),
     pressure:1+(floor-1)*.021+(room%3)*.035,
     pace:1+(floor-1)*.0024+(room%4)*.024,
-    damage:1+(floor-1)*.013,
+    damage:1+(floor-1)*.018,
   };
 }
 

@@ -250,7 +250,7 @@ export class Game {
     this.syncEffects=()=>view.canvas.parentElement.classList.toggle('subdued-effects',view.feedback.subdued);
     this.syncEffects();
     matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',this.syncEffects);
-    this.ui = Object.fromEntries(['cover','cover-title','test-mode-status','hud','modal','begin','pause','mute','objective','boss-hud','boss-fill','hp-fill','hp-number',
+    this.ui = Object.fromEntries(['cover','cover-title','cover-mute','test-mode-status','hud','modal','begin','pause','mute','objective','boss-hud','boss-fill','hp-fill','hp-number',
       'relic-icons','route-name','route-floor','route-dots','boss-name','damage-vignette','announce','announce-kicker','announce-title','announce-line',
       'mission-status','mission-title','mission-text','mission-track','mission-fill','mission-pins','school-toast','boss-arena-hint','boss-weakness','skill-link',
       'boss-primary','boss-echo','boss-echo-name','boss-echo-fill','run-kills','run-time','run-gold','entry-gold','training','records','bestiary','time-fracture',
@@ -329,10 +329,13 @@ export class Game {
     this.cornerShot.setAttribute('aria-hidden','true');
     this.cornerShot.append(document.createElement('img'));
     this.ui.hud.append(this.cornerShot);
-    this.ui.mute.addEventListener('click',()=>{
+    const toggleMute=()=>{
       const muted=audio.toggle();
       this.ui.mute.setAttribute('aria-pressed',String(muted));
-    });
+      this.ui['cover-mute']?.setAttribute('aria-pressed',String(muted));
+    };
+    this.ui.mute.addEventListener('click',toggleMute);
+    this.ui['cover-mute']?.addEventListener('click',toggleMute);
     this.ui.inspect.addEventListener('click',()=>this.interact());
     this.ui.journal.addEventListener('click',()=>this.showJournal());
     this.ui['relic-icons'].addEventListener('click',()=>this.showRunBlessings());
@@ -1450,7 +1453,19 @@ export class Game {
 
   objective(line) {
     const label = textForLocale(line);
-    if (label !== this.ui.objective.textContent) this.ui.objective.textContent = label;
+    const el = this.ui.objective;
+    const changed = label !== el.textContent;
+    if (changed) el.textContent = label;
+    if (!label) {
+      clearTimeout(this.objectiveTimer);
+      delete el.dataset.flash;
+      return;
+    }
+    if (!changed) return;
+    el.dataset.flash = 'true';
+    clearTimeout(this.objectiveTimer);
+    const hold = /出口|祭燈|調查|Exit|Altar|Inspect|出口|祭灯|調べ/.test(label) ? 4500 : 2400;
+    this.objectiveTimer = setTimeout(() => { delete el.dataset.flash; }, hold);
   }
 
   placeStory(clue) {
@@ -2850,7 +2865,7 @@ export class Game {
     }
     unit.motion={pattern:attack.pattern,dx:attack.dx,dz:attack.dz,age:0,moonStroke:attack.moonSlash?.index};
     unit.recover=boss?.56-unit.bossPhase*.08:.29;
-    unit.cool=(boss?1.16-unit.bossPhase*.19:1.21/this.stage.pace)+random(.12,.45);
+    unit.cool=Math.max(.32,((boss?.98-unit.bossPhase*.17:1.02/this.stage.pace)+random(.08,.32))/Math.sqrt(Math.max(1,this.stage.pace*.95)));
     if (attack.pattern==='pounce') {
       const impulse=boss?19:15;
       unit.kx=attack.dx*impulse;
@@ -4381,14 +4396,45 @@ export class Game {
         ?makeButton('返回入口',()=>this.showCover())
         :makeButton('結束本次挑戰',()=>this.finish(false,'leave'))];
     const content=this.fusionMenu();
-    const pauseContent=menuPanels('settings',[
+    const openJournal=()=> {
+      if(this.state!=='pause')return;
+      this.state='play';
+      this.showJournal();
+    };
+    const openMap=()=> {
+      this.worldExpedition?.exploration?.openMap?.();
+    };
+    const routeExtras=document.createElement('div');
+    routeExtras.className='practice-mode-actions';
+    if(!rehearsal){
+      routeExtras.append(makeButton(local('探索手記','探索手记','Journal','探索手記'),openJournal,'secondary'));
+      if(this.worldExpedition?.exploration?.openMap){
+        routeExtras.append(makeButton(local('探索地圖','探索地图','Map','探索マップ'),openMap,'secondary'));
+      }
+    }
+    const statsBar=document.createElement('div');
+    statsBar.className='pause-run-stats';
+    const floorNow=this.stage?.floor??(this.level+1);
+    const statsParts=[
+      format('第 《0》 關',floorNow),
+      format('擊倒 《0》',this.kills??0),
+      local('用時 ','用时 ','Time ','時間 ')+formatTime(this.elapsed??0),
+      format('金幣 《0》',this.runGold??0),
+    ];
+    for(const part of statsParts){
+      const chip=document.createElement('span');
+      chip.textContent=part;
+      statsBar.append(chip);
+    }
+    const pauseContent=document.createElement('div');
+    pauseContent.append(statsBar,menuPanels('settings',[
       ['build',[content,this.schoolOrder.panel(),!rehearsal&&this.fusionTracker.panel(this.weapon,this.relics)]],
-      ['route',[this.storyExpedition.zoneNote(),!rehearsal&&this.bestRoute.panel(),
+      ['route',[routeExtras.childElementCount?routeExtras:null,this.storyExpedition.zoneNote(),!rehearsal&&this.bestRoute.panel(),
         this.activeChallenge&&!this.weeklyRules?.rule&&challengeEntry({getChallenge:()=>this.activeChallenge,arms,shared:this.sharedChallenge})]],
       ['settings',[menuPanels('settings',settingsGroups(this,{mobile:this.input.touchMode}))]],
       ['advanced',[!rehearsal&&this.frameNotebook.button(),!rehearsal&&this.frameNotebook.copyButton(),
         !rehearsal&&this.frameNotebook.benchmarkPanel(()=>this.togglePause())]],
-    ]);
+    ]));
     this.openModal({kind:'pause',mark:'☾',kicker:'月蝕之夜',title:'稍作休息',
       copy:rehearsal?dodgeCopy().timing:this.input.touchMode?'拖住畫面移動，點一下普攻，快撥翻滾。移動時可用另一隻手指點畫面普攻。點紋章自動瞄準，拖住紋章瞄準後放手施技。'
         :'WASD 移動，J 普通攻擊，空白鍵翻滾，Q 放神器技能，E 調查。',

@@ -4,15 +4,15 @@ const stems=['requiem-grove','requiem-pressure','requiem-warden','requiem-crown'
 
 // Grove pulse, syncopated percussion, low brass and high choir share one clock.
 const arrangements={
-  cover:   [.76,.28,.22,.34],
-  explore: [.92,.44,.22,.08],
-  elite:   [.94,.70,.46,.16],
-  boss:    [.95,.86,.78,.30],
-  duel:    [.96,.94,.88,.44],
-  silver:  [.78,.58,.54,.66],
-  crimson: [.94,.88,.86,.40],
-  eclipse: [.86,.96,.88,.98],
-  reward:  [.68,.18,.12,.22],
+  cover:   [.88,.56,.48,.54],
+  explore: [.95,.58,.34,.14],
+  elite:   [.96,.76,.52,.22],
+  boss:    [.97,.88,.82,.34],
+  duel:    [.98,.95,.90,.48],
+  silver:  [.80,.60,.56,.66],
+  crimson: [.95,.90,.88,.40],
+  eclipse: [.88,.98,.90,.98],
+  reward:  [.70,.20,.14,.24],
 };
 const wardenForms=['silver','crimson','eclipse'];
 

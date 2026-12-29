@@ -42,6 +42,7 @@
   <link rel="stylesheet" href="./battle-techniques.css?v=1">
   <link rel="stylesheet" href="./advanced-combat.css">
   <link rel="stylesheet" href="./interface-navigation.css?v=forest-shelf-1">
+  <link rel="stylesheet" href="./clean-ui.css?v=clean-ui-1">
   <script type="module" src="./title-fire.mjs?v=lantern-reflections-1"></script>
   <script type="module" src="./traffic.mjs"></script>
   <script type="module" src="./game.mjs?v=play-and-save-1"></script>
@@ -75,7 +76,7 @@
           </select>
         </label>
         <div class="cover-entry-links">
-          <button id="game-settings" type="button" class="account-chip cover-settings" data-nav-copy="settings" disabled>設定</button>
+          <button id="cover-mute" type="button" class="account-chip cover-mute" aria-label="靜音" aria-pressed="false">♫</button>
           <button id="player-account" type="button" class="account-chip" aria-label="玩家登入" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><span class="menu-label">登入</span><i aria-hidden="true"></i></button>
         </div>
       </div>
@@ -93,13 +94,10 @@
           <div class="cover-destinations">
             <button id="bestiary" type="button" disabled>練習場</button>
             <button id="training" type="button" disabled>訓練所</button>
-            <details class="cover-journal"><summary data-nav-copy="archive">旅程紀錄</summary>
-              <div class="cover-journal-menu">
-                <button id="records" type="button" disabled>個人紀錄</button>
-                <button id="leaderboard" type="button" disabled>排行榜</button>
-                <button id="story-reminiscence" type="button" disabled>章節追憶</button>
-              </div>
-            </details>
+            <button id="records" type="button" disabled>個人紀錄</button>
+            <button id="leaderboard" type="button" disabled>排行榜</button>
+            <button id="story-reminiscence" type="button" disabled>章節追憶</button>
+            <button id="game-settings" type="button" data-nav-copy="settings" disabled>設定</button>
           </div>
         </nav>
         <p id="player-summary" aria-live="polite" hidden></p>

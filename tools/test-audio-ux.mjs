@@ -15,11 +15,11 @@ assert.equal(normalizeComfort({musicStyle: 'adaptive'}).musicStyle, 'adaptive');
 assert.equal(normalizeComfort({musicStyle: 'metal'}).musicStyle, 'metal');
 assert.equal(normalizeComfort({musicStyle: 'invalid'}).musicStyle, 'metal');
 
-// 2. PulseScore: cover cue and energetic battle arrangements.
+// 2. PulseScore: high-tension cover cue and energetic battle arrangements.
 const mockFetch = async () => ({ok: true, arrayBuffer: async () => new ArrayBuffer(4)});
 globalThis.fetch = mockFetch;
 
-function makeMockAudioContext({withFilters = true} = {}) {
+function makeMockAudioContext({withFilters = true, initialState = 'running'} = {}) {
   const nodes = {
     gains: [],
     filters: [],
@@ -28,6 +28,7 @@ function makeMockAudioContext({withFilters = true} = {}) {
     compressors: [],
     mediaSources: [],
   };
+  let resumeCalls = 0;
   const param = (initial = 0) => ({
     value: initial,
     targets: [],
@@ -45,10 +46,10 @@ function makeMockAudioContext({withFilters = true} = {}) {
   const context = {
     currentTime: 5,
     sampleRate: 44100,
-    state: 'running',
+    state: initialState,
     destination: connectable({kind: 'destination'}),
-    async resume() { this.state = 'running'; },
-    async decodeAudioData() { return {duration: 64 * 60 / 135}; },
+    resume() { resumeCalls++; this.state = 'running'; return Promise.resolve(); },
+    async decodeAudioData() { return {duration: 26.483}; },
     createGain() {
       const node = connectable({kind: 'gain', gain: param(1), channelCount: 2, channelCountMode: 'max'});
       nodes.gains.push(node);
@@ -109,7 +110,7 @@ function makeMockAudioContext({withFilters = true} = {}) {
       },
     } : {}),
   };
-  return {context, nodes};
+  return {context, nodes, getResumeCalls: () => resumeCalls};
 }
 
 const scoreTest = makeMockAudioContext();
@@ -118,30 +119,19 @@ await score.connect(scoreTest.context, scoreTest.context.destination);
 const trackLevels = () => score.tracks.map(t => t.gain.gain.targets.at(-1)[0]);
 score.mix(true, 'cover');
 const cover = trackLevels();
-assert.ok(cover.every(v => v > 0), 'cover cue must activate all 4 stems');
+assert.ok(cover.every(v => v >= 0.45), 'cover cue must be energetic across all 4 stems');
 assert.equal(score.bus.gain.targets.at(-1)[0], 1.0, 'PulseScore full active level should be 1.0');
 score.mix(true, 'explore');
 const explore = trackLevels();
-assert.ok(explore[1] >= 0.4, 'explore cue must have punchy percussion');
+assert.ok(explore[1] >= 0.55, 'explore cue must have punchy percussion');
 score.mix(true, 'boss');
 const boss = trackLevels();
-assert.ok(boss[1] >= 0.8 && boss[2] >= 0.7, 'boss cue must have strong percussion and brass');
+assert.ok(boss[1] >= 0.85 && boss[2] >= 0.8, 'boss cue must have strong percussion and brass');
 score.mix(true, 'reward');
 assert.equal(score.bus.gain.targets.length, 1, 'cue transitions must not reschedule bus gain');
 
-// 3. Audio + Soundtrack integration: cover vs metal battle vs reward vs adaptive.
-const makeMedia = () => {
-  const media = {
-    paused: true,
-    playCalls: 0,
-    pauseCalls: 0,
-    play() { this.paused = false; this.playCalls++; return Promise.resolve(); },
-    pause() { this.paused = true; this.pauseCalls++; },
-  };
-  return media;
-};
-
-const {context, nodes} = makeMockAudioContext({withFilters: true});
+// 3. Pure Web Audio Soundtrack + Audio integration (iOS-safe AudioBufferSourceNode).
+const {context, nodes, getResumeCalls} = makeMockAudioContext({withFilters: true, initialState: 'suspended'});
 const audio = new Audio();
 const origWindow = globalThis.window;
 const origDocument = globalThis.document;
@@ -149,48 +139,56 @@ globalThis.window = {AudioContext: function MockAudioContext() { return context;
 globalThis.document = {hidden: false};
 
 try {
-  // Attach a stubbed Soundtrack instance without touching IndexedDB.
   const soundtrack = Object.create(Soundtrack.prototype);
   soundtrack.audio = audio;
-  soundtrack.media = makeMedia();
+  soundtrack.rawBuffer = new ArrayBuffer(16);
   soundtrack.bundled = true;
   soundtrack.blocked = false;
   soundtrack.pending = null;
+  soundtrack.media = {paused: true, loop: true, currentTime: 0, duration: 26.483};
   audio.soundtrack = soundtrack;
 
-  await audio.start();
-  assert.equal(audio.master.gain.value, 0.62, 'master gain should be boosted to 0.62');
-  assert.ok(nodes.compressors.length === 1 && nodes.compressors[0].threshold.value === -10);
+  // Synchronous unlock creates context and resumes immediately in the same gesture turn.
+  const syncCtx = audio.ensureContextSync();
+  assert.equal(syncCtx, context);
+  assert.equal(getResumeCalls(), 1);
+  assert.equal(context.state, 'running');
+  assert.equal(audio.master.gain.value, 0.74, 'master gain should be boosted to 0.74');
+  assert.ok(audio.uiBus && audio.uiBus.gain.value > 1.0, 'dedicated uiBus should boost button feedback');
+  assert.ok(nodes.compressors.length === 1 && nodes.compressors[0].threshold.value === -8);
   assert.ok(nodes.filters.some(f => f.type === 'lowshelf') && nodes.filters.some(f => f.type === 'peaking'));
 
-  // Cover screen: PulseScore plays 'cover', bundled metal soundtrack stays paused.
+  await audio.start();
+  assert.ok(soundtrack.source, 'pure Web Audio soundtrack must connect AudioBufferSourceNode');
+  assert.equal(soundtrack.source.loop, true);
+  assert.equal(nodes.mediaSources.length, 0, 'pure Web Audio path must not use createMediaElementSource');
+
+  // Cover screen: PulseScore plays energetic 'cover', bundled metal soundtrack stays muted/paused.
   audio.active = true;
   audio.setMusicScene('cover', [], 0, {inRun: false});
   assert.equal(audio.musicCue, 'cover');
   assert.equal(soundtrack.selected, false);
   assert.equal(soundtrack.media.paused, true);
+  assert.equal(soundtrack.level, 0);
   assert.equal(audio.score.cue, 'cover');
   assert.equal(audio.score.level, 1.0);
 
-  // Battle (default musicStyle === 'metal'): Soundtrack takes over and PulseScore ducks to 0.
+  // Battle (default musicStyle === 'metal'): Web Audio soundtrack plays at full 1.0, PulseScore ducks to 0.
   audio.setMusicScene('play', [], 0, {inRun: true});
-  await Promise.resolve();
   assert.equal(soundtrack.selected, true);
   assert.equal(soundtrack.media.paused, false);
   assert.equal(soundtrack.audible, true);
-  assert.equal(soundtrack.level, 0.94);
+  assert.equal(soundtrack.level, 1.0);
   assert.equal(audio.score.level, 0);
 
-  // Reward state in run: Soundtrack keeps playing at slightly reduced level without pausing.
-  const pausesBeforeReward = soundtrack.media.pauseCalls;
+  // Reward state in run: soundtrack continues at 0.76 without pausing.
   audio.setMusicScene('blessing', [], 0, {inRun: true});
   assert.equal(audio.musicCue, 'reward');
   assert.equal(soundtrack.selected, true);
   assert.equal(soundtrack.media.paused, false);
-  assert.equal(soundtrack.media.pauseCalls, pausesBeforeReward);
-  assert.equal(soundtrack.level, 0.72);
+  assert.equal(soundtrack.level, 0.76);
 
-  // Switch to adaptive style: Soundtrack pauses and PulseScore plays.
+  // Switch to adaptive style: soundtrack ducks/pauses and PulseScore plays.
   audio.configureMix({...audio.mixSettings, musicStyle: 'adaptive'});
   audio.setMusicScene('play', [{kind: 'boss', hp: 100, bossPhase: 0, spec: {}}], 1, {inRun: true});
   assert.equal(soundtrack.selected, false);
@@ -198,24 +196,26 @@ try {
   assert.equal(audio.score.cue, 'boss');
   assert.equal(audio.score.level, 1.0);
 
-  // UI audio: all four variants schedule voices, 45ms throttle works, muted/impact=0 stay silent.
+  // UI audio: synchronous scheduling on uiBus, louder amplitudes, 65ms throttle, mute/impact=0 silence.
   const oscBefore = nodes.oscillators.length;
   audio.lastUiAt = -Infinity;
   audio.playUi('primary');
-  assert.equal(nodes.oscillators.length - oscBefore, 2, 'primary UI sound plays dual-tone');
-  // Immediate second call should be throttled.
+  assert.equal(nodes.oscillators.length - oscBefore, 2, 'primary UI sound plays dual-tone synchronously');
+  const firstGain = nodes.gains.find(g => g.connectedTo.includes(audio.uiBus));
+  assert.ok(firstGain, 'UI voices route through dedicated uiBus');
   audio.playUi('click');
-  assert.equal(nodes.oscillators.length - oscBefore, 2, 'UI sound throttled within 45ms');
+  assert.equal(nodes.oscillators.length - oscBefore, 2, 'UI sound throttled within 65ms');
 
-  for (const [variant, expectedOsc] of [['click', 1], ['back', 2], ['toggle', 1]]) {
+  for (const [variant, expectedOsc] of [['click', 2], ['back', 2], ['toggle', 1]]) {
     const startCount = nodes.oscillators.length;
     audio.lastUiAt = -Infinity;
     audio.playUi(variant);
     assert.equal(nodes.oscillators.length - startCount, expectedOsc, `${variant} UI sound oscillator count`);
   }
 
-  // Impact volume 0 silences UI clicks.
+  // Impact volume 0 silences UI clicks and zeroes uiBus.
   audio.configureMix({...audio.mixSettings, impact: 0});
+  assert.equal(audio.uiBus.gain.value, 0);
   const countZero = nodes.oscillators.length;
   audio.lastUiAt = -Infinity;
   audio.playUi('primary');
@@ -236,7 +236,7 @@ try {
   globalThis.window = {AudioContext: function NoFilterCtx() { return noFilter.context; }};
   const fallbackAudio = new Audio();
   await fallbackAudio.start();
-  assert.equal(fallbackAudio.master.gain.value, 0.62);
+  assert.equal(fallbackAudio.master.gain.value, 0.74);
 } finally {
   globalThis.window = origWindow;
   globalThis.document = origDocument;
@@ -266,6 +266,7 @@ assert.equal(classifyUiControl(mockEl({text: '返回入口'})), 'back');
 assert.equal(classifyUiControl(mockEl({classes: ['close'], matched: ['.close']})), 'back');
 assert.equal(classifyUiControl(mockEl({attrs: {'role': 'tab'}, matched: ['[role="tab"]']})), 'toggle');
 assert.equal(classifyUiControl(mockEl({id: 'mute'})), 'mute');
+assert.equal(classifyUiControl(mockEl({id: 'cover-mute'})), 'mute');
 assert.equal(classifyUiControl(mockEl({id: 'bestiary', text: '練習場'})), 'click');
 assert.equal(classifyUiControl(mockEl({id: 'begin', dataset: {uiSound: 'back'}})), 'back');
 assert.equal(classifyUiControl(mockEl({id: 'spell'})), null);
@@ -274,4 +275,4 @@ assert.equal(classifyUiControl(mockEl({id: 'begin', disabled: true})), null);
 assert.equal(classifyUiControl(mockEl({id: 'begin', attrs: {'aria-disabled': 'true'}})), null);
 assert.equal(classifyUiControl(mockEl({id: 'begin', inert: true})), null);
 
-console.log('Audio UX integration (cover music, metal default, adaptive switch, boosted mix/EQ, UI sounds & classification) passed.');
+console.log('Audio UX integration (pure Web Audio soundtrack, sync unlock, boosted uiBus, cover music, classification) passed.');

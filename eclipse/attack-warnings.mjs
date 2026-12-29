@@ -28,7 +28,6 @@ export class AttackWarnings {
     const edge=indicator.group.children[0].material.uniforms.uEdgeColor.value;
     if(ink===echoWarningInk)edge.setHex(echoWarningEdge);
     else if(this.appearance.patterns)edge.setHex(ink===friendlyWarningInk?allyEdge:dangerEdge);
-    else if(this.mobile&&ink!==friendlyWarningInk)edge.setHex(0xffd6aa);
   }
 
   setAppearance(appearance) {

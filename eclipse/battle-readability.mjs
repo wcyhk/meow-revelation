@@ -105,36 +105,12 @@ export class BattleReadability {
       border={screen,owner,key:hazard.windup??hazard};
     }
     if(!danger&&!border){this.hide();return;}
+    // Bright orange 2D outlines and off-screen orange arrows are intentionally removed.
+    // Keep danger focus tracking, subtle floor fills, optional captions and directional audio cues.
+    canvas.hidden=true;
     if(this.caption)this.caption.hidden=true;
-    if(canvas.width!==view.width||canvas.height!==view.height){
-      canvas.width=view.width;
-      canvas.height=view.height;
-    }
-    canvas.hidden=false;
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    const stripes=game.hudAccessibility?.current.patterns;
-    if(danger){
-      paintShape(ctx,view,danger);
-      ctx.setLineDash([]);
-      ctx.lineJoin='round';
-      ctx.strokeStyle='#1c1318';
-      ctx.lineWidth=5;
-      ctx.stroke();
-      ctx.strokeStyle=stripes?'#fff3ae':'#ffab80';
-      ctx.lineWidth=2;
-      if(stripes)ctx.setLineDash([6,4]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
     if(border){
       const dx=border.screen.x-view.width*.5,dz=border.screen.y-view.height*.5;
-      const inset=view.height<500?35:42;
-      const fromCenter=Math.max(Math.abs(dx)/(view.width*.5-inset),Math.abs(dz)/(view.height*.5-inset),1);
-      const x=clamp(view.width*.5+dx/fromCenter,inset,view.width-inset);
-      const z=clamp(view.height*.5+dz/fromCenter,inset,view.height-inset);
-      ctx.save();ctx.translate(x,z);ctx.rotate(Math.atan2(dz,dx));
-      ctx.beginPath();ctx.moveTo(-12,-11);ctx.lineTo(11,0);ctx.lineTo(-12,11);ctx.lineTo(-6,0);ctx.closePath();
-      ctx.strokeStyle='#28141e';ctx.lineWidth=4;ctx.stroke();ctx.fillStyle=stripes?'#fff3ae':'#ff976d';ctx.fill();ctx.restore();
       if(this.caption&&(game.comfort?.current.captions||game.audio.muted)){
         const text=captionDirection(dx,dz)+' · '+t(border.owner.spec?.name??'')+' '+local('準備出招','准备出招','preparing an attack','の攻撃予告');
         if(this.caption.textContent!==text)this.caption.textContent=text;

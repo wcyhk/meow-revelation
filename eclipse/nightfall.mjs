@@ -1,9 +1,9 @@
 import {enemies} from './bestiary.mjs?v=nightfall-1';
 
 export const difficulties={
-  vigil:{id:'vigil',name:'巡燈',mark:'◇',detail:'越深入，敵人同異變精英越多。',gold:1,hp:1,damage:1,pace:1,heal:1,depth:.0,eliteFrom:56,eliteEvery:4,reinforcements:0},
-  blood:{id:'blood',name:'血月',mark:'♨',detail:'敵人更多、更耐打，出招更快，通關回血減少。',gold:2,hp:1.16,damage:1.17,pace:1.10,heal:.81,depth:.18,eliteFrom:12,eliteEvery:2,reinforcements:1},
-  abyss:{id:'abyss',name:'無月',mark:'☾',detail:'敵群最大，攻擊更強，場地咒印更密。',gold:3,hp:1.31,damage:1.34,pace:1.18,heal:.65,depth:.35,eliteFrom:4,eliteEvery:1,reinforcements:2},
+  vigil:{id:'vigil',name:'巡燈',mark:'◇',detail:'敵人傷害與血量大幅提升，第 2 關起出現精英怪，過關回血減半。',gold:1,hp:1.45,damage:1.50,pace:1.22,heal:.50,depth:.10,eliteFrom:2,eliteEvery:2,reinforcements:1},
+  blood:{id:'blood',name:'血月',mark:'♨',detail:'敵人極具壓迫感，出招更快、關關有精英，回血大幅減少。',gold:2,hp:1.70,damage:1.78,pace:1.32,heal:.35,depth:.26,eliteFrom:1,eliteEvery:1,reinforcements:2},
+  abyss:{id:'abyss',name:'無月',mark:'☾',detail:'最高難度敵群與傷害，幾乎無喘息與回復空間。',gold:3,hp:1.98,damage:2.08,pace:1.42,heal:.22,depth:.42,eliteFrom:1,eliteEvery:1,reinforcements:3},
 };
 
 export const afflictions=[

@@ -46,6 +46,6 @@ assert.equal(canvas.hidden,true);
 assert.deepEqual(warnings,[]);
 view.project=()=>({x:485,y:340});
 overlay.render(88);
-assert.equal(canvas.hidden,false);
+assert.equal(canvas.hidden,true,'bright orange 2D outlines and off-screen arrows remain hidden');
 assert.deepEqual(warnings,[.86]);
 console.log('Journey checkpoint variants, Unicode relay, personal route interpolation, combat echo and warning priority passed.');

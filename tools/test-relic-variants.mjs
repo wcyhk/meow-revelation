@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {arms} from '../eclipse/armory.mjs';
 import {invokeArm,invokeLinkedArm,skillFootprint} from '../eclipse/combat.mjs';
-import {RelicSkillDraw,alternateRelic,autoVariantAssets,relicVariantAssets,relicVariantCopy,relicVariantName,relicVariantPool,relicVariants,variantHit} from '../eclipse/relic-variants.mjs';
+import {MAX_RUN_AUTO_VARIANTS,RelicSkillDraw,alternateRelic,autoVariantAssets,relicVariantAssets,relicVariantCopy,relicVariantName,relicVariantPool,relicVariants,runRelicVariantPool,selectRunVariantPool,variantHit} from '../eclipse/relic-variants.mjs';
 import {spellAsset,spellAssets,spellEffectName} from '../eclipse/spell-library.mjs';
 import {ultimateRites} from '../eclipse/ultimate-recipes.mjs';
 
@@ -137,4 +137,39 @@ assert.deepEqual([...testedAuto].sort(),expectedAuto);
 for(const [id,rite] of Object.entries(ultimateRites)){
   assert.equal(rite.name,spellEffectName(rite.asset),`ultimate ${id} matches 00GameDevs name`);
 }
-console.log(`73 alternate casts and linked casts, ${textures.size} distinct primary assets, ${testedAuto.size} auto-integrated new effects, and ${Object.keys(ultimateRites).length} unified ultimates passed.`);
+
+// Per-run variant cap: keep 1 signature + up to 2 deterministic auto-added variants per run seed.
+{
+  const primary=relicVariants.get('reaper');
+  const fakeExtras=Array.from({length:10},(_,i)=>({...primary,asset:`fake-extra-${i}`,auto:true}));
+  const bigPool=[primary,...fakeExtras];
+  const runA=selectRunVariantPool(bigPool,'reaper',0xdeadbeef,MAX_RUN_AUTO_VARIANTS);
+  const runARepeat=selectRunVariantPool(bigPool,'reaper',0xdeadbeef,MAX_RUN_AUTO_VARIANTS);
+  assert.equal(runA.length,1+MAX_RUN_AUTO_VARIANTS,'per-run variant pool must cap at 1 signature + 2 auto');
+  assert.equal(runA[0],primary,'signature variant is always pinned at index 0');
+  assert.notEqual(runA[1].asset,runA[2].asset,'picked auto variants must be distinct');
+  assert.deepEqual(runA.map(v=>v.asset),runARepeat.map(v=>v.asset),'same seed produces identical pool');
+
+  const seenAssets=new Set();
+  for(let seed=1;seed<=40;seed++){
+    const sample=selectRunVariantPool(bigPool,'reaper',seed*7919,MAX_RUN_AUTO_VARIANTS);
+    assert.equal(sample.length,3);
+    assert.equal(sample[0],primary);
+    seenAssets.add(sample[1].asset);
+    seenAssets.add(sample[2].asset);
+  }
+  assert.ok(seenAssets.size>=6,`different run seeds rotate across auto variants (saw ${seenAssets.size})`);
+
+  const seededDraw=new RelicSkillDraw(()=>0.1,{seed:0x12345678});
+  for(const weapon of arms){
+    const pool=seededDraw.poolFor(weapon.id);
+    assert.ok(pool.length>=1&&pool.length<=1+MAX_RUN_AUTO_VARIANTS,`${weapon.id} seeded pool respects cap`);
+    assert.equal(pool[0],relicVariants.get(weapon.id),`${weapon.id} keeps signature variant`);
+    assert.deepEqual(pool,runRelicVariantPool(weapon.id,0x12345678));
+    const loaded=relicVariantAssets(weapon,pool);
+    const fullLoaded=relicVariantAssets(weapon);
+    assert.ok(loaded.every(id=>fullLoaded.includes(id)));
+  }
+}
+
+console.log(`73 alternate casts and linked casts, ${textures.size} distinct primary assets, ${testedAuto.size} auto-integrated new effects, ${Object.keys(ultimateRites).length} unified ultimates, and per-run variant cap passed.`);

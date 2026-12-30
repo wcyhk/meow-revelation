@@ -1140,7 +1140,6 @@ export class Game {
     this.hero = makeHero();
     this.expeditionKit=new ExpeditionKit(saved?.expeditionKit??kitDraft,weapon.id,id=>weaponById.get(id));
     this.legacySpellTuning=saved?.spellTuning==='focused'?'focused':undefined;
-    this.relicSkillDraw=new RelicSkillDraw();
     this.disabledSchools=skipSchool(saved?.pausedSchools);
     this.guardedLanterns=saved?.guardedLanterns??0;
     this.expeditionKit.mount(this);
@@ -1186,6 +1185,7 @@ export class Game {
     this.latestBoss=this.restoreBossMemory(saved?.bossMemory,saved?.floor);
     this.fusionPin=saved?.fusionPin??null;
     this.routeSeed=saved?.routeSeed??challenge?.seed??Math.floor(Math.random()*0x100000000);
+    this.relicSkillDraw=new RelicSkillDraw(Math.random,{seed:this.routeSeed});
     this.encounterPlan=new EncounterPlan(this.routeSeed);
     if(saved||challenge)this.arenaSeed=saved?.arenaSeed??challengeArenaSeed(challenge.seed);
     this.routeBranches=restoreRouteBranches(saved?.routeBranches);
@@ -1244,7 +1244,7 @@ export class Game {
       ?new RelicHunt(this,weapon,pendingHunt):null;
     this.hero.projectileAim=null;
     this.view.equip(this.heroVisual,weapon);
-    for(const id of relicVariantAssets(weapon))this.view.combatSpellFx.load(id);
+    for(const id of relicVariantAssets(weapon,this.relicSkillDraw?.poolFor(weapon.id)))this.view.combatSpellFx.load(id);
     this.input.touch.setWeapon(weapon);
     const floor=this.practiceRun?(this.practiceRun.rehearsal?.stage.floor??this.duelMonster?.floor??12):this.level+1;
     this.ranks=buildStats(this.hero,weapon,floor,this.relics,this.training);

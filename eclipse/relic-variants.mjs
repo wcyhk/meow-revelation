@@ -219,11 +219,55 @@ export function relicVariantCopy(weapon,profile=relicVariants.get(weapon.id)){
     ' · '+local(...bonuses[profile.bonus]);
 }
 
+export const MAX_RUN_AUTO_VARIANTS=2;
+
+function mulberry32(seed){
+  let a=seed>>>0;
+  return ()=>{
+    a=(a+0x6d2b79f5)>>>0;
+    let t=Math.imul(a^(a>>>15),1|a);
+    t=(t+Math.imul(t^(t>>>7),61|t))^t;
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+
+export function selectRunVariantPool(fullPool,weaponId,seed,maxAuto=MAX_RUN_AUTO_VARIANTS){
+  if(!fullPool?.length)return [];
+  const primary=fullPool[0];
+  if(maxAuto<=0)return [primary];
+  const extras=fullPool.slice(1);
+  if(seed===null||seed===undefined||extras.length<=maxAuto)return [primary,...extras];
+  const rng=mulberry32(((seed>>>0)^designHash(String(weaponId??'')))>>>0);
+  const picked=extras.slice();
+  for(let i=0;i<maxAuto;i++){
+    const j=i+Math.floor(rng()*(picked.length-i));
+    const tmp=picked[i];picked[i]=picked[j];picked[j]=tmp;
+  }
+  return [primary,...picked.slice(0,maxAuto)];
+}
+
+export function runRelicVariantPool(weaponId,seed,maxAuto=MAX_RUN_AUTO_VARIANTS){
+  return selectRunVariantPool(relicVariantPool(weaponId),weaponId,seed,maxAuto);
+}
+
 export class RelicSkillDraw {
-  constructor(random=Math.random) {
+  constructor(random=Math.random,{seed=null,maxAuto=MAX_RUN_AUTO_VARIANTS}={}) {
     this.random=random;
+    this.seed=seed;
+    this.maxAuto=maxAuto;
     this.decks=new Map();
     this.variantIndex=new Map();
+    this.runPools=new Map();
+  }
+
+  poolFor(id){
+    if(this.seed===null||this.seed===undefined)return relicVariantPool(id);
+    let pool=this.runPools.get(id);
+    if(!pool){
+      pool=runRelicVariantPool(id,this.seed,this.maxAuto);
+      this.runPools.set(id,pool);
+    }
+    return pool;
   }
 
   deck(id) {
@@ -237,7 +281,7 @@ export class RelicSkillDraw {
   }
 
   variantFor(id){
-    const pool=relicVariantPool(id);
+    const pool=this.poolFor(id);
     const index=this.variantIndex.get(id)??0;
     return pool[index%pool.length]??relicVariants.get(id);
   }
@@ -249,7 +293,7 @@ export class RelicSkillDraw {
   take(id){
     const useAlternate=this.deck(id).shift();
     if(!useAlternate)return null;
-    const pool=relicVariantPool(id);
+    const pool=this.poolFor(id);
     const index=this.variantIndex.get(id)??0;
     this.variantIndex.set(id,index+1);
     return pool[index%pool.length]??relicVariants.get(id);
@@ -398,9 +442,12 @@ export function relicVariantFootprint(game,aim,profile){
 const linePatterns=new Set(['shears','fork','return','cross','triad','gate','orbit-rays']);
 const flightTime=profile=>spellAssets.get(profile.asset).category==='projectile'?.13:0;
 
-export function relicVariantAssets(weapon){
+export function relicVariantAssets(weapon,poolOrSeed=null){
+  const pool=Array.isArray(poolOrSeed)?poolOrSeed
+    :Number.isFinite(poolOrSeed)?runRelicVariantPool(weapon.id,poolOrSeed)
+    :relicVariantPool(weapon.id);
   const ids=new Set();
-  for(const profile of relicVariantPool(weapon.id)){
+  for(const profile of pool){
     const original=spellAssets.get(profile.asset);
     ids.add(spellAsset(profile.asset,'area',weapon.element));
     if(linePatterns.has(profile.pattern))ids.add(spellAsset(profile.asset,'line',weapon.element));

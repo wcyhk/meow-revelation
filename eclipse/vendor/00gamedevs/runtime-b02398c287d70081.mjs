@@ -2487,8 +2487,7 @@ three = __toESM(three, 1);
           vec4 mvCenter = modelViewMatrix * vec4(fPos, 1.0);
           float modelScale = max(length(modelMatrix[0].xyz), 0.0001);
           float sc = aFlare.w * (1.0 + 0.55 * uOverdrive + 0.35 * uPulse) * (0.86 + 0.22 * sin(uTime * 4.8 + aMeta.x)) * modelScale;
-          vec3 mvFO = (modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-          vTwinkle *= smoothstep(1.18, 1.52, length(mvCenter.xy - mvFO.xy) / modelScale);
+          // The opaque horizon clips only the pixels behind it, even at a grazing angle.
           mvCenter.xy += position.xy * sc;
           gl_Position = projectionMatrix * mvCenter;
         }

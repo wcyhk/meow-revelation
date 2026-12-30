@@ -1703,7 +1703,7 @@ three = __toESM(three, 1);
 		}, totalInk);
 		inkGeom.userData.auraSeeds = auraList;
 		inkGeom.userData.streamSeeds = streamList;
-		add(inkGeom, material(`varying vec2 vUv,vCoreOffset;varying float vSeed,vKind,vLife;
+		add(inkGeom, material(`varying vec2 vUv;varying float vSeed,vKind,vLife;
     void main(){
       float u=vUv.x,q=vUv.y*2.0-1.0,travel=uTime*mix(.6,.9,vKind);
       float grain=noise21(vec2(u*17.0-travel,vSeed*27.0));
@@ -1714,8 +1714,8 @@ three = __toESM(three, 1);
       float hairs=noise21(vec2(u*2.0-travel*.15,q*31.0+vSeed*39.0));
       float dry=smoothstep(.42,.72,hairs)*smoothstep(.04,.28,u)*smoothstep(.02,.20,abs(q));
       body*=1.0-dry*.08*min(uDetail,1.0);
-      float gap=vKind<.5?smoothstep(.85,1.10,length(vCoreOffset)):smoothstep(.82,1.02,length(vCoreOffset));
-      float alpha=body*vLife*gap*.98;if(alpha<.003)discard;
+      // The solid orb already wrote depth. Clip only ink behind its actual surface.
+      float alpha=body*vLife*.98;if(alpha<.003)discard;
       float rim=(1.0-smoothstep(.012,.065,abs(q-edge*.88)))*smoothstep(.36,.68,grain);
       float b=max(0.0,uTime-DC_burst);
       float flash=step(DC_burst,uTime)*(1.0-smoothstep(mix(.008,.01,vKind),mix(.065,.07,vKind),b));
@@ -1724,7 +1724,7 @@ three = __toESM(three, 1);
       vec3 ink=mix(vec3(.00015,.0001,.0003),tint*.045,pigment);
       float edgeBoost=vKind<.5?(.035+flash*.10):(.04+u*u*u*.06+flash*.12);
       vec3 edgeCol=tint*rim*edgeBoost*min(uDetail,1.5);
-      gl_FragColor=vec4(ink+edgeCol,alpha);${output}}`, `attribute vec4 aAura,aRibbon;varying vec2 vUv,vCoreOffset;varying float vSeed,vKind,vLife;
+      gl_FragColor=vec4(ink+edgeCol,alpha);${output}}`, `attribute vec4 aAura,aRibbon;varying vec2 vUv;varying float vSeed,vKind,vLife;
     float inkProgress(float time,float start){float q=(min(time,DC_burst)-start)/(DC_burst-start);return DC_inkPullLead*q+(1.0-DC_inkPullLead)*pow(max(0.0,q),2.0);}
     float inkTime(float progress,float start){float a=1.0-DC_inkPullLead,q=progress<0.0?progress/DC_inkPullLead:(-DC_inkPullLead+sqrt(DC_inkPullLead*DC_inkPullLead+4.0*a*progress))/(2.0*a);return start+q*(DC_burst-start);}
     vec3 inkPoint(float sampleTime,vec4 seed,float start){
@@ -1760,8 +1760,6 @@ three = __toESM(three, 1);
       vec3 velocity=next.xyz-mv.xyz;vec2 tangent=normalize(velocity.xy-mv.xy*(velocity.z/mv.z)*perspective+vec2(.00001,0.0));
       float scale=uSize*length(modelViewMatrix[0].xyz);
       mv.xy+=vec2(-tangent.y,tangent.x)*position.y*width*scale;
-      vec4 core=modelViewMatrix*vec4(0.0,DC_centerY*uSize,0.0,1.0);
-      vCoreOffset=(mv.xy-core.xy*(mv.z/core.z))/(mix(.3,1.45,charge())*scale);
       gl_Position=projectionMatrix*mv;
     }`, false), "darkchain-black-aura", 2, .32, DARKCHAIN.burst + .24);
 		const shardFragment = `uniform float uShardMode;varying vec2 vUv;varying float vAlpha,vSeed,vHot;

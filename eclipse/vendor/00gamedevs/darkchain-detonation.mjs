@@ -56,7 +56,7 @@ THE SOFTWARE.
 // Supports quality:'high'|'medium'|'low'|'auto', prewarm(renderer,camera), and dispose() releasing GPU geometries, materials, and shared procedural textures.
 // Procedural textures only; no external assets, gameplay collision, or camera shake.
 import * as THREE from "../../../three.min.mjs";
-import {__vfxModule} from './runtime-4d33694dbf130468.mjs';
+import {__vfxModule} from './runtime-44807dbe88f3e97e.mjs';
 const DARKCHAIN = __vfxModule.DARKCHAIN;
 const DARKCHAIN_BEATS = __vfxModule.DARKCHAIN_BEATS;
 const DARKCHAIN_GLYPHS = __vfxModule.DARKCHAIN_GLYPHS;

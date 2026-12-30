@@ -562,7 +562,6 @@ three = __toESM(three, 1);
 			this._disposables.push(geo, mat);
 		}
 		_buildLayer02_ChannelingTendrils() {
-			const group = new three.Group();
 			const count = 6;
 			const uniforms = {
 				uTime: { value: 0 },
@@ -626,12 +625,11 @@ three = __toESM(three, 1);
 			mergedGeo.setAttribute("uv", new three.Float32BufferAttribute(mUv, 2));
 			mergedGeo.setIndex(mIdx);
 			const mergedMesh = new three.Mesh(mergedGeo, mat);
-			mergedMesh.renderOrder = 4;
-			group.add(mergedMesh);
+			mergedMesh.renderOrder = 5.5;
 			this._disposables.push(mergedGeo);
-			this.group.add(group);
+			this.group.add(mergedMesh);
 			this._tendrils = {
-				group,
+				mesh: mergedMesh,
 				uniforms
 			};
 			this._uniformSets.push(uniforms);
@@ -3454,8 +3452,8 @@ three = __toESM(three, 1);
 			const tendrilOp = this._smoothstep(.18, .3, this.progress) * (1 - this._smoothstep(.69, .75, this.progress)) * .72;
 			this._tendrils.uniforms.uTime.value = t * (.9 + .4 * grav);
 			this._tendrils.uniforms.uOpacity.value = tendrilOp;
-			this._tendrils.group.rotation.y = t * .65 * grav;
-			this._tendrils.group.visible = tendrilOp > .01;
+			this._tendrils.mesh.rotation.y = t * .65 * grav;
+			this._tendrils.mesh.visible = tendrilOp > .01;
 			const sphereAppear = this._easeOutBack((this.progress - .22) / .14);
 			const chargeSwell = 1 + .16 * this._smoothstep(.36, .68, this.progress);
 			const crushWave = (Math.exp(-Math.pow((this.progress - .54) * 32, 2)) + Math.exp(-Math.pow((this.progress - .64) * 32, 2))) * grav;

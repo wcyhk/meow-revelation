@@ -57,7 +57,7 @@ THE SOFTWARE.
 // One 5.5-second cast at speed 1. Impact at 4.07s. seek(seconds) samples visual time; reset() replays.
 // Uses procedural textures. No camera motion, external assets or gameplay collision.
 import * as THREE from "../../../three.min.mjs";
-import {__vfxModule} from './runtime-7df670e6ec16d0ad.mjs';
+import {__vfxModule} from './runtime-2e874f1a6851382c.mjs';
 const DARK_GRAVITY_SPHERE = __vfxModule.DARK_GRAVITY_SPHERE;
 const createDarkGravitySphereEffect = __vfxModule.createDarkGravitySphereEffect;
 const normalizeDarkGravitySphereOptions = __vfxModule.normalizeDarkGravitySphereOptions;

@@ -1,4 +1,4 @@
-// Generated from 00GameDevs catalogue ff5534089445175a491c1e1750f3a0dacf0c485cb3ce984eaaa63f4bc07e6f87.
+// Generated from 00GameDevs catalogue 80b67e6ade17c4f06c6ecf6d3378465bdd91ceb88480b123dff4579737883ef9.
 export const effects=[
   {
     "id": "fireball",
@@ -3032,7 +3032,7 @@ export const effects=[
         "default": 0.5
       }
     },
-    "sha256": "1a8373ada8cceaaafe4c3327fb4b8f100664131a924782445dde86758d2c6d33"
+    "sha256": "cfa54131b2ae4f605d5273c4a87859f6733441bdc20a0bb8b5e3c621a2b63a60"
   },
   {
     "id": "electric-magic-arrow-strike",
@@ -5155,7 +5155,7 @@ export const effects=[
         "default": 1
       }
     },
-    "sha256": "232617fbcc98506b09669ef0bc773b3db9782486777e870f3c70ce2b9a838b1e"
+    "sha256": "d47d56cd93e2a92e6987a17bd77eb4cc09f86baad3530295f4b6b4291affe167"
   },
   {
     "id": "dark-annihilation-beam",
@@ -5807,7 +5807,7 @@ export const effects=[
         "default": "high"
       }
     },
-    "sha256": "dac681ef6d384033ac9b2d9a9d0fbcde0b35f827158efe93c10856a6f3d8822b"
+    "sha256": "6d831c3395280a27fed2958f50725f29665490e49063d0d811ada85c65a0ba11"
   },
   {
     "id": "watercolor-rose",
@@ -7681,6 +7681,369 @@ export const effects=[
       }
     },
     "sha256": "844eadeb2d806cfe86f54bc4046bdc0f6c0886142b00abd858c78f1f56026a76"
+  },
+  {
+    "id": "grand-flying-slash",
+    "name": {
+      "zh": "大飛斬",
+      "en": "Grand Flying Slash"
+    },
+    "category": "area",
+    "description": {
+      "zh": "拔刀閃光揮出巨大藍白月牙劍氣，化成飛鐮斬波向前貫穿炸開爆閃與氣浪，最後化作光瓣與星塵消散。",
+      "en": "A flash-draw unleashes a giant blue-white crescent wave that morphs into a flying moon-scythe, pierces with a flash and shockwave, then fades into petals and stardust."
+    },
+    "schools": [
+      "arcane",
+      "storm"
+    ],
+    "type": "scene-object",
+    "playback": "single-shot",
+    "level": "low",
+    "methods": [
+      "update",
+      "reset",
+      "recycle",
+      "stop",
+      "cancel",
+      "hit",
+      "triggerImpact",
+      "triggerHitBurst",
+      "spawnHitEffect",
+      "clearHitBursts",
+      "setOptions",
+      "seek",
+      "setTime",
+      "getHitState",
+      "isPointInHitbox",
+      "getLightIntensity",
+      "setLayerVisibility",
+      "setLayerVisible",
+      "getLayerNames",
+      "prewarm",
+      "restoreContext",
+      "dispose"
+    ],
+    "parameters": {
+      "size": {
+        "min": 0.25,
+        "max": 3,
+        "default": 1
+      },
+      "speed": {
+        "min": 0.25,
+        "max": 2,
+        "default": 1
+      },
+      "density": {
+        "type": "number",
+        "min": 0.25,
+        "max": 1,
+        "default": 1,
+        "meaning": "Particle density ratio for splash petals, velocity slivers, directional hit sparks, and finale aura dust (0.25-1.0, default 1.0); hero crescent stays intact."
+      },
+      "flightMode": {
+        "type": "enum",
+        "enum": [
+          "easeOut",
+          "linear"
+        ],
+        "default": "easeOut",
+        "meaning": "Projectile flight velocity curve: \"easeOut\" for snappy anime launch-and-glide deceleration (default) or \"linear\" for constant-velocity gameplay projectiles."
+      },
+      "slashRadius": {
+        "type": "number",
+        "min": 2,
+        "max": 8,
+        "default": 4.15,
+        "meaning": "Outer crescent energy wave radius in local scene units (2.0-8.0, default 4.15), synchronized 1-to-1 with isPointInHitbox() and getHitState()."
+      },
+      "arcAngleDeg": {
+        "type": "number",
+        "min": 90,
+        "max": 240,
+        "default": 182,
+        "meaning": "Initial draw-slash crescent arc span in degrees (90-240, default 182) before morphing into the sleek 148-degree flying moon-scythe."
+      },
+      "travelDistance": {
+        "type": "number",
+        "min": 0,
+        "max": 22,
+        "default": 9.2,
+        "meaning": "Forward flight travel distance in local scene units (0-22, default 9.20); set 0 for a stationary close-range cleave."
+      },
+      "flightDuration": {
+        "type": "number",
+        "min": 0.2,
+        "max": 1.6,
+        "default": 0.55,
+        "meaning": "Forward moon-scythe flight duration in seconds at speed 1 (0.20-1.60, default 0.55)."
+      },
+      "slashTiltDeg": {
+        "type": "number",
+        "min": -45,
+        "max": 45,
+        "default": -15,
+        "meaning": "Unified roll tilt angle in degrees (-45 to 45, default -15) shared cleanly from draw-slash ignition through flight and dissolution."
+      },
+      "intensity": {
+        "type": "number",
+        "min": 0.45,
+        "max": 1.85,
+        "default": 1.14,
+        "meaning": "Overall emissive luminance multiplier across the crescent blade core, swallowtail wake, hit burst, and finale petals (0.45-1.85, default 1.14)."
+      },
+      "scallopDepth": {
+        "type": "number",
+        "min": 0.3,
+        "max": 1.8,
+        "default": 1.06,
+        "meaning": "Stylized scalloped energy-wave depth along the crescent blade rim and inner plasma contours (0.30-1.80, default 1.06)."
+      },
+      "glowIntensity": {
+        "type": "number",
+        "min": 0,
+        "max": 2,
+        "default": 1,
+        "meaning": "Built-in single-pass calibrated Level-2 analytic glow strength (0.0-2.0, default 1.0); 0 disables the analytic outer glow halos."
+      },
+      "colorCore": {
+        "type": "color",
+        "default": "#f8feff",
+        "format": "#RRGGBB",
+        "meaning": "Incandescent white-hot inner core along the leading razor bevel, iaido ignition star, and piercing cleave flash."
+      },
+      "colorPrimary": {
+        "type": "color",
+        "default": "#16ecff",
+        "format": "#RRGGBB",
+        "meaning": "Primary electric-cyan crescent energy hue driving the sculpted blade body, upper calligraphy arc, and shock arcs."
+      },
+      "colorMid": {
+        "type": "color",
+        "default": "#1266ff",
+        "format": "#RRGGBB",
+        "meaning": "Vibrant mid-tone cobalt energy layer bridging the glowing cyan blade edge and deep swallowtail wake."
+      },
+      "colorDeep": {
+        "type": "color",
+        "default": "#122c9e",
+        "format": "#RRGGBB",
+        "meaning": "Deep sapphire wake trough and billowing impact vapor shade anchoring silhouette depth without dark outlines."
+      },
+      "colorAccent": {
+        "type": "color",
+        "default": "#8ef9ff",
+        "format": "#RRGGBB",
+        "meaning": "Bright luminous highlight tint for the leading wind lip, calligraphy forks, directional hit sparks, and unraveling petals."
+      },
+      "innerRadiusRatio": {
+        "type": "number",
+        "min": 0.12,
+        "max": 0.55,
+        "default": 0.25,
+        "meaning": "Inner crescent notch radius ratio during the opening wide draw-slash (0.12-0.55, default 0.25)."
+      },
+      "chargeDuration": {
+        "type": "number",
+        "min": 0,
+        "max": 0.35,
+        "default": 0.09,
+        "meaning": "Act 1 left-hip iaido draw anticipation duration in seconds (0-0.35, default 0.09; set 0 for instant cast)."
+      },
+      "swingDuration": {
+        "type": "number",
+        "min": 0.06,
+        "max": 0.5,
+        "default": 0.16,
+        "meaning": "Act 2 wide draw-slash sweep duration in seconds (0.06-0.50, default 0.16)."
+      },
+      "dissipateDuration": {
+        "type": "number",
+        "min": 0.12,
+        "max": 1.2,
+        "default": 0.42,
+        "meaning": "Act 4 sculptural unraveling dissolution duration into petals and aura dust in seconds (0.12-1.20, default 0.42)."
+      },
+      "hitWindowStart": {
+        "type": "number",
+        "min": 0,
+        "max": 1.5,
+        "default": 0.1,
+        "meaning": "Combat damage window open time in seconds (0-1.5, default 0.10) queried by getHitState() and isPointInHitbox()."
+      },
+      "hitWindowEnd": {
+        "type": "number",
+        "min": 0.05,
+        "max": 3,
+        "default": 0.84,
+        "meaning": "Combat damage window close time in seconds (0.05-3.0, default 0.84)."
+      },
+      "slashPitchDeg": {
+        "type": "number",
+        "min": -30,
+        "max": 30,
+        "default": 6,
+        "meaning": "Vertical pitch tilt angle in degrees (-30 to 30, default 6) of the unified floating slash plane."
+      },
+      "slashHeight": {
+        "type": "number",
+        "min": 0.2,
+        "max": 6,
+        "default": 1.55,
+        "meaning": "Floating midair elevation above ground y=0 in local scene units (0.20-6.00, default 1.55)."
+      },
+      "forwardAxis": {
+        "type": "enum",
+        "enum": [
+          "+z",
+          "+x"
+        ],
+        "default": "+z",
+        "meaning": "Local projectile forward axis (\"+z\" default or \"+x\")."
+      },
+      "pierceMode": {
+        "type": "boolean",
+        "default": true,
+        "meaning": "When true (default), triggerImpact() pierces through enemies while spawning hit bursts; when false, the first impact halts flight."
+      },
+      "autoImpact": {
+        "type": "boolean",
+        "default": true,
+        "meaning": "Automatically spawns one deterministic mid-flight showcase piercing burst at impactRatio (default true; set false when driving hits exclusively from host game physics)."
+      },
+      "impactRatio": {
+        "type": "number",
+        "min": 0.05,
+        "max": 0.9,
+        "default": 0.3,
+        "meaning": "Normalized flight progress ratio (0.05-0.90, default 0.30) for the deterministic showcase piercing hit burst when autoImpact is true."
+      },
+      "quality": {
+        "enum": [
+          "high",
+          "medium",
+          "low",
+          "auto"
+        ],
+        "default": "high"
+      }
+    },
+    "sha256": "706898017213e69c0cafbccac4476e3cd0af0cddeb3ca921259f70c29eab947f"
+  },
+  {
+    "id": "magic-clock-summon",
+    "name": {
+      "zh": "魔法時鐘召喚",
+      "en": "Magic Clock Summon"
+    },
+    "category": "area",
+    "description": {
+      "zh": "大鐘的時針倒退十二格。歸零時星雲向內收縮，齒輪四散。時間衝擊波從法陣爆發，擊中陣內敵人。",
+      "en": "The hour hand ticks back 12 times. At zero, the nebula spirals inward and the gears fly apart. A shockwave of time bursts from the magic circle and hits enemies inside it."
+    },
+    "schools": [
+      "arcane",
+      "light"
+    ],
+    "type": "scene-object",
+    "playback": "single-shot",
+    "level": "low",
+    "methods": [
+      "update",
+      "reset",
+      "stop",
+      "dispose",
+      "setOptions",
+      "seek",
+      "setTime",
+      "getHitState",
+      "containsPoint",
+      "setLayerVisible",
+      "getLayerNames",
+      "prewarm"
+    ],
+    "parameters": {
+      "color": {
+        "type": "color",
+        "format": "#RRGGBB",
+        "default": "#ffbd64",
+        "meaning": "Magic circle and clock frame."
+      },
+      "size": {
+        "min": 0.5,
+        "max": 2,
+        "default": 1,
+        "meaning": "Clock size multiplier, independent of the ground circle and hit radius."
+      },
+      "speed": {
+        "min": 0.25,
+        "max": 2,
+        "default": 1
+      },
+      "density": {
+        "type": "number",
+        "min": 0,
+        "max": 1.5,
+        "default": 1,
+        "meaning": "Decorative stardust density."
+      },
+      "seed": {
+        "type": "integer",
+        "min": 1,
+        "max": 2147483647,
+        "default": 91871,
+        "meaning": "Repeatable particle layout."
+      },
+      "sustainDuration": {
+        "type": "number",
+        "min": 0.5,
+        "max": 30,
+        "default": 12,
+        "meaning": "Total animation seconds for 12 counterclockwise ticks after assembly. Set to 12 for one tick per animation second. Changing only this value moves the impact time within its limits. An explicit hitTime takes priority and leaves at least one second for assembly."
+      },
+      "hitTime": {
+        "type": "number",
+        "min": 2,
+        "max": 39,
+        "default": 21,
+        "meaning": "Impact time in animation seconds. Divide by speed to obtain elapsed game seconds."
+      },
+      "radius": {
+        "type": "number",
+        "min": 1,
+        "max": 8,
+        "default": 3,
+        "meaning": "Ground circle and hit radius in local scene units, independent of clock size. The outer shockwave is visual only."
+      },
+      "orbitSpeed": {
+        "type": "number",
+        "min": 0,
+        "max": 3,
+        "default": 1,
+        "meaning": "Orbit speed multiplier. Does not change hit timing."
+      },
+      "glow": {
+        "type": "number",
+        "min": 0,
+        "max": 2,
+        "default": 1,
+        "meaning": "Soft glow intensity."
+      },
+      "runeColor": {
+        "type": "color",
+        "format": "#RRGGBB",
+        "default": "#89eaff",
+        "meaning": "Clock numerals."
+      },
+      "nebulaColor": {
+        "type": "color",
+        "format": "#RRGGBB",
+        "default": "#8c60ff",
+        "meaning": "Nebula inside the dial."
+      }
+    },
+    "sha256": "c61a5de05b95a476d127788a439de21ba66463c13f6172414fb27461bed158bf"
   }
 ];
 export {loaders} from './loaders.mjs';

@@ -107,4 +107,6 @@ export const loaders={
   'fierce-slash':()=>import('./fierce-slash.mjs'),
   'crimson-slash-hit':()=>import('./crimson-slash-hit.mjs'),
   'energy-tornado':()=>import('./energy-tornado.mjs'),
+  'grand-flying-slash':()=>import('./grand-flying-slash.mjs'),
+  'magic-clock-summon':()=>import('./magic-clock-summon.mjs'),
 };

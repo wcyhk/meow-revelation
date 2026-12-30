@@ -56,7 +56,7 @@ THE SOFTWARE.
 // Supports quality:'high'|'medium'|'low', tiltDeg, coreScale, jetIntensity, ribbonIntensity, flareIntensity, finaleIntensity, warpStrength, warpRadius, chromaticStrength, and 6 spectrum colors.
 // Also exports { RainbowBlackHoleVFX, LocalGravitationalLensingShader } for custom EffectComposer pipelines. Procedural DataTexture only; no external assets.
 import * as THREE from "../../../three.min.mjs";
-import {__vfxModule} from './runtime-b686671bed204129.mjs';
+import {__vfxModule} from './runtime-b02398c287d70081.mjs';
 const LocalGravitationalLensingShader = __vfxModule.LocalGravitationalLensingShader;
 const RAINBOW_BLACK_HOLE = __vfxModule.RAINBOW_BLACK_HOLE;
 const RainbowBlackHoleVFX = __vfxModule.RainbowBlackHoleVFX;

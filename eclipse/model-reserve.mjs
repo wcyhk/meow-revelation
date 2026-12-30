@@ -4,7 +4,7 @@ export class ModelReserve {
   constructor(scene,build,destroy,mobile){
     this.scene=scene;this.build=build;this.destroy=destroy;
     this.limit=(mobile?16:32)*1024*1024;
-    this.maxCount=mobile?12:20;
+    this.maxCount=mobile?18:28;
     this.idle=new Map();this.owned=new WeakMap();this.bytes=0;
     this.hits=0;this.misses=0;this.evictions=0;
   }
@@ -40,6 +40,7 @@ export class ModelReserve {
       if(node.isInstancedMesh)bytes+=node.instanceMatrix.array.byteLength+(node.instanceColor?.array.byteLength??0);
     });
     for(const geometry of geometries){
+      if(geometry.userData?.sharedBlueprint)continue;
       for(const attribute of Object.values(geometry.attributes))bytes+=(attribute.array??attribute.data?.array)?.byteLength??0;
       bytes+=geometry.index?.array.byteLength??0;
     }

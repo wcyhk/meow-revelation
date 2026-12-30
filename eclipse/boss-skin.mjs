@@ -111,37 +111,12 @@ function bindStrips(parent,strips,material,mobile){
   parent.updateWorldMatrix(true,true);
   const skeleton=new T.Skeleton(bones);
   mesh.bind(skeleton,mesh.matrixWorld);
-  return {motion,skeleton};
+  return {motion,skeleton,parent,mesh,bones};
 }
 
-export function bossSkin(kit,mobile,author){
-  const groups=new Map(),hinges=[];
-  const tools={
-    silk(parent,name,path,{across=[1,0,0],tint=0x8c4f3c,trim=0xcba777,lining,style='cloth',phase=0,flex=1}={}){
-      if(!groups.has(parent))groups.set(parent,[]);
-      groups.get(parent).push({name,path,across,tint,trim,lining,style,phase,flex});
-    },
-    hinge(group,{side=1,axis='x',wind=.12,strike=-.22,travel=.05,phase=.05,follow,ratio=.3}={}){
-      hinges.push({group,side,axis,wind,strike,travel,phase,follow,ratio,rest:group.rotation[axis],
-        followerRest:follow?.rotation[axis]??0});
-    },
-  };
-  if(!author(tools))return null;
-  const material=new T.MeshStandardMaterial({color:0xffffff,roughness:.87,metalness:.045,vertexColors:true,side:T.DoubleSide});
-  kit.materials.bossSkin=material;
-  const skinned=[];
-  for(const [parent,strips] of groups){
-    const woven=strips.filter(strip=>strip.style==='woven');
-    const original=strips.filter(strip=>strip.style!=='woven');
-    if(original.length)skinned.push(bindStrips(parent,original,material,mobile));
-    if(woven.length){
-      kit.materials.wovenSilk??=paintedFinish(new T.MeshPhysicalMaterial({color:0xffffff,roughness:.65,metalness:.032,
-        sheen:.63,sheenColor:new T.Color(0xc9bfa9),sheenRoughness:.72,vertexColors:true,side:T.DoubleSide}), 'cloth',true,true);
-      skinned.push(bindStrips(parent,woven,kit.materials.wovenSilk,mobile));
-    }
-  }
-  const motion=skinned.flatMap(rig=>rig.motion);
+function makeSkinController(skinned,motion,hinges){
   return {
+    _meta:{skinned,hinges},
     reset(){for(const {velocity} of motion)for(const vector of velocity??[])vector.set(0,0,0);},
     pose({beat,wind,strike,stage,stagger,travel,fall,turn=0,dt=1/60}){
       const tick=Math.min(.067,Math.max(0,dt));
@@ -170,4 +145,76 @@ export function bossSkin(kit,mobile,author){
     },
     dispose(){for(const {skeleton} of skinned)skeleton.dispose();},
   };
+}
+
+export function cloneBossSkin(sourceSkin,nodeMap,newMaterials){
+  const meta=sourceSkin?._meta;
+  if(!meta)return null;
+  newMaterials.bossSkin=new T.MeshStandardMaterial({color:0xffffff,roughness:.87,metalness:.045,vertexColors:true,side:T.DoubleSide});
+  if(meta.skinned.some(entry=>entry.materialKey==='wovenSilk')){
+    newMaterials.wovenSilk=paintedFinish(new T.MeshPhysicalMaterial({color:0xffffff,roughness:.65,metalness:.032,
+      sheen:.63,sheenColor:new T.Color(0xc9bfa9),sheenRoughness:.72,vertexColors:true,side:T.DoubleSide}),'cloth',true,true);
+  }
+  const skinned=[];
+  for(const entry of meta.skinned){
+    const parent=nodeMap.get(entry.parent);
+    const bones=entry.bones.map(bone=>nodeMap.get(bone));
+    if(!parent||bones.some(b=>!b))continue;
+    const mesh=new T.SkinnedMesh(entry.mesh.geometry,newMaterials[entry.materialKey]);
+    mesh.name=entry.mesh.name;
+    mesh.frustumCulled=false;
+    parent.add(mesh);
+    parent.updateWorldMatrix(true,true);
+    const skeleton=new T.Skeleton(bones);
+    mesh.bind(skeleton,mesh.matrixWorld);
+    const motion=entry.motion.map(item=>({
+      chain:item.chain.map(bone=>nodeMap.get(bone)),
+      phase:item.phase,
+      flex:item.flex,
+      woven:item.woven,
+      velocity:item.woven?item.chain.map(()=>new T.Vector3()):null,
+    }));
+    skinned.push({parent,mesh,bones,materialKey:entry.materialKey,motion,skeleton});
+  }
+  const motion=skinned.flatMap(rig=>rig.motion);
+  const hinges=meta.hinges.map(item=>({
+    ...item,
+    group:nodeMap.get(item.group),
+    follow:item.follow?nodeMap.get(item.follow):undefined,
+  })).filter(item=>item.group);
+  return makeSkinController(skinned,motion,hinges);
+}
+
+export function bossSkin(kit,mobile,author){
+  const groups=new Map(),hinges=[];
+  const tools={
+    silk(parent,name,path,{across=[1,0,0],tint=0x8c4f3c,trim=0xcba777,lining,style='cloth',phase=0,flex=1}={}){
+      if(!groups.has(parent))groups.set(parent,[]);
+      groups.get(parent).push({name,path,across,tint,trim,lining,style,phase,flex});
+    },
+    hinge(group,{side=1,axis='x',wind=.12,strike=-.22,travel=.05,phase=.05,follow,ratio=.3}={}){
+      hinges.push({group,side,axis,wind,strike,travel,phase,follow,ratio,rest:group.rotation[axis],
+        followerRest:follow?.rotation[axis]??0});
+    },
+  };
+  if(!author(tools))return null;
+  const material=new T.MeshStandardMaterial({color:0xffffff,roughness:.87,metalness:.045,vertexColors:true,side:T.DoubleSide});
+  kit.materials.bossSkin=material;
+  const skinned=[];
+  for(const [parent,strips] of groups){
+    const woven=strips.filter(strip=>strip.style==='woven');
+    const original=strips.filter(strip=>strip.style!=='woven');
+    if(original.length){
+      const rig=bindStrips(parent,original,material,mobile);
+      skinned.push({...rig,materialKey:'bossSkin'});
+    }
+    if(woven.length){
+      kit.materials.wovenSilk??=paintedFinish(new T.MeshPhysicalMaterial({color:0xffffff,roughness:.65,metalness:.032,
+        sheen:.63,sheenColor:new T.Color(0xc9bfa9),sheenRoughness:.72,vertexColors:true,side:T.DoubleSide}), 'cloth',true,true);
+      const rig=bindStrips(parent,woven,kit.materials.wovenSilk,mobile);
+      skinned.push({...rig,materialKey:'wovenSilk'});
+    }
+  }
+  const motion=skinned.flatMap(rig=>rig.motion);
+  return makeSkinController(skinned,motion,hinges);
 }

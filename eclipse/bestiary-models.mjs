@@ -10,6 +10,7 @@ import {enemyCurrent} from './enemy-current.mjs?v=boss-foundry-1';
 import {aimEnemyWeapons,enemyWeapons,markEnemyWeapon,restoreWeaponPose} from './enemy-weapon-pose.mjs?v=boss-foundry-1';
 import {armWeaponEmission} from './enemy-weapon-energy.mjs?v=boss-foundry-1';
 import {packRigidRig} from './rigid-rig-batches.mjs';
+import {blueprintKey,captureFieldBlueprint,getBlueprint,instantiateFieldBlueprint,setBlueprint} from './rig-blueprint.mjs';
 import {poseWardenStrike,tintWardenEnergy,wardenMoonGlow} from './warden-combat-pose.mjs';
 import {carveEggGhost,carveImperialTurtle,carveJadeEmperor,carveRoyalPair,carveVaruna} from './giant-boss-sculpt.mjs?v=boss-foundry-1';
 import {sculptPao} from './pao-sculpt.mjs?v=chiaroscuro-1';
@@ -1554,6 +1555,12 @@ export function mountBestiary(scene,entry,height,mobile=false,spec={}){
     const [family,tone,crest]=profile;
     entry={...entry,family,tone,crest};
   }
+  const useBlueprint=Boolean(entry.field&&!relicLook&&!spec.relicWeapon&&!spec.sourceFloor&&!spec.finalWarden&&!spec.reinforcement);
+  const bpKey=useBlueprint?blueprintKey(entry,mobile,spec):null;
+  if(bpKey){
+    const cached=getBlueprint(bpKey);
+    if(cached)return instantiateFieldBlueprint(cached,scene,entry,height,mobile,spec,buildMaterials,enemyCurrent);
+  }
   const root=new T.Group(),materials=buildMaterials(entry);
   root.name=spec.name??entry.name??entry.id;
   const k=kit(root,materials);
@@ -1649,17 +1656,26 @@ export function mountBestiary(scene,entry,height,mobile=false,spec={}){
   const armorMarks=entry.field?null:armorImpact(root,k.rigidMeshes,contactBox,mobile);
   // Campaign sculpts can share rigid draws while keeping their existing encounter reserve routing.
   const batches=entry.field||spec.sourceFloor>0||spec.rigBatches||spec.finalWarden||spec.reinforcement
-    ?packRigidRig(root,k.rigidMeshes,materials,[parts.openingForm?.root,parts.armouredForm],armorMarks?.packed):null;
+    ?packRigidRig(root,k.rigidMeshes,materials,[parts.openingForm?.root,parts.armouredForm],armorMarks?.packed,
+      entry.field?{bakeColors:true}:undefined):null;
   armorMarks?.seal();
   k.rigidMeshes.length=0;
   const dimensions=entry.proportions??[1,1,1];
-  scene.add(root);
   const pattern=parts.pao?'hover':parts.mount?'gallop':entry.id==='m005'?'slam':entry.crest==='scarab'||entry.id==='m154'?'crawl':
     entry.id==='m106'?'coil':['m114','m115','m133','m155'].includes(entry.id)?'hover':poses[entry.family];
   const footed=!!(parts.legs?.length||parts.feet?.length||parts.grounded);
   const floor=footed?T.MathUtils.clamp(box.min.y,0,.36):0;
+  const scalePerHeight=.87/Math.max(1.7,box.max.y*dimensions[1]);
+  if(bpKey){
+    // Capture before adding per-instance aura particles so the blueprint stays purely static.
+    setBlueprint(bpKey,captureFieldBlueprint(root,materials,batches,skin,parts,{
+      detail,weapons,crest,box,scalePerHeight,pattern,footed,floor,
+      palette:currentPalette,tint,dimensions,
+    }));
+  }
+  scene.add(root);
   return {root,materials,entry,crest,dimensions,palette:currentPalette,bounce:0,batches,footing,plateDrive,armorMarks,
-    scale:height*.87/Math.max(1.7,box.max.y*dimensions[1]),pattern,detail,aura,skin,weapons,weaponEmission,footed,floor,...parts};
+    scale:height*scalePerHeight,pattern,detail,aura,skin,weapons,weaponEmission,footed,floor,...parts};
 }
 
 export function poseBestiary(model,unit,spec,time,x,z){
@@ -1962,6 +1978,6 @@ export function removeBestiary(scene,model){
   model.skin?.dispose();
   model.disposeRig?.();
   model.signature?.lume?.dispose();
-  model.root.traverse(part=>{if(part.isMesh)part.geometry.dispose();});
+  model.root.traverse(part=>{if(part.isMesh&&!part.geometry?.userData?.sharedBlueprint)part.geometry.dispose();});
   for(const material of Object.values(model.materials))material.dispose();
 }

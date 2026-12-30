@@ -233,6 +233,9 @@ export class Game {
     this.elapsed = 0;
     this.t = 0;
     this.hitstop = 0;
+    this.hitstopCooldown = 0;
+    this.hitstopTier = 0;
+    this._uiCache = Object.create(null);
     this.announceLeft = 0;
     this.damageFlash = 0;
     this.startDelay = Infinity;
@@ -1211,6 +1214,9 @@ export class Game {
         weapon_id:weapon.id,branch:this.branchCombat.branch?.id??null});
     }
     this.hitstop = 0;
+    this.hitstopCooldown = 0;
+    this.hitstopTier = 0;
+    this._uiCache = Object.create(null);
     this.damageFlash = 0;
     this.buffered = {dodge:0,spell:0,strike:0,dodgeDirection:null,spellAim:null};
     this.level=saved?.floor??0;
@@ -1963,6 +1969,7 @@ export class Game {
         this.view.libraryCast('fire-explosion','area',h,2.10,0xff783c,'fire',{duration:.68,primary:false});
         for (const foe of this.enemies) if (distance(h,foe)<2.1) this.hit(foe,h.ember,h,.6,undefined,undefined,undefined,'blessing');
       }
+      if (h.rolling<=0 && !rehearsal) this.view.feedback.addTrauma?.(.08);
     } else {
       const haste=h.relicHaste?.until>this.t?h.relicHaste.speed:1;
       const handling=h.slash?movementWhileAiming(h.slash.move,h.attackAge,h.slash.timing.hits[0].at,h.combo===3):h.attackAge<.18?.65:1;
@@ -2142,7 +2149,7 @@ export class Game {
     const link=strike.link;
     const confirm=hits=>{
       if (!hits||this.state!=='play') return;
-      this.hitstop=Math.max(this.hitstop,final?.071:.029);
+      this.triggerHitstop(final?.071:.029,final?'heavy':'light');
       this.view.feedback.kick(final?.184:.043,final?.235:.16,Math.atan2(dz,dx));
       if (final&&!strike.confirmed) invokeSchool(this,'wind');
       strike.confirmed=true;
@@ -2434,6 +2441,17 @@ export class Game {
     }
   }
 
+  triggerHitstop(duration,tier='medium') {
+    if(this.view?.feedback?.subdued||duration<=0)return false;
+    const rank=tier==='break'?4:tier==='counter'?4:tier==='heavy'?3:tier==='medium'?2:1;
+    const capped=Math.min(.11,duration);
+    if(this.hitstopCooldown>0&&rank<=this.hitstopTier)return false;
+    this.hitstop=Math.max(this.hitstop,capped);
+    this.hitstopCooldown=.095;
+    this.hitstopTier=Math.max(this.hitstopTier,rank);
+    return true;
+  }
+
   impact(unit,origin,kind,tint) {
     if (kind==='break'&&unit.attack) {
       if(['pounce','counterCharge','lance'].includes(unit.attack.pattern)&&unit.kind!=='boss'){
@@ -2448,7 +2466,7 @@ export class Game {
     this.view.impact(unit,origin,kind,tint,unit===this.hero?this.heroVisual:unit.visual);
     const material=unit.spec?.guard||unit.visual?.bestiary?.pao?'armor':unit.spec?.effect==='stone'?'stone':'hide';
     this.audio.impact(kind,material);
-    if (kind==='break') this.hitstop=Math.max(this.hitstop,.083);
+    if (kind==='break') this.triggerHitstop(.083,'break');
   }
 
   counterFeedback(unit,source,exposed,weakness){
@@ -2462,7 +2480,7 @@ export class Game {
     if(this.t-(this.counterCueAt??-Infinity)<.24)return true;
     this.counterCueAt=this.t;
     if(!this.testRun)this.highlights?.mark('counter',this.t,Number.isFinite(source?.x)?source:unit);
-    this.hitstop=Math.max(this.hitstop,.09);
+    this.triggerHitstop(.09,'counter');
     this.audio.counterBeat?.(source.kind==='mirror'||weakness==='mirror');
     if(!unit.phaseChange){
       const prompt=this.stage.floor===5?'依家追擊！第三擊命中後按技能。':'趁頭目失衡追擊。';
@@ -2484,7 +2502,7 @@ export class Game {
       this.view.warning('aura',unit.x,unit.z,.74,3.65,0,0,0x83e9cf,
         ()=>this.relicStake===stake&&stake.until>this.t);
     }
-    if(!this.view.feedback.subdued&&this.state==='play')this.hitstop=Math.max(this.hitstop,source==='link'?.047:.030);
+    if(!this.view.feedback.subdued&&this.state==='play')this.triggerHitstop(source==='link'?.047:.030,source==='link'?'medium':'light');
     this.audio.skillContact?.(cue.weapon.id,source==='link');
   }
 
@@ -2741,7 +2759,7 @@ export class Game {
     if(h.perched){h.perched=null;h.terrainLift=0;}
     this.bound(h);
     this.damageFlash = blocked?.24:heavy?.70:.42;
-    this.hitstop = Math.max(this.hitstop,heavy?.061:.032);
+    this.triggerHitstop(heavy?.061:.032,heavy?'heavy':'medium');
     if (guarded&&this.weapon.id==='turtle') reflectHit(this,attacker);
     if(guarded&&h.hp>0)relicCounter(this,attacker);
     if (barrier?.fusion&&h.hp>0) dischargeFusion(this,attacker,barrier.fusion);
@@ -2964,9 +2982,13 @@ export class Game {
       }
       const canCast=!unit.summoner||(!echoCasting&&!unit.summoner.attack?.moonSlash);
       if (canCast&&dist<attackRange&&unit.cool<0&&(!exercise?.focused||exercise.attack)) {
-        this.beginEnemyAttack(unit,exercise?.attack);
-        if(unit.summoner)echoCasting=true;
-        continue;
+        if(!exercise&&this.fieldFormation&&!this.fieldFormation.claimAttackSlot(unit,this.t)){
+          unit.cool=.22+random(0,.18);
+        }else{
+          this.beginEnemyAttack(unit,exercise?.attack);
+          if(unit.summoner)echoCasting=true;
+          continue;
+        }
       }
       const target = h!==this.hero ? attackRange*.64 : exercise?.followRange??spec.ranged??(unit.kind==='boss'?2.8:spec.reach*.67);
       const direction = dist>target ? 1 : spec.ranged&&dist<target*.63 ? -.82 : 0;
@@ -2988,17 +3010,39 @@ export class Game {
       const aggression = (1+unit.bossPhase*.17)*Math.min(chilled,marked)*(unit.morale>0?1.31:1)
         *(unit.omen?.id==='hunt'&&unit.hp<unit.spec.hp*.5?1.31:1);
       const formation=h===this.hero&&!drill?this.fieldFormation?.movement(unit,h,dx,dz,direction):null;
-      const advance=(formation?.pace??direction)*spec.speed*aggression*dt;
+      const pace=formation?.pace??direction;
+      const maxStep=spec.speed*aggression*dt;
+      const advance=pace*maxStep;
       const moveX=formation?.heading[0]??dx,moveZ=formation?.heading[1]??dz;
-      const traveled=this.moveUnit(unit,moveX*advance+sx*dt,moveZ*advance+sz*dt,clearance);
-      if (advance && traveled<Math.abs(advance)*.38) {
-        const side=unit.phase>Math.PI?-1:1;
-        const sidestep=Math.abs(advance)*side;
+      // Priority truncation: apply separation first, spend remaining budget on seek/flank.
+      let sepX=sx*dt,sepZ=sz*dt;
+      const sepLen=Math.hypot(sepX,sepZ);
+      let seekScale=1;
+      if(sepLen>=maxStep&&sepLen>0){
+        sepX=sepX/sepLen*maxStep;
+        sepZ=sepZ/sepLen*maxStep;
+        seekScale=0;
+      }else if(sepLen>0&&Math.abs(advance)>0){
+        seekScale=Math.min(1,(maxStep-sepLen)/Math.abs(advance));
+      }
+      const desiredX=moveX*advance*seekScale+sepX;
+      const desiredZ=moveZ*advance*seekScale+sepZ;
+      const traveled=this.moveUnit(unit,desiredX,desiredZ,clearance);
+      if (Math.abs(advance)>.005 && traveled<Math.abs(advance)*.35) {
+        unit.stuckTime=(unit.stuckTime??0)+dt;
+        if(!unit.stuckSide)unit.stuckSide=unit.phase>Math.PI?-1:1;
+        if(unit.stuckTime>=1.6){
+          unit.stuckSide=-unit.stuckSide;
+          unit.stuckTime=0;
+        }
+        const sidestep=Math.abs(advance)*unit.stuckSide;
         if (this.moveUnit(unit,-moveZ*sidestep,moveX*sidestep,clearance)<Math.abs(sidestep)*.35) {
           this.moveUnit(unit,moveZ*sidestep,-moveX*sidestep,clearance);
         }
+      } else {
+        unit.stuckTime=0;
       }
-      unit.move=Math.min(1,unit.move+Math.abs(formation?.pace??direction)*dt*9);
+      unit.move=Math.min(1,unit.move+Math.abs(pace)*dt*9);
     }
     this.enemies = this.enemies.filter(unit=>unit.hp>0);
   }
@@ -3450,6 +3494,8 @@ export class Game {
       if(input.spell)this.buffered.spellAim=input.spellAim??null;
       this.buffered.strike = input.strike ? Math.max(form?.51:.23,h.atk+.09) : this.buffered.strike-dt;
     }
+    this.hitstopCooldown=Math.max(0,(this.hitstopCooldown??0)-dt);
+    if(this.hitstopCooldown<=0)this.hitstopTier=0;
     if (this.hitstop>0) {
       this.fieldLantern?.tick(dt,{presses:input.attackPresses});
       this.hitstop-=dt;
@@ -3550,23 +3596,41 @@ export class Game {
     setHidden(bossHUD,!boss&&!echo&&!summons);
     setHidden(this.ui['boss-primary'],!boss);
     setHidden(this.ui['boss-echo'],!echo&&!summons);
+    const cache=this._uiCache??=Object.create(null);
+    const echoRatio=echo?echo.hp/echo.spec.hp:(echoMax?echoHp/echoMax:0);
     if(echo||summons){
       const name=echo?textForLocale(echo.spec.name):format('殘影頭目 ×《0》',summons);
       if(this.ui['boss-echo-name'].textContent!==name)this.ui['boss-echo-name'].textContent=name;
-      const ratio=echo?echo.hp/echo.spec.hp:echoHp/echoMax;
-      this.ui['boss-echo-fill'].style.transform='scaleX('+clamp(ratio,0,1)+')';
+      const echoPct=Math.round(clamp(echoRatio,0,1)*500);
+      if(cache.echoPct!==echoPct){
+        cache.echoPct=echoPct;
+        this.ui['boss-echo-fill'].style.transform='scaleX('+(echoPct/500)+')';
+      }
     }
-    const kills=String(this.kills),clock=formatTime(this.elapsed),gold=String(this.runGold??0);
+    const kills=String(this.kills),clockSec=Math.floor(this.elapsed),gold=String(this.runGold??0);
     paintReprisal(this.meter,h,this.t);
     phaseMarks(this.ui['boss-fill']?.parentElement,boss);
     phaseMarks(this.ui['boss-echo-fill']?.parentElement,echo);
-    if(this.ui['run-kills'].textContent!==textForLocale(kills))this.ui['run-kills'].textContent=textForLocale(kills);
-    if(this.ui['run-time'].textContent!==textForLocale(clock))this.ui['run-time'].textContent=textForLocale(clock);
-    if(this.ui['run-gold'].textContent!==textForLocale(gold))this.ui['run-gold'].textContent=textForLocale(gold);
+    if(cache.kills!==kills){
+      cache.kills=kills;
+      this.ui['run-kills'].textContent=textForLocale(kills);
+    }
+    if(cache.clockSec!==clockSec){
+      cache.clockSec=clockSec;
+      this.ui['run-time'].textContent=textForLocale(formatTime(clockSec));
+    }
+    if(cache.gold!==gold){
+      cache.gold=gold;
+      this.ui['run-gold'].textContent=textForLocale(gold);
+    }
     if (boss) {
       const name=textForLocale(boss.spec.name);
       if(this.ui['boss-name'].textContent!==name)this.ui['boss-name'].textContent=name;
-      this.ui['boss-fill'].style.transform='scaleX('+clamp(boss.hp/boss.spec.hp,0,1)+')';
+      const bossPct=Math.round(clamp(boss.hp/boss.spec.hp,0,1)*500);
+      if(cache.bossPct!==bossPct){
+        cache.bossPct=bossPct;
+        this.ui['boss-fill'].style.transform='scaleX('+(bossPct/500)+')';
+      }
     }
     this.bossTargeting.update(boss,echo);
     const arenaHint=this.ui['boss-arena-hint'];
@@ -3641,8 +3705,11 @@ export class Game {
       const angle=Math.round(Math.max(0,cooldowns[index])*360)+'deg';
       if(style.getPropertyValue('--cool')!==angle)style.setProperty('--cool',angle);
     });
-    const vignette=this.ui['damage-vignette'].style,opacity=String(this.damageFlash);
-    if(vignette.opacity!==opacity)vignette.opacity=opacity;
+    const flashVal=this.damageFlash<=.004?0:this.damageFlash;
+    if(cache.damageFlash===undefined||Math.abs(cache.damageFlash-flashVal)>.004||(flashVal===0&&cache.damageFlash!==0)){
+      cache.damageFlash=flashVal;
+      this.ui['damage-vignette'].style.opacity=String(flashVal);
+    }
     const mission=this.mission;
     setHidden(this.ui['mission-status'],!mission?.started||!!mission.finished);
     if (mission?.started&&!mission.finished) {
@@ -3736,6 +3803,9 @@ export class Game {
   openModal({mark,kicker,title,copy,content,buttons,kind='',focus}) {
     if(this.weaponViewer.open)this.weaponViewer.dialog.close();
     this.weaponViewer.stopSelection();
+    if(this.ui.modal.hidden){
+      this.returnFocusTo=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    }
     this.input.reset();
     this.buffered = {dodge:0,spell:0,strike:0,dodgeDirection:null,spellAim:null};
     this.ui['modal-mark'].textContent=textForLocale(mark);
@@ -3764,6 +3834,10 @@ export class Game {
     this.ui.hud.inert=false;
     this.ui.cover.inert=false;
     this.input.reset();
+    if(this.state==='cover'&&this.returnFocusTo?.isConnected&&!this.returnFocusTo.disabled){
+      this.returnFocusTo.focus({preventScroll:true});
+    }
+    this.returnFocusTo=null;
   }
 
   syncMusicState() {
@@ -4601,6 +4675,19 @@ export class Game {
       line.textContent=local('反擊搶返生命 '+hitBack,'反击夺回生命 '+hitBack,'HP reclaimed by retaliation: '+hitBack,'反撃で取り戻したHP '+hitBack);
       results.append(line);
     }
+    if(Number.isFinite(this.routeSeed)&&this.stage?.floor){
+      const seedHex=(this.routeSeed>>>0).toString(16).toUpperCase().padStart(8,'0');
+      const seedLine=document.createElement('p');
+      seedLine.className='run-seed-summary';
+      seedLine.style.fontVariantNumeric='tabular-nums';
+      seedLine.textContent=local(
+        `種子碼 · ${seedHex} · 第 ${this.stage.floor} / 100 關`,
+        `种子码 · ${seedHex} · 第 ${this.stage.floor} / 100 关`,
+        `Seed · ${seedHex} · Floor ${this.stage.floor} / 100`,
+        `シード · ${seedHex} · 第 ${this.stage.floor} / 100 層`
+      );
+      results.append(seedLine);
+    }
     return results;
   }
 
@@ -4677,13 +4764,13 @@ export class Game {
     this.combatCloseup=null;
     this.branchCombat.end();
     this.ui['time-fracture'].hidden=true;
-    this.closeModal();
     this.ui.hud.hidden=true;
     this.ui.cover.hidden=false;
+    this.closeModal();
     paintBlessingHud(this.ui['relic-icons'],[]);
     this.progress.refresh();
     this.updateEntryBalance();
-    this.ui.begin.focus();
+    if(!this.ui.cover.contains(document.activeElement))this.ui.begin.focus();
   }
 
   recordChallenge(status='active',floor){

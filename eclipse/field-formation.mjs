@@ -25,13 +25,51 @@ export class FieldFormation {
     this.screen=new Map();
     this.rear=new Map();
     this.flanks=new Set();
+    this.flankAngles=new Map();
+    this.slots=new Set();
+    this.lastSlotAt=-Infinity;
+  }
+
+  maxConcurrent() {
+    const id=this.game.difficulty?.id;
+    return id==='abyss'?5:id==='blood'?4:3;
+  }
+
+  claimAttackSlot(unit,now=this.game.t) {
+    if(unit.kind==='boss'||unit.summoner||unit.omen)return true;
+    if(this.slots.has(unit))return true;
+    if(this.slots.size>=this.maxConcurrent())return false;
+    if(now-this.lastSlotAt<.18)return false;
+    this.slots.add(unit);
+    this.lastSlotAt=now;
+    return true;
   }
 
   prepare() {
     const {game}=this;
-    this.screen.clear();this.rear.clear();this.flanks.clear();
-    if(game.stage.floor<3||game.discovery)return;
-    const group=game.enemies.filter(unit=>available(unit,game.t)&&unit.noticedUntil>game.t);
+    for(const unit of this.slots){
+      if(unit.hp<=0||!unit.attack)this.slots.delete(unit);
+    }
+    this.screen.clear();this.rear.clear();this.flanks.clear();this.flankAngles.clear();
+    if(game.discovery)return;
+    const active=game.enemies.filter(unit=>available(unit,game.t));
+    if(active.length>=4){
+      const limit=this.maxConcurrent();
+      const melee=active.filter(unit=>!unit.spec.ranged&&!unit.attack);
+      let extra=0;
+      for(const unit of melee){
+        if(this.slots.has(unit)||this.slots.size+extra<limit){
+          extra++;
+          continue;
+        }
+        const side=(extra%2===0?1:-1);
+        const tier=Math.floor((extra-limit)/2);
+        this.flankAngles.set(unit,side*(.96+Math.min(.55,tier*.22)));
+        extra++;
+      }
+    }
+    if(game.stage.floor<3)return;
+    const group=active.filter(unit=>unit.noticedUntil>game.t);
     if(group.length<2)return;
     const guards=group.filter(unit=>unit.spec.guard);
     const casters=group.filter(unit=>unit.spec.ranged&&!unit.spec.guard);
@@ -63,6 +101,16 @@ export class FieldFormation {
       const side=unit.phase>Math.PI?-1:1;
       const offset={x:target.x-dirZ*2.9*side,z:target.z+dirX*2.9*side};
       return {heading:direction(unit,offset),pace:1.07};
+    }
+    const angle=this.flankAngles.get(unit);
+    if(angle!==undefined&&approach>0){
+      const dist=distance(unit,target);
+      if(dist>unit.spec.reach*.85&&dist<7.5){
+        const radius=Math.max(unit.spec.reach*.95,Math.min(dist,3.3));
+        const cos=Math.cos(angle),sin=Math.sin(angle);
+        const point={x:target.x-(dirX*cos-dirZ*sin)*radius,z:target.z-(dirX*sin+dirZ*cos)*radius};
+        return {heading:direction(unit,point),pace:.96};
+      }
     }
     if(this.screen.has(unit)&&approach>0&&distance(unit,target)<unit.spec.reach)return {heading:[dirX,dirZ],pace:0};
     return null;

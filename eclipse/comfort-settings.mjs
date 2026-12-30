@@ -1,12 +1,13 @@
 import {local} from './journey-copy.mjs';
 
 const key='meow.comfort.v1';
-const defaults=Object.freeze({text:100,reading:'instant',auto:false,musicStyle:'metal',music:100,impact:100,warning:100,mono:false,steady:false,battery:false,outdoor:false,
+const defaults=Object.freeze({text:100,reading:'instant',auto:false,musicStyle:'metal',music:100,impact:100,warning:100,shake:100,mono:false,steady:false,battery:false,outdoor:false,
   captions:false,hapticContact:true,hapticGuard:true,hapticWarning:false,damageReadout:false});
 const boolean=['auto','mono','steady','battery','outdoor','captions','hapticContact','hapticGuard','hapticWarning','damageReadout'];
 const volume=['music','impact','warning'];
+const percent=['music','impact','warning','shake'];
 const sections={
-  display:['steady','battery','outdoor','damageReadout'],
+  display:['steady','shake','battery','outdoor','damageReadout'],
   sound:['musicStyle','music','impact','warning','mono','captions','hapticContact','hapticGuard','hapticWarning'],
   reading:['text','reading','auto'],
 };
@@ -16,7 +17,7 @@ export function normalizeComfort(data){
   if(['instant','slow','standard','fast'].includes(data?.reading))value.reading=data.reading;
   if(['metal','adaptive'].includes(data?.musicStyle))value.musicStyle=data.musicStyle;
   for(const name of boolean)if(typeof data?.[name]==='boolean')value[name]=data[name];
-  for(const name of volume)if(Number.isFinite(data?.[name]))value[name]=Math.max(0,Math.min(100,data[name]));
+  for(const name of percent)if(Number.isFinite(data?.[name]))value[name]=Math.max(0,Math.min(100,data[name]));
   return value;
 }
 
@@ -39,6 +40,7 @@ const copies={
   hapticGuard:()=>local('破盾震動','破盾震动','Guard-break vibration','ガード破壊時の振動'),
   hapticWarning:()=>local('危險預警雙震','危险预警双震','Double pulse for danger','危険予告の二連振動'),
   steady:()=>local('固定鏡頭距離','固定镜头距离','Fixed camera zoom','カメラ距離を固定'),
+  shake:()=>local('震動強度','震动强度','Screen shake strength','画面揺れの強さ'),
   battery:()=>local('手機省電（畫面 30 FPS）','手机省电（画面 30 FPS）','Battery saver (30 FPS rendering)','省電力（描画30 FPS）'),
   damageReadout:()=>local('顯示合併傷害數字','显示合并伤害数字','Show combined damage numbers','ヒットダメージをまとめて表示'),
   outdoor:()=>local('戶外強光顯示','户外强光显示','Bright surroundings mode','屋外向け表示'),
@@ -91,15 +93,15 @@ export class ComfortSettings {
           field.append(option);
         }
         field.value=String(this.current[name]);
-      }else if(volume.includes(name)){
-        field.type='range';field.min=0;field.max=100;field.step=5;field.value=String(this.current[name]);
+      }else if(percent.includes(name)){
+        field.type='range';field.min=0;field.max=100;field.step=name==='shake'?10:5;field.value=String(this.current[name]);
       }else{
         field.type='checkbox';field.checked=this.current[name];
       }
-      const event=volume.includes(name)?'input':'change';
+      const event=percent.includes(name)?'input':'change';
       field.addEventListener(event,()=>this.update(name,field.type==='checkbox'?field.checked:(name==='reading'||name==='musicStyle')?field.value:Number(field.value)));
       row.append(caption,field);
-      if(volume.includes(name)){
+      if(percent.includes(name)){
         const result=document.createElement('output');
         result.textContent=field.value+'%';
         field.addEventListener('input',()=>{result.textContent=field.value+'%';});

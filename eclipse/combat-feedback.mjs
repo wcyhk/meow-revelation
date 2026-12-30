@@ -1,11 +1,11 @@
 import * as T from '../three.min.mjs';
 
 const impactProfiles={
-  light:{flash:.64,shake:.044,kick:.16,rumble:0},
-  heavy:{flash:.97,shake:.176,kick:.235,rumble:.44},
-  block:{flash:.35,shake:.055,kick:.16,rumble:0},
-  break:{flash:1,shake:.249,kick:.28,rumble:.75},
-  fall:{flash:.85,shake:.127,kick:.24,rumble:.35},
+  light:{flash:.64,shake:.044,kick:.16,rumble:0,trauma:.14},
+  heavy:{flash:.97,shake:.176,kick:.235,rumble:.44,trauma:.42},
+  block:{flash:.35,shake:.055,kick:.16,rumble:0,trauma:.18},
+  break:{flash:1,shake:.249,kick:.28,rumble:.75,trauma:.78},
+  fall:{flash:.85,shake:.127,kick:.24,rumble:.35,trauma:.55},
 };
 const washes={
   fire:['#ff9d48','#ffd4a1',.67],
@@ -19,6 +19,8 @@ const washes={
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 const flashTime=.20;
 const steps=6;
+const TRAUMA_DECAY=2.4;
+const TRAUMA_MAX_AMP=.42;
 const kickSamples=[1,-.56,.47,-.31,.18,-.08,0];
 const sideSamples=[-.37,.61,-.52,.29,-.31,.14,0];
 
@@ -49,6 +51,8 @@ export class CombatFeedback {
     this.kickAge=0;
     this.strength=0;
     this.duration=0;
+    this.trauma=0;
+    this.traumaPhase=0;
     this.washAge=1;
     this.washDuration=0;
     this.nextRumble=0;
@@ -65,6 +69,11 @@ export class CombatFeedback {
 
   get subdued(){return this.override??this.reduced();}
 
+  get shakeScale(){
+    const pct=this.view?.comfort?.shake;
+    return Number.isFinite(pct)?Math.max(0,Math.min(1,pct/100)):1;
+  }
+
   setSubdued(on){
     this.override=on;
     try{localStorage.setItem('meow-eclipse-reduced-effects',String(on));}catch{}
@@ -75,6 +84,8 @@ export class CombatFeedback {
     for(const flash of this.flares.keys())flash.value=0;
     this.flares.clear();
     this.strength=0;
+    this.trauma=0;
+    this.traumaPhase=0;
     this.offset.set(0,0);
     this.washDuration=0;
     this.nextWash=this.clock;
@@ -97,6 +108,7 @@ export class CombatFeedback {
     }
     if(!shake||!this.overlay)return;
     this.kick(hit.shake,hit.kick,angle);
+    if(hit.trauma)this.addTrauma(hit.trauma*.55,angle);
     if(kind==='break'){
       if(this.view.comfort?.hapticGuard!==false)this.haptic(hit.rumble,'guard');
     }else if(this.view.comfort?.hapticContact!==false&&(hit.rumble||kind==='light')){
@@ -104,15 +116,23 @@ export class CombatFeedback {
     }
   }
 
+  addTrauma(amount,angle=0){
+    if(this.subdued||this.shakeScale<=0||!Number.isFinite(amount)||amount<=0)return;
+    this.trauma=Math.min(1,this.trauma+amount);
+    if(Number.isFinite(angle))this.angle=angle;
+  }
+
   kick(strength,length,angle=0){
-    if(this.subdued||!this.overlay)return;
+    if(this.subdued||!this.overlay||this.shakeScale<=0)return;
+    this.addTrauma(Math.min(.65,strength*2.1),angle);
     const residual=this.strength*(1-Math.min(1,this.kickAge/(this.duration||1)));
-    if(strength<residual*.75)return;
-    this.strength=strength;
-    this.duration=length;
-    this.kickAge=0;
-    this.angle=angle;
-    this.sign=Math.random()<.5?-1:1;
+    if(strength>=residual*.75){
+      this.strength=strength;
+      this.duration=length;
+      this.kickAge=0;
+      this.angle=angle;
+      this.sign=Math.random()<.5?-1:1;
+    }
   }
 
   haptic(strength,kind){
@@ -151,10 +171,11 @@ export class CombatFeedback {
     this.kick(.11+.08*power,.245,Math.PI*.55);
   }
 
-  update(dt){
+  update(dt,screenDt=dt){
+    const realDt=Math.max(0,Math.min(.1,Number.isFinite(screenDt)?screenDt:dt));
     this.clock+=dt;
     if(this.subdued){
-      if(this.flares.size||this.strength||this.washDuration)this.clear();
+      if(this.flares.size||this.strength||this.trauma||this.washDuration)this.clear();
       return;
     }
     for(const [uniform,{born,peak}] of this.flares){
@@ -163,18 +184,35 @@ export class CombatFeedback {
       if(life>=1)this.flares.delete(uniform);
     }
     this.offset.set(0,0);
-    if(this.strength){
-      const frame=this.kickAge/this.duration*steps;
-      if(frame<steps){
-        const sample=Math.floor(frame),mix=frame-sample;
-        const forward=T.MathUtils.lerp(kickSamples[sample],kickSamples[sample+1],mix);
-        const lateral=T.MathUtils.lerp(sideSamples[sample],sideSamples[sample+1],mix)*this.sign;
-        const ground=Math.sin(this.angle)*.72,horizontal=Math.cos(this.angle);
-        const strength=this.strength*(this.view.mobile?.65:1);
-        this.offset.set((forward*horizontal-lateral*ground)*strength,
-          (forward*ground+lateral*horizontal)*strength);
-        this.kickAge+=dt;
-      }else this.strength=0;
+    const scale=this.shakeScale;
+    const mobileScale=this.view.mobile?.72:1;
+    if(scale<=0){
+      this.strength=0;
+      this.trauma=0;
+      this.traumaPhase=0;
+    }else{
+      if(this.strength){
+        const frame=this.kickAge/this.duration*steps;
+        if(frame<steps){
+          const sample=Math.floor(frame),mix=frame-sample;
+          const forward=T.MathUtils.lerp(kickSamples[sample],kickSamples[sample+1],mix);
+          const lateral=T.MathUtils.lerp(sideSamples[sample],sideSamples[sample+1],mix)*this.sign;
+          const ground=Math.sin(this.angle)*.72,horizontal=Math.cos(this.angle);
+          const strength=this.strength*scale*(this.view.mobile?.65:1);
+          this.offset.set((forward*horizontal-lateral*ground)*strength,
+            (forward*ground+lateral*horizontal)*strength);
+          this.kickAge+=realDt;
+        }else this.strength=0;
+      }
+      if(this.trauma>0){
+        this.trauma=Math.max(0,this.trauma-TRAUMA_DECAY*realDt);
+        if(this.trauma>0){
+          this.traumaPhase+=realDt*32;
+          const amp=this.trauma*this.trauma*TRAUMA_MAX_AMP*scale*mobileScale;
+          this.offset.x+=Math.sin(this.traumaPhase*1.7)*amp;
+          this.offset.y+=Math.sin(this.traumaPhase*2.3)*amp*.72;
+        }else this.traumaPhase=0;
+      }
     }
     if(this.washDuration){
       const t=Math.min(1,this.washAge/this.washDuration);
@@ -185,7 +223,7 @@ export class CombatFeedback {
       style.setProperty('--surge-rise',rise*70+'%');
       style.setProperty('--surge-pulse',String(pulse*this.washPower));
       style.opacity=String((sweep*.49+pulse)*this.washPower);
-      this.washAge+=dt;
+      this.washAge+=realDt;
       if(t===1)this.washDuration=0;
     }
   }

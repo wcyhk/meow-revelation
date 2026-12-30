@@ -218,3 +218,48 @@
 #hud.touch-controls #inspect {
   bottom:max(116px,calc(env(safe-area-inset-bottom) + 108px));
 }
+
+/* --- Short-height & mobile landscape safe-area compaction --- */
+@media (max-height:480px), (max-height:520px) and (orientation:landscape) {
+  #hud .health-hud {
+    top:max(6px,env(safe-area-inset-top));
+    left:max(10px,env(safe-area-inset-left));
+    padding:3px 9px 3px 4px;
+  }
+  #hud .portrait {width:26px;height:26px}
+  #hud .route-hud {
+    top:max(7px,env(safe-area-inset-top));
+    padding:2px 9px;
+  }
+  #hud .utility {
+    top:max(6px,env(safe-area-inset-top));
+    right:max(10px,env(safe-area-inset-right));
+  }
+  #hud .utility button {
+    width:34px;
+    height:34px;
+    min-width:34px;
+    min-height:34px;
+  }
+  #hud #boss-hud,
+  #hud.touch-controls #boss-hud,
+  #hud #mission-status,
+  #hud.touch-controls #mission-status {
+    top:max(46px,calc(env(safe-area-inset-top) + 42px));
+  }
+  #hud.touch-controls {
+    --spell-size:56px;
+    --dodge-size:48px;
+    --spell-bottom:max(12px,calc(env(safe-area-inset-bottom) + 8px));
+  }
+  #hud.touch-controls .actions {
+    right:max(12px,env(safe-area-inset-right));
+    gap:10px;
+  }
+  #hud.touch-controls #objective {
+    bottom:max(76px,calc(env(safe-area-inset-bottom) + 70px));
+  }
+  #hud.touch-controls #inspect {
+    bottom:max(82px,calc(env(safe-area-inset-bottom) + 76px));
+  }
+}

@@ -298,7 +298,10 @@ export class Scenery {
     this.mobile = matchMedia('(pointer:coarse)').matches;
     installLocalLightShaders();
     this.renderer = new T.WebGLRenderer({canvas, antialias:!this.mobile, alpha:false, powerPreference:'high-performance'});
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.mobile ? 1.35 : 1.65));
+    this.adaptiveRatioScale = 1;
+    this.perfWindow = {sum:0,count:0,slowStreak:0,fastStreak:0};
+    this.basePixelRatio = () => Math.min(devicePixelRatio || 1, this.mobile ? 1.35 : 1.65);
+    this.renderer.setPixelRatio(this.basePixelRatio());
     this.renderer.toneMapping=T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure=1.14;
     this.renderer.setClearColor(0x100f17);
@@ -345,6 +348,7 @@ export class Scenery {
     this.arenaArt=new ArenaArt(this);
     this.projectileShape = new T.OctahedronGeometry(.19);
     this.coinShape=new T.TorusGeometry(.21,.038,5,12);
+    this.projectilePool=new Map();
     this.glyphBatch=new AdditiveEffectBatch(this.scene,plane,30,this.battleTextures.glyph);
     this.shake = 0;
     this.time = 0;
@@ -384,25 +388,29 @@ export class Scenery {
     let uploaded=0;
     for(const texture of textures){
       this.renderer.initTexture(texture);
-      if(++uploaded%4===0)await new Promise(resolve=>requestAnimationFrame(resolve));
+      if(++uploaded%12===0)await new Promise(resolve=>requestAnimationFrame(resolve));
     }
     this.armIcons = new Map(arms.map(arm=>[arm.id,new URL('./art/weapons/'+arm.id+'.webp?v=rift-forge-1',import.meta.url).href]));
-    // Downloading assets is not GPU preparation. Retained theme materials let us
-    // do first-use texture uploads and shader compilation behind the loading art.
-    for(const [index,picture] of landscapePictures.entries()){
-      document.getElementById('load-note').textContent=format('正在預備場景光影 《0》 / 《1》⋯⋯',index+1,landscapePictures.length);
-      await new Promise(resolve=>requestAnimationFrame(resolve));
-      this.setStage(stages.find(stage=>stage.picture===picture)??{...stages[0],picture});
-      await this.renderer.compileAsync(this.scene,this.camera);
-      this.renderer.render(this.scene,this.camera);
-    }
-    // Keep the actual opening wave at the end of the bounded reserve. Include
-    // repeated enemies since each one needs its own animated rig at spawn.
+    // Warm only the opening stage theme up front so the cover unlocks quickly.
+    // Later room themes compile lazily when entered (RoomLighting retains shaders).
     const opening=stages[0];
-    const encounters=[enemySpec(stages[4],'boss'),enemySpec(stages[9],'boss'),
-      ...opening.waves[0].map(kind=>enemySpec(opening,kind))];
+    document.getElementById('load-note').textContent=format('正在預備場景光影 《0》 / 《1》⋯⋯',1,1);
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    this.setStage(opening);
+    await this.renderer.compileAsync(this.scene,this.camera);
+    this.renderer.render(this.scene,this.camera);
+    // Prime deduplicated opening-wave enemy rigs plus the first boss.
+    const seenFrames=new Set();
+    const waveSpecs=[];
+    for(const kind of opening.waves[0]){
+      const spec=enemySpec(opening,kind);
+      const key=spec.frame+'|'+(spec.bestiary?.id??'');
+      if(seenFrames.has(key))continue;
+      seenFrames.add(key);
+      waveSpecs.push(spec);
+    }
+    const encounters=[enemySpec(stages[4],'boss'),...waveSpecs];
     document.getElementById('load-note').textContent=textForLocale('正在預備戰鬥模型⋯⋯');
-    this.setStage(stages[0]);
     const primed=[];
     try {
       for(const spec of encounters){
@@ -481,7 +489,37 @@ export class Scenery {
     this.camera.left = -view * aspect / 2;
     this.camera.right = view * aspect / 2;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.max(.85, this.basePixelRatio() * this.adaptiveRatioScale));
     this.renderer.setSize(this.width, this.height, false);
+  }
+
+  sampleFrameBudget(screenDt) {
+    if (!Number.isFinite(screenDt) || screenDt <= 0 || screenDt > .1) return;
+    const win = this.perfWindow;
+    win.sum += screenDt * 1000;
+    win.count++;
+    if (win.count < 45) return;
+    const avg = win.sum / win.count;
+    win.sum = 0;
+    win.count = 0;
+    if (avg > 24) {
+      win.fastStreak = 0;
+      if (++win.slowStreak >= 2 && this.adaptiveRatioScale > .75) {
+        win.slowStreak = 0;
+        this.adaptiveRatioScale = Math.max(.75, Number((this.adaptiveRatioScale - .12).toFixed(2)));
+        this.renderer.setPixelRatio(Math.max(.85, this.basePixelRatio() * this.adaptiveRatioScale));
+      }
+    } else if (avg < 15.5 && this.adaptiveRatioScale < 1) {
+      win.slowStreak = 0;
+      if (++win.fastStreak >= 4) {
+        win.fastStreak = 0;
+        this.adaptiveRatioScale = Math.min(1, Number((this.adaptiveRatioScale + .08).toFixed(2)));
+        this.renderer.setPixelRatio(Math.max(.85, this.basePixelRatio() * this.adaptiveRatioScale));
+      }
+    } else {
+      win.slowStreak = 0;
+      win.fastStreak = 0;
+    }
   }
 
   async prepareEncounters(specs,valid=()=>true,frameBosses=new Set()){
@@ -1921,7 +1959,7 @@ export class Scenery {
     this.shroud=phase==='entrance'?.72:phase==='defeat'?.36:.61;
     this.spellLighting.emit(unit,{action:phase,element:effect,tint:bossSpellTint(tint),radius,power:phase==='phase'?.94:.66});
     this.libraryCast(id,'area',unit,radius,tint,effect,{boss:true,primary:phase==='phase',duration});
-    this.shake=Math.max(this.shake,phase==='entrance'?.21:.32);
+    this.shake=Math.max(this.shake,(phase==='entrance'?.21:.32)*this.feedback.shakeScale);
   }
 
   bossFinishImpact(unit,origin){
@@ -2085,21 +2123,39 @@ export class Scenery {
     const disc=pattern==='coins';
     const drawTint=flight?.hazard?.owner?.kind==='boss'?bossSpellTint(tint):tint;
     const profile=disc?null:projectileProfiles[pattern==='feathers'?'feather':effect];
-    const geometry=disc?this.coinShape:profile?.shape??this.projectileShape;
-    const dart=new T.Mesh(geometry,new T.MeshStandardMaterial({
-      color:drawTint,emissive:drawTint,emissiveIntensity:disc?.39:.56,metalness:disc?.57:.16,roughness:disc?.33:.44,
-    }));
-    dart.userData={disc,tail:Boolean(profile)};
-    if(profile)dart.scale.set(profile.stretch,profile.width,profile.width);
-    const glow=new T.Sprite(new T.SpriteMaterial({map:this.halo,color:drawTint,opacity:.83,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
-    glow.scale.setScalar(profile?.glow??.89);
-    dart.add(glow);
-    if (dart.userData.tail) {
-      const trail=new T.Mesh(this.motion.jet,new T.MeshBasicMaterial({color:drawTint,side:T.DoubleSide,
-        transparent:true,depthWrite:false,opacity:.42,blending:T.AdditiveBlending}));
-      trail.position.set(-.54,.03,0);
-      trail.scale.set(.61,.65,1.11);
-      dart.add(trail);
+    const poolKey=disc?'coin':(pattern==='feathers'?'feather':effect)||'default';
+    const bucket=this.projectilePool?.get(poolKey);
+    let dart=bucket?.pop();
+    if(dart){
+      dart.visible=true;
+      dart.material.color.setHex(drawTint);
+      dart.material.emissive.setHex(drawTint);
+      dart.material.emissiveIntensity=disc?.39:.56;
+      dart.material.visible=true;
+      for(const child of dart.children){
+        if(child===dart.userData.techniqueRing){child.visible=false;continue;}
+        child.visible=true;
+        child.material.color.setHex(drawTint);
+      }
+      dart.userData.spellTrack=null;
+      dart.userData.poolKey=poolKey;
+    }else{
+      const geometry=disc?this.coinShape:profile?.shape??this.projectileShape;
+      dart=new T.Mesh(geometry,new T.MeshStandardMaterial({
+        color:drawTint,emissive:drawTint,emissiveIntensity:disc?.39:.56,metalness:disc?.57:.16,roughness:disc?.33:.44,
+      }));
+      dart.userData={disc,tail:Boolean(profile),poolKey};
+      if(profile)dart.scale.set(profile.stretch,profile.width,profile.width);
+      const glow=new T.Sprite(new T.SpriteMaterial({map:this.halo,color:drawTint,opacity:.83,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+      glow.scale.setScalar(profile?.glow??.89);
+      dart.add(glow);
+      if (dart.userData.tail) {
+        const trail=new T.Mesh(this.motion.jet,new T.MeshBasicMaterial({color:drawTint,side:T.DoubleSide,
+          transparent:true,depthWrite:false,opacity:.42,blending:T.AdditiveBlending}));
+        trail.position.set(-.54,.03,0);
+        trail.scale.set(.61,.65,1.11);
+        dart.add(trail);
+      }
     }
     this.scene.add(dart);
     if(flight){
@@ -2139,6 +2195,7 @@ export class Scenery {
       dart.userData.techniqueRing=ring;
       dart.add(ring);
     }
+    dart.userData.techniqueRing.visible=true;
     dart.userData.techniqueRing.material.color.setHex(tint);
     if(kind==='returned'){
       if(dart.userData.spellTrack)dart.userData.spellTrack.ended=true;
@@ -2151,8 +2208,20 @@ export class Scenery {
   removeProjectile(dart,impact=false) {
     if(dart.userData.spellTrack){
       Object.assign(dart.userData.spellTrack,{ended:true,impact});
+      dart.userData.spellTrack=null;
     }
     this.scene.remove(dart);
+    const poolKey=dart.userData.poolKey;
+    if(this.projectilePool&&poolKey){
+      let bucket=this.projectilePool.get(poolKey);
+      if(!bucket){bucket=[];this.projectilePool.set(poolKey,bucket);}
+      if(bucket.length<24){
+        dart.visible=false;
+        if(dart.userData.techniqueRing)dart.userData.techniqueRing.visible=false;
+        bucket.push(dart);
+        return;
+      }
+    }
     dart.material.dispose();
     for (const child of dart.children) child.material.dispose();
   }
@@ -2269,7 +2338,7 @@ export class Scenery {
 
   updateFrame(dt, hero, paused, freezeWarnings, enemies, closeup=null, screenDt=dt) {
     if (!paused) this.time += dt;
-    this.feedback.update(dt);
+    this.feedback.update(dt, screenDt);
     const time = this.time;
     const arena=this.arenaArt.arena;
     const darkness=arena?.darkness??0;
@@ -2286,12 +2355,13 @@ export class Scenery {
       this.focus.set(hero.x,followHeight,hero.z);
       this.frameBosses(hero,enemies,dt);
       const frame=this.bossFrame;
-      this.shake *= Math.exp(-dt * 12);
+      const realShakeDt=Math.max(0,Math.min(.1,Number.isFinite(screenDt)?screenDt:dt));
+      this.shake *= Math.exp(-realShakeDt * 12);
       const steady=this.comfort?.steady;
       const subdued=this.feedback.subdued||steady;
       const boss=arena?.boss,fallMix=subdued?0:battleCloseupMix(closeup);
       const shot=closeup?fallMix:wardenShotMix(boss,subdued);
-      const wideZoom=steady?1:frame.zoom*(subdued?1:1+this.shake*.055*(1-shot));
+      const wideZoom=steady?1:frame.zoom*(subdued?1:1+this.shake*.055*this.feedback.shakeScale*(1-shot));
       this.camera.position.copy(sceneAngle).multiplyScalar(28).add(this.focus);
       this.camera.position.x+=steady?0:frame.x;
       this.camera.position.addScaledVector(this.cameraUp,steady?0:frame.y);
@@ -2349,6 +2419,7 @@ export class Scenery {
     this.deferredFrame=this.deferredScreen=0;
     this.updateFrame(dt,hero,paused,freezeWarnings,enemies,closeup,screenDt);
     this.combatSpellFx.render(this.renderer,this.scene,this.camera);
+    if(!paused&&!this.comfort?.battery)this.sampleFrameBudget(screenDt);
     this.backdropDirty=false;
     this.motion.budget=0;
     this.elementBudget=0;

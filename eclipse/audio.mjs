@@ -7,6 +7,12 @@ import {readComfort} from './comfort-settings.mjs';
 const MASTER_GAIN=.74;
 const UI_THROTTLE_MS=65;
 const UI_BUS_GAIN=1.15;
+const sliderGain=percent=>{
+  const g=Math.max(0,Math.min(1,(percent??100)/100));
+  return g<=0?0:g*g;
+};
+const vary=(base,spread=.06)=>base*(1+(Math.random()*2-1)*spread);
+const varyVol=(volume,spread=.10)=>Math.max(.0001,volume*(1+(Math.random()*2-1)*spread));
 const attackVoices={
   tiger:{noise:2160,pitch:219,shape:'triangle'},
   dragon:{noise:3010,pitch:291,shape:'sawtooth'},
@@ -61,9 +67,12 @@ export class Audio {
       mono.channelCount=1;
       mono.channelCountMode='explicit';
       this.limiter=limiter;
+      const musicDuck=this.musicDuck=context.createGain();
+      musicDuck.gain.value=1;
+      musicDuck.connect(master);
       for(const [name,key] of [['musicBus','music'],['impactBus','impact'],['warningBus','warning']]){
         const bus=this[name]=context.createGain();
-        bus.gain.value=this.mixSettings[key]/100;
+        bus.gain.value=sliderGain(this.mixSettings[key]);
         if(name==='musicBus'&&typeof context.createBiquadFilter==='function'){
           const low=context.createBiquadFilter();
           low.type='lowshelf';
@@ -74,13 +83,15 @@ export class Audio {
           presence.frequency.value=2800;
           presence.Q.value=.9;
           presence.gain.value=2.6;
-          bus.connect(low).connect(presence).connect(master);
+          bus.connect(low).connect(presence).connect(musicDuck);
+        }else if(name==='musicBus'){
+          bus.connect(musicDuck);
         }else{
           bus.connect(master);
         }
       }
       const uiBus=this.uiBus=context.createGain();
-      uiBus.gain.value=(this.mixSettings.impact/100)*UI_BUS_GAIN;
+      uiBus.gain.value=sliderGain(this.mixSettings.impact)*UI_BUS_GAIN;
       uiBus.connect(master);
       this.configureMix(this.mixSettings);
       this.noise=context.createBuffer(1,Math.ceil(context.sampleRate*.32),context.sampleRate);
@@ -123,8 +134,8 @@ export class Audio {
     }
     const {currentTime,destination}=this.context;
     for(const [bus,key] of [[this.musicBus,'music'],[this.impactBus,'impact'],[this.warningBus,'warning']])
-      bus.gain.setTargetAtTime(settings[key]/100,currentTime,.04);
-    if(this.uiBus)this.uiBus.gain.setTargetAtTime((settings.impact/100)*UI_BUS_GAIN,currentTime,.04);
+      bus.gain.setTargetAtTime(sliderGain(settings[key]),currentTime,.04);
+    if(this.uiBus)this.uiBus.gain.setTargetAtTime(sliderGain(settings.impact)*UI_BUS_GAIN,currentTime,.04);
     if(this.monoActive!==settings.mono){
       this.monoActive=settings.mono;
       this.limiter.disconnect();
@@ -207,19 +218,20 @@ export class Audio {
     this.cueBus=['warning','thrust-tell','sweep-tell'].includes(kind)?this.warningBus:undefined;
     switch(kind) {
       case 'swing':
-        this.rasp(now,.12,.19,2000);
-        this.note(145,66,now,.1,.068,'triangle');
+        this.rasp(now,.12,varyVol(.19,.08),vary(2000,.07));
+        this.note(vary(145,.06),vary(66,.06),now,.1,varyVol(.068,.08),'triangle');
         break;
       case 'hit':
-        this.rasp(now,.115,.28,800);
-        this.note(96,44,now,.15,.21,'triangle');
+        this.rasp(now,.115,varyVol(.28,.09),vary(800,.07));
+        this.note(vary(96,.06),vary(44,.06),now,.15,varyVol(.21,.08),'triangle');
         break;
       case 'heavy':
-        this.rasp(now,.17,.29,530);
-        this.note(88,31,now,.30,.38,'triangle');
+        this.rasp(now,.17,varyVol(.29,.08),vary(530,.06));
+        this.note(vary(88,.05),vary(31,.05),now,.30,varyVol(.38,.06),'triangle');
+        this.duckMusic(.62,.20,.30);
         break;
       case 'roll':
-        this.rasp(now,.09,.14,750);
+        this.rasp(now,.09,varyVol(.14,.10),vary(750,.08));
         break;
       case 'dodge-counter':
         this.note(522,712,now,.13,.083,'triangle');
@@ -234,8 +246,9 @@ export class Audio {
         this.note(395,109,now,.28,.12,'triangle');
         break;
       case 'hurt':
-        this.note(185,62,now,.26,.20,'triangle');
-        this.rasp(now,.14,.25,650);
+        this.note(vary(185,.05),vary(62,.05),now,.26,.20,'triangle');
+        this.rasp(now,.14,.25,vary(650,.07));
+        this.duckMusic(.68,.18,.28);
         break;
       case 'warning':
         this.note(166,115,now,.24,.05,'triangle');
@@ -257,10 +270,10 @@ export class Audio {
         this.note(212,73,now,.27,.11,'sawtooth',.006);
         break;
       case 'robot-smg':
-        this.rasp(now,.035,.060,2590);
+        this.rasp(now,.035,varyVol(.060,.12),vary(2590,.08));
         break;
       case 'robot-minigun':
-        this.rasp(now,.045,.074,1470);
+        this.rasp(now,.045,varyVol(.074,.12),vary(1470,.08));
         break;
       case 'robot-impact':
         this.rasp(now,.15,.13,530);
@@ -315,27 +328,29 @@ export class Audio {
     const plated=material==='armor';
     const stone=material==='stone';
     if (kind==='light') {
-      this.rasp(now,.062,.19,plated?1890:stone?1090:750);
-      this.note(plated?302:118,plated?139:64,now,.095,.15,'triangle',.004);
+      this.rasp(now,.062,varyVol(.19,.10),vary(plated?1890:stone?1090:750,.07));
+      this.note(vary(plated?302:118,.06),vary(plated?139:64,.06),now,.095,varyVol(.15,.08),'triangle',.004);
     } else if (kind==='heavy') {
-      this.note(76,25,now,.29,.19,'sine',.008);
-      this.note(105,31,now,.255,.31,'triangle',.007);
-      this.rasp(now,.122,.25,plated?1430:565);
-      this.rasp(now+.031,.158,.13,410);
+      this.note(vary(76,.05),vary(25,.05),now,.29,.19,'sine',.008);
+      this.note(vary(105,.05),vary(31,.05),now,.255,.31,'triangle',.007);
+      this.rasp(now,.122,varyVol(.25,.08),vary(plated?1430:565,.06));
+      this.rasp(now+.031,.158,.13,vary(410,.06));
+      this.duckMusic(.66,.18,.28);
     } else if (kind==='block') {
-      this.note(622,257,now,.145,.15,'triangle',.004);
-      this.note(1105,516,now+.014,.107,.083,'sine',.004);
-      this.rasp(now,.043,.15,2530);
+      this.note(vary(622,.05),vary(257,.05),now,.145,varyVol(.15,.08),'triangle',.004);
+      this.note(vary(1105,.05),vary(516,.05),now+.014,.107,.083,'sine',.004);
+      this.rasp(now,.043,.15,vary(2530,.07));
     } else if (kind==='break') {
-      this.rasp(now,.13,.26,2870);
+      this.rasp(now,.13,.26,vary(2870,.05));
       for (const [offset,high,low] of [[0,1190,492],[.036,1905,652],[.073,765,223]]) {
-        this.note(high,low,now+offset,.24,.124,'triangle',.005);
+        this.note(vary(high,.04),vary(low,.04),now+offset,.24,.124,'triangle',.005);
       }
-      this.note(94,33,now+.045,.24,.24,'sine',.008);
+      this.note(vary(94,.04),vary(33,.04),now+.045,.24,.24,'sine',.008);
+      this.duckMusic(.58,.22,.32);
     } else if (kind==='fall') {
-      this.note(91,35,now,.16,.18,'triangle',.007);
-      this.rasp(now+.19,.20,.17,stone||plated?720:400);
-      this.note(stone||plated?93:72,24,now+.30,.28,.30,'triangle',.008);
+      this.note(vary(91,.05),vary(35,.05),now,.16,.18,'triangle',.007);
+      this.rasp(now+.19,.20,.17,vary(stone||plated?720:400,.06));
+      this.note(vary(stone||plated?93:72,.05),vary(24,.05),now+.30,.28,.30,'triangle',.008);
     }
   }
 
@@ -368,12 +383,12 @@ export class Audio {
     }
     const level=boss?1:.58;
     if (['cleave','sweep','lance','pounce','counterCharge'].includes(pattern)) {
-      this.rasp(now,.11,.18*level,pattern==='pounce'?950:1750);
-      if (boss) this.note(153,60,now,.115,.14,'triangle',.008);
+      this.rasp(now,.11,varyVol(.18*level,.08),vary(pattern==='pounce'?950:1750,.06));
+      if (boss) this.note(vary(153,.05),vary(60,.05),now,.115,.14,'triangle',.008);
     } else if (['burst','roots','cinders','seal','arenaBait'].includes(pattern)) {
-      this.note(106,37,now,.20,.20*level,'triangle',.007);
-      this.rasp(now,.14,.14*level,660);
-    } else if (boss) this.note(233,97,now,.16,.092,'triangle',.012);
+      this.note(vary(106,.05),vary(37,.05),now,.20,.20*level,'triangle',.007);
+      this.rasp(now,.14,.14*level,vary(660,.06));
+    } else if (boss) this.note(vary(233,.05),vary(97,.05),now,.16,.092,'triangle',.012);
   }
 
   weaponContact(kind){
@@ -406,8 +421,8 @@ export class Audio {
       this.note(pitch*pitchShift*(pulse?1.25:1),pitch*pitchShift*.985,now,heavy?.34:.19,.145,'sine',.005);
       this.note(pitch*pitchShift*(heavy?1.5:2),pitch*pitchShift,now+.015,.16,.073,'triangle',.007);
     } else {
-      this.rasp(now,heavy?.17:.080,pulse?.14:heavy?.24:.16,noise*pitchShift);
-      this.note(pitch*pitchShift,pitch*(heavy?.32:.53),now,heavy?.22:.115,.12,shape,.006);
+      this.rasp(now,heavy?.17:.080,varyVol(pulse?.14:heavy?.24:.16,.08),vary(noise*pitchShift,.06));
+      this.note(vary(pitch*pitchShift,.05),vary(pitch*(heavy?.32:.53),.05),now,heavy?.22:.115,varyVol(.12,.08),shape,.006);
     }
     if (heavy&&weapon!=='frostlute') this.note(98,34,now+.020,.23,.18,'triangle',.009);
   }
@@ -482,6 +497,18 @@ export class Audio {
     this.note(pitch*1.61,pitch*1.05,now+.10,phase?.64:1.07,.11,'sawtooth',.11);
     this.rasp(now+.11,.17,.26,phase?430:290);
     if (phase) this.note(pitch*4.4,pitch*1.8,now+.27,.52,.073,'sine',.038);
+    this.duckMusic(.48,.36,.40);
+  }
+
+  duckMusic(depth=.52,holdSec=.24,releaseSec=.32) {
+    const ctx=this.context;
+    if(!ctx||!this.musicDuck||this.muted)return;
+    const now=ctx.currentTime;
+    const target=Math.max(.15,Math.min(1,depth));
+    this.musicDuck.gain.setTargetAtTime(target,now,.025);
+    this.duckUntil=Math.max(this.duckUntil??0,now+holdSec);
+    this.duckRelease=Math.max(.08,releaseSec/3);
+    this.ducking=true;
   }
 
   get counterDuck(){
@@ -495,6 +522,7 @@ export class Audio {
     this.rasp(now,.18,mirror?.23:.38,mirror?3100:1420);
     this.note(mirror?350:135,mirror?98:40,now,.25,.25,'triangle',.006);
     this.note(82,35,now+.025,.29,.28,'sine',.007);
+    this.duckMusic(.48,.36,.38);
     this.update();
   }
 
@@ -572,6 +600,10 @@ export class Audio {
   }
 
   update() {
+    if(this.ducking&&this.context&&this.musicDuck&&this.context.currentTime>=(this.duckUntil??0)){
+      this.musicDuck.gain.setTargetAtTime(1,this.context.currentTime,this.duckRelease??.11);
+      this.ducking=false;
+    }
     this.soundtrack?.sync();
     const active=this.active&&!this.muted&&!globalThis.document?.hidden&&!this.soundtrack?.selected;
     this.score.mix(active,this.musicCue??(this.danger?'boss':'explore'),this.counterDuck);

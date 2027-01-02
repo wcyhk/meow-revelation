@@ -1,4 +1,4 @@
-// Generated from 00GameDevs catalogue 80b67e6ade17c4f06c6ecf6d3378465bdd91ceb88480b123dff4579737883ef9.
+// Generated from 00GameDevs catalogue 6794c62f1577c924edf4d0fb53fd17ddd48d96c4cb665d552caca810d168b743.
 export const effects=[
   {
     "id": "fireball",
@@ -8044,6 +8044,129 @@ export const effects=[
       }
     },
     "sha256": "c61a5de05b95a476d127788a439de21ba66463c13f6172414fb27461bed158bf"
+  },
+  {
+    "id": "ice-sword-summon",
+    "name": {
+      "zh": "冰劍召喚",
+      "en": "Ice Sword Summon"
+    },
+    "category": "area",
+    "description": {
+      "zh": "冰劍斜刺入地，冰刺從劍尖向外一圈圈爆出。最後整座冰陣炸開，大塊碎冰四射。適合範圍攻擊。",
+      "en": "An ice sword strikes the ground at an angle. Rings of ice spikes erupt outward from the tip. A final blast sends great chunks of ice flying. Use it for area attacks."
+    },
+    "schools": [
+      "ice",
+      "arcane"
+    ],
+    "type": "scene-object",
+    "playback": "single-shot",
+    "level": "medium",
+    "methods": [
+      "update",
+      "reset",
+      "dispose",
+      "setOptions",
+      "seek",
+      "setTime",
+      "prewarm"
+    ],
+    "parameters": {
+      "size": {
+        "min": 0.5,
+        "max": 1.5,
+        "default": 1,
+        "meaning": "Scale of the sword, ground circle and hit radius."
+      },
+      "speed": {
+        "min": 0.25,
+        "max": 2,
+        "default": 1
+      },
+      "density": {
+        "type": "number",
+        "min": 0.25,
+        "max": 1.5,
+        "default": 1,
+        "meaning": "Density of ice and snow particles."
+      },
+      "seed": {
+        "type": "integer",
+        "min": 1,
+        "max": 2147483647,
+        "default": 170127,
+        "meaning": "Repeatable particle layout."
+      },
+      "impactTime": {
+        "type": "number",
+        "min": 0.55,
+        "max": 3,
+        "default": 1,
+        "meaning": "Animation time when the blade hits the ground. Divide by speed for game seconds."
+      },
+      "radius": {
+        "type": "number",
+        "min": 1.5,
+        "max": 5,
+        "default": 3,
+        "meaning": "Ground hit radius before scaling. Multiply by size for the effective radius."
+      },
+      "spikeSize": {
+        "type": "number",
+        "min": 0.5,
+        "max": 3,
+        "default": 2,
+        "meaning": "Size multiplier for each ice spike. The positions of the rings stay fixed."
+      },
+      "blastRadius": {
+        "type": "number",
+        "min": 2,
+        "max": 8,
+        "default": 4.8,
+        "meaning": "Visual radius of the ice rings and both explosions before scaling. Damage radius stays fixed."
+      },
+      "holdTime": {
+        "type": "number",
+        "min": 0.5,
+        "max": 8,
+        "default": 5,
+        "meaning": "Animation seconds between landing and the final blast. Only the landing triggers a hit."
+      },
+      "tilt": {
+        "type": "number",
+        "min": -30,
+        "max": 30,
+        "default": 15,
+        "meaning": "Blade tilt in degrees from vertical."
+      },
+      "glow": {
+        "type": "number",
+        "min": 0,
+        "max": 1.8,
+        "default": 1,
+        "meaning": "Soft glow intensity."
+      },
+      "iceColor": {
+        "type": "color",
+        "format": "#RRGGBB",
+        "default": "#52ceff",
+        "meaning": "Main ice color."
+      },
+      "coreColor": {
+        "type": "color",
+        "format": "#RRGGBB",
+        "default": "#e1fcff",
+        "meaning": "Light at the core of the blade."
+      },
+      "deepColor": {
+        "type": "color",
+        "format": "#RRGGBB",
+        "default": "#164382",
+        "meaning": "Deep ice color."
+      }
+    },
+    "sha256": "7adc9667ce4d08aceb4f95bdf7225b50ffa2d23aa72159f2759a4384d7bdb531"
   }
 ];
 export {loaders} from './loaders.mjs';

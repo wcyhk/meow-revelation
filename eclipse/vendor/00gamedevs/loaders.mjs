@@ -109,4 +109,5 @@ export const loaders={
   'energy-tornado':()=>import('./energy-tornado.mjs'),
   'grand-flying-slash':()=>import('./grand-flying-slash.mjs'),
   'magic-clock-summon':()=>import('./magic-clock-summon.mjs'),
+  'ice-sword-summon':()=>import('./ice-sword-summon.mjs'),
 };
